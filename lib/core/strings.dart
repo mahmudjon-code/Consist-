@@ -1,0 +1,32 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../features/settings/settings_provider.dart';
+
+/// Minimal Russian/English strings. Extended phase by phase.
+class Str {
+  const Str(this.ru);
+  final bool ru;
+
+  String get today => ru ? 'Сегодня' : 'Today';
+  String get habits => ru ? 'Привычки' : 'Habits';
+  String get sport => ru ? 'Спорт' : 'Sport';
+  String get growth => ru ? 'Рост' : 'Growth';
+  String get profile => ru ? 'Профиль' : 'Profile';
+  String get settings => ru ? 'Настройки' : 'Settings';
+  String get accent => ru ? 'Цвет акцента' : 'Accent color';
+  String get theme => ru ? 'Тема' : 'Theme';
+  String get themeDark => ru ? 'Тёмная' : 'Dark';
+  String get themeLight => ru ? 'Светлая' : 'Light';
+  String get themeAuto => ru ? 'Авто' : 'Auto';
+  String get language => ru ? 'Язык' : 'Language';
+  String get comingSoon => ru
+      ? 'Этот раздел появится в одной из следующих фаз.'
+      : 'This section arrives in a later phase.';
+  String dbReady(int version) =>
+      ru ? 'База данных готова (версия схемы $version)' : 'Database ready (schema version $version)';
+}
+
+final stringsProvider = Provider<Str>((ref) {
+  final lang = ref.watch(settingsProvider).valueOrNull?.lang ?? 'ru';
+  return Str(lang != 'en');
+});
