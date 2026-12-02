@@ -9,59 +9,59 @@ concurrency:
   group: build-apk
   cancel-in-progress: true
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+вакансии :
+  строить :
+    runs-on : ubuntu-latest
+    шаги :
+      - использует : actions/checkout@v4
 
-      - name: Apply update archive
-        run: |
-          if [ -f consist-upload.zip ]; then
+      - имя : Применить архив обновлений
+        выполнить : |
+          если [ -f consist-upload.zip ]; тогда
             unzip -o consist-upload.zip
             echo "Applied consist-upload.zip"
-          else
-            echo "No update archive found"
+          иначе
+            echo "Архив обновлений не найден"
           fi
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
+      - использует : actions/setup-java@v4
+        с :
+          распространение : темурин
+          java-version : "21"
 
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
+      - использует : subosito/flutter-action@v2
+        с :
+          канал : стабильный
+          кэш : true
 
-      - name: Generate Android project files
-        run: |
-          if [ ! -d android ]; then
+      - name : Generate Android project files
+        выполнить : |
+          если [ ! -d android ]; тогда
             cp -r lib /tmp/lib_bak
-            cp pubspec.yaml /tmp/pubspec_bak.yaml
+            Скопируйте файл pubspec.yaml в файл pubspec_bak.yaml (cp pubspec.yaml)
             flutter create --platforms=android --org com.mahmudjon --project-name consist .
             rm -rf lib test
             cp -r /tmp/lib_bak lib
             cp /tmp/pubspec_bak.yaml pubspec.yaml
           fi
 
-      - name: Restore signing key
-        env:
-          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
-        run: |
-          if [ -n "$KS" ]; then
+      - имя : Восстановить ключ подписи
+        env :
+          KS : $ { { secrets.DEBUG_KEYSTORE_B64 } }
+        выполнить : |
+          если [ -n "$KS" ]; тогда
             mkdir -p ~/.android
             echo "$KS" | base64 -d > ~/.android/debug.keystore
-            echo "Using the saved signing key."
-          else
-            echo "WARNING: no signing key secret."
+            echo "Используется сохраненный ключ подписи."
+          иначе
+            echo "ПРЕДУПРЕЖДЕНИЕ: отсутствует секретный ключ подписи."
           fi
 
-      - run: flutter pub get
-      - run: dart run flutter_launcher_icons
-      - run: flutter build apk --release
+      - run : flutter pub get
+      - run : dart run flutter_launcher_icons
+      - выполнить : flutter build apk --release
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: consist-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+      - использует : actions/upload-artifact@v4
+        с :
+          имя : consist-apk
+          путь : build/app/outputs/flutter-apk/app-release.apk
