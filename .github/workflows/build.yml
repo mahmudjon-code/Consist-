@@ -19,6 +19,32 @@ jobs:
         run: |
           unzip -o consist-upload.zip -d .
 
+      - name: Fix retracted file_picker version
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("pubspec.yaml")
+          content = path.read_text()
+
+          updated, count = re.subn(
+              r"(?m)^(\s*file_picker:\s*)\^10\.3\.11\s*$",
+              r"\1^10.3.10",
+              content
+          )
+
+          if count != 1:
+              raise SystemExit(
+                  f"Expected exactly one file_picker ^10.3.11 entry; found {count}"
+              )
+
+          path.write_text(updated)
+          print("file_picker version successfully changed to ^10.3.10")
+          PY
+
+          grep -n "file_picker:" pubspec.yaml
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -40,6 +66,7 @@ jobs:
       - name: Install Android SDK 36
         run: |
           SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n 1)
+
           if [ -z "$SDKMANAGER" ]; then
             echo "sdkmanager not found"
             exit 1
@@ -60,6 +87,7 @@ jobs:
           ]
 
           gradle = next((p for p in files if p.exists()), None)
+
           if gradle is None:
               raise SystemExit("Android app Gradle file not found")
 
@@ -84,7 +112,7 @@ jobs:
               raise SystemExit("Could not find compileSdk setting")
 
           gradle.write_text(content)
-          print(content)
+          print("compileSdk successfully set to 36")
           PY
 
       - name: Restore signing key
