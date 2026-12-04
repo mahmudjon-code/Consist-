@@ -2,68 +2,116 @@
 name: Build APK
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
-
-concurrency:
-  group: build-apk
-  cancel-in-progress: true
+  push:
+    branches:
+      - restore-html-v1
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Apply archive overlay
+      - name: Extract app archive
         run: |
-          if [ -f consist-upload.zip ]; then
-            unzip -o consist-upload.zip
-            echo "Applied consist-upload.zip"
-          else
-            echo "Archive not found"
-          fi
+          unzip -o consist-upload.zip -d .
 
-      - uses: actions/setup-java@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: '21'
 
-      - uses: subosito/flutter-action@v2
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
-      - name: Generate Android project files
+      - name: Create Android platform if missing
         run: |
           if [ ! -d android ]; then
-            cp -r lib /tmp/lib_bak
-            cp pubspec.yaml /tmp/pubspec_bak.yaml
-            flutter create --platforms=android --org com.mahmudjon --project-name consist .
-            rm -rf lib test
-            cp -r /tmp/lib_bak lib
-            cp /tmp/pubspec_bak.yaml pubspec.yaml
+            flutter create --platforms=android .
           fi
+
+      - name: Install Android SDK 36
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found"
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set compileSdk to 36
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          files = [
+              Path("android/app/build.gradle.kts"),
+              Path("android/app/build.gradle"),
+          ]
+
+          gradle = next((p for p in files if p.exists()), None)
+          if gradle is None:
+              raise SystemExit("Android app Gradle file not found")
+
+          content = gradle.read_text()
+
+          if gradle.suffix == ".kts":
+              content, count = re.subn(
+                  r"compileSdk\s*=\s*.*",
+                  "compileSdk = 36",
+                  content,
+                  count=1
+              )
+          else:
+              content, count = re.subn(
+                  r"compileSdkVersion\s+.*",
+                  "compileSdkVersion 36",
+                  content,
+                  count=1
+              )
+
+          if count == 0:
+              raise SystemExit("Could not find compileSdk setting")
+
+          gradle.write_text(content)
+          print(content)
+          PY
 
       - name: Restore signing key
         env:
-          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
         run: |
-          if [ -n "$KS" ]; then
-            mkdir -p ~/.android
-            echo "$KS" | base64 -d > ~/.android/debug.keystore
-            echo "Using saved signing key."
-          else
-            echo "WARNING: signing key secret is missing."
+          if [ -n "$DEBUG_KEYSTORE_B64" ]; then
+            mkdir -p android/app
+            echo "$DEBUG_KEYSTORE_B64" | base64 --decode > android/app/debug.keystore
           fi
 
-      - run: flutter pub get
-      - run: dart run flutter_launcher_icons
-      - run: flutter build apk --release
+      - name: Get Flutter dependencies
+        run: |
+          flutter pub get
+          flutter pub deps | grep flutter_plugin_android_lifecycle || true
 
-      - uses: actions/upload-artifact@v4
+      - name: Generate launcher icons
+        run: |
+          dart run flutter_launcher_icons || true
+
+      - name: Build APK
+        run: |
+          flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: consist-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
