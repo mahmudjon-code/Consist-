@@ -1,4 +1,3 @@
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'today_repository.dart';
@@ -32,6 +31,14 @@ class TodayNotifier extends AsyncNotifier<TodayData> {
       category: category,
       minutes: minutes,
     );
+    await refresh();
+  }
+
+  Future<void> addFocusSeconds(
+    String taskId,
+    int seconds,
+  ) async {
+    await _repository.addFocusSeconds(taskId, seconds);
     await refresh();
   }
 
