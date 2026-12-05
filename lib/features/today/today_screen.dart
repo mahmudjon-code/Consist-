@@ -1,8 +1,11 @@
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'today_provider.dart';
 import 'today_repository.dart';
+import 'focus_timer_sheet.dart';
 
 const _card = Color(0xFF211E2B);
 const _border = Color(0xFF302B3B);
@@ -365,24 +368,94 @@ class TodayScreen extends ConsumerWidget {
         color: _green.withOpacity(0.18),
         alignment: Alignment.centerLeft,
         padding: const EdgeInsets.only(left: 18),
-        child: const Icon(Icons.event, color: _green),
+        child: const Row(
+          children: [
+            Icon(Icons.event, color: _green),
+            SizedBox(width: 8),
+            Text(
+              'На завтра',
+              style: TextStyle(color: _green),
+            ),
+          ],
+        ),
       ),
       secondaryBackground: Container(
         color: Colors.red.withOpacity(0.18),
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 18),
-        child: const Icon(Icons.delete_outline, color: Colors.red),
+        child: const Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Text(
+              'Удалить',
+              style: TextStyle(color: Colors.red),
+            ),
+            SizedBox(width: 8),
+            Icon(Icons.delete_outline, color: Colors.red),
+          ],
+        ),
       ),
       confirmDismiss: (direction) async {
-        if (direction == DismissDirection.endToStart) {
-          await _confirmDelete(context, notifier, task);
-          return false;
+        if (direction == DismissDirection.startToEnd) {
+          if (task.done) {
+            _message(
+              context,
+              'Выполненную задачу переносить не нужно.',
+            );
+            return false;
+          }
+
+          try {
+            await notifier.moveTaskToTomorrow(task.id);
+
+            if (context.mounted) {
+              _message(context, 'Задача перенесена на завтра.');
+            }
+
+            return true;
+          } catch (error) {
+            if (context.mounted) {
+              _message(context, 'Не удалось перенести задачу: $error');
+            }
+            return false;
+          }
         }
 
-        _message(
-          context,
-          'Перенос на завтра появится в следующем этапе.',
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            backgroundColor: _card,
+            title: const Text(
+              'Удалить задачу?',
+              style: TextStyle(color: _mainText),
+            ),
+            content: Text(
+              '«${task.title}» будет удалена.',
+              style: const TextStyle(color: _muted),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () =>
+                    Navigator.pop(dialogContext, false),
+                child: const Text('Отмена'),
+              ),
+              FilledButton(
+                onPressed: () =>
+                    Navigator.pop(dialogContext, true),
+                child: const Text('Удалить'),
+              ),
+            ],
+          ),
         );
+
+        if (confirmed == true) {
+          await _run(
+            context,
+            () => notifier.deleteTask(task.id),
+          );
+          return true;
+        }
+
         return false;
       },
       child: Padding(
@@ -470,10 +543,9 @@ class TodayScreen extends ConsumerWidget {
                 minHeight: 32,
               ),
               padding: EdgeInsets.zero,
-              onPressed: () => _message(
-                context,
-                'Фокус будет подключён на следующем этапе.',
-              ),
+              onPressed: task.done
+                  ? null
+                  : () => _openFocusTimer(context, notifier, task),
               icon: const Icon(
                 Icons.play_arrow_outlined,
                 color: _muted,
@@ -502,8 +574,7 @@ class TodayScreen extends ConsumerWidget {
                 minHeight: 32,
               ),
               padding: EdgeInsets.zero,
-              onPressed: () =>
-                  _confirmDelete(context, notifier, task),
+              onPressed: () => _confirmDelete(context, notifier, task),
               icon: const Icon(
                 Icons.close,
                 color: _muted,
@@ -513,6 +584,26 @@ class TodayScreen extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _openFocusTimer(
+    BuildContext context,
+    TodayNotifier notifier,
+    TodayTask task,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return FocusTimerSheet(
+          taskTitle: task.title,
+          onSave: (seconds) =>
+              notifier.addFocusSeconds(task.id, seconds),
+        );
+      },
     );
   }
 
@@ -537,6 +628,10 @@ class TodayScreen extends ConsumerWidget {
     TodayNotifier notifier,
     TodayData data,
   ) {
+    final hours = data.sleepMinutes == null
+        ? '—'
+        : '${data.sleepMinutes! ~/ 60} ч ${data.sleepMinutes! % 60} мин';
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -554,28 +649,14 @@ class TodayScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           Row(
             children: [
+              Expanded(child: _smallValue('Продолжительность', hours)),
+              const SizedBox(width: 8),
               Expanded(
-                child: _smallValue(
-                  'Часы',
-                  data.sleepMinutes == null
-                      ? '—'
-                      : (data.sleepMinutes! / 60)
-                          .toStringAsFixed(1),
-                ),
+                child: _smallValue('Отбой', data.bedtime ?? '—'),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _smallValue(
-                  'Отбой',
-                  data.bedtime ?? '—',
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _smallValue(
-                  'Подъём',
-                  data.wakeTime ?? '—',
-                ),
+                child: _smallValue('Подъём', data.wakeTime ?? '—'),
               ),
             ],
           ),
@@ -609,8 +690,7 @@ class TodayScreen extends ConsumerWidget {
           SizedBox(
             width: double.infinity,
             child: TextButton(
-              onPressed: () =>
-                  _showWrapUp(context, notifier, data),
+              onPressed: () => _showWrapUp(context, notifier, data),
               style: TextButton.styleFrom(
                 backgroundColor: const Color(0xFF292432),
                 foregroundColor: _mainText,
@@ -677,10 +757,7 @@ class TodayScreen extends ConsumerWidget {
     return SizedBox(
       width: double.infinity,
       child: TextButton(
-        onPressed: () => _run(
-          context,
-          notifier.toggleSkip,
-        ),
+        onPressed: () => _run(context, notifier.toggleSkip),
         style: TextButton.styleFrom(
           backgroundColor: const Color(0xFF211E2B),
           foregroundColor: _mainText,
@@ -713,10 +790,11 @@ class TodayScreen extends ConsumerWidget {
   ) async {
     final titleController = TextEditingController();
     final formKey = GlobalKey<FormState>();
+
     int category = 0;
     int difficulty = 1;
 
-    final result = await showModalBottomSheet<Map<String, Object>>(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -729,9 +807,11 @@ class TodayScreen extends ConsumerWidget {
       ),
       builder: (sheetContext) {
         return StatefulBuilder(
-          builder: (context, setSheetState) {
-            final accent = Theme.of(context).colorScheme.primary;
-            final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+          builder: (sheetContext, setSheetState) {
+            final accent =
+                Theme.of(sheetContext).colorScheme.primary;
+            final bottomInset =
+                MediaQuery.of(sheetContext).viewInsets.bottom;
 
             return Padding(
               padding: EdgeInsets.fromLTRB(
@@ -793,16 +873,22 @@ class TodayScreen extends ConsumerWidget {
                                 ),
                               ),
                               backgroundColor: _card,
-                              side: BorderSide(color: _border),
+                              side: const BorderSide(color: _border),
                               shape: const StadiumBorder(),
-                              onPressed: () {
-                                setSheetState(() {
-                                  titleController.text = quickTask;
-                                  titleController.selection =
-                                      TextSelection.collapsed(
-                                    offset: titleController.text.length,
-                                  );
-                                });
+                              onPressed: () async {
+                                await _run(
+                                  context,
+                                  () => notifier.addTask(
+                                    title: quickTask,
+                                    category: 0,
+                                    difficulty: 1,
+                                    minutes: _quickMinutes(quickTask),
+                                  ),
+                                );
+
+                                if (sheetContext.mounted) {
+                                  Navigator.pop(sheetContext);
+                                }
                               },
                             ),
                         ],
@@ -816,7 +902,7 @@ class TodayScreen extends ConsumerWidget {
                           fontSize: 17,
                         ),
                         decoration: InputDecoration(
-                          hintText: 'Новая задача',
+                          hintText: 'Название задачи',
                           hintStyle: const TextStyle(color: _muted),
                           filled: true,
                           fillColor: _card,
@@ -827,27 +913,13 @@ class TodayScreen extends ConsumerWidget {
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(18),
-                            borderSide: const BorderSide(
-                              color: _border,
-                            ),
+                            borderSide:
+                                const BorderSide(color: _border),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(18),
                             borderSide: BorderSide(
                               color: accent,
-                              width: 2,
-                            ),
-                          ),
-                          errorBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            borderSide: const BorderSide(
-                              color: Colors.redAccent,
-                            ),
-                          ),
-                          focusedErrorBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            borderSide: const BorderSide(
-                              color: Colors.redAccent,
                               width: 2,
                             ),
                           ),
@@ -871,27 +943,7 @@ class TodayScreen extends ConsumerWidget {
                                 color: _mainText,
                                 fontSize: 14,
                               ),
-                              decoration: InputDecoration(
-                                filled: true,
-                                fillColor: _card,
-                                contentPadding:
-                                    const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 14,
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                  borderSide: const BorderSide(
-                                    color: _border,
-                                  ),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                  borderSide: BorderSide(
-                                    color: accent,
-                                  ),
-                                ),
-                              ),
+                              decoration: _dropdownDecoration(accent),
                               items: List.generate(
                                 _categories.length,
                                 (i) => DropdownMenuItem(
@@ -921,27 +973,7 @@ class TodayScreen extends ConsumerWidget {
                                 color: _mainText,
                                 fontSize: 14,
                               ),
-                              decoration: InputDecoration(
-                                filled: true,
-                                fillColor: _card,
-                                contentPadding:
-                                    const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 14,
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                  borderSide: const BorderSide(
-                                    color: _border,
-                                  ),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                  borderSide: BorderSide(
-                                    color: accent,
-                                  ),
-                                ),
-                              ),
+                              decoration: _dropdownDecoration(accent),
                               items: List.generate(
                                 _difficulties.length,
                                 (i) => DropdownMenuItem(
@@ -970,8 +1002,8 @@ class TodayScreen extends ConsumerWidget {
                         child: FilledButton(
                           style: FilledButton.styleFrom(
                             backgroundColor: accent,
-                            foregroundColor:
-                                Theme.of(context).colorScheme.onPrimary,
+                            foregroundColor: Theme.of(sheetContext)
+                                .colorScheme.onPrimary,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
@@ -981,11 +1013,16 @@ class TodayScreen extends ConsumerWidget {
                               return;
                             }
 
-                            Navigator.pop(sheetContext, {
-                              'title': titleController.text.trim(),
-                              'category': category,
-                              'difficulty': difficulty,
-                            });
+                            Navigator.pop(sheetContext);
+                            _run(
+                              context,
+                              () => notifier.addTask(
+                                title: titleController.text.trim(),
+                                category: category,
+                                difficulty: difficulty,
+                                minutes: 30,
+                              ),
+                            );
                           },
                           child: const Text(
                             'Добавить задачу',
@@ -1007,16 +1044,30 @@ class TodayScreen extends ConsumerWidget {
     );
 
     titleController.dispose();
+  }
 
-    if (result == null) return;
+  int _quickMinutes(String title) {
+    if (title.contains('10 минут')) return 10;
+    if (title.contains('15 минут')) return 15;
+    if (title.contains('15–40 минут')) return 40;
+    return 30;
+  }
 
-    await _run(
-      context,
-      () => notifier.addTask(
-        title: result['title'] as String,
-        category: result['category'] as int,
-        difficulty: result['difficulty'] as int,
-        minutes: 30,
+  InputDecoration _dropdownDecoration(Color accent) {
+    return InputDecoration(
+      filled: true,
+      fillColor: _card,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 14,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: _border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: accent),
       ),
     );
   }
@@ -1026,99 +1077,366 @@ class TodayScreen extends ConsumerWidget {
     TodayNotifier notifier,
     TodayData data,
   ) async {
-    final sleep = TextEditingController(
-      text: data.sleepMinutes == null
-          ? ''
-          : (data.sleepMinutes! / 60).toStringAsFixed(1),
-    );
-    final bedtime = TextEditingController(text: data.bedtime ?? '');
-    final wake = TextEditingController(text: data.wakeTime ?? '');
+    TimeOfDay? bedtime = _parseTime(data.bedtime);
+    TimeOfDay? wakeTime = _parseTime(data.wakeTime);
+
+    int? mood = data.mood;
+    int? energy = data.energy;
+
     final note = TextEditingController(text: data.note);
-    final mood = TextEditingController(
-      text: data.mood?.toString() ?? '',
-    );
-    final energy = TextEditingController(
-      text: data.energy?.toString() ?? '',
-    );
+
+    int? calculateSleep() {
+      if (bedtime == null || wakeTime == null) return null;
+
+      final start = bedtime!.hour * 60 + bedtime!.minute;
+      final end = wakeTime!.hour * 60 + wakeTime!.minute;
+
+      var difference = end - start;
+      if (difference <= 0) difference += 24 * 60;
+
+      return difference;
+    }
 
     final result = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: _card,
-        title: const Text(
-          'Итоги дня',
-          style: TextStyle(color: _mainText),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _dialogField(sleep, 'Сон в часах'),
-              _dialogField(bedtime, 'Отбой (например 22:30)'),
-              _dialogField(wake, 'Подъём (например 06:00)'),
-              _dialogField(mood, 'Настроение (1–5)'),
-              _dialogField(energy, 'Энергия (1–5)'),
-              _dialogField(note, 'Как прошёл день?', lines: 3),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Отмена'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Сохранить'),
-          ),
-        ],
-      ),
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            final accent =
+                Theme.of(dialogContext).colorScheme.primary;
+            final sleepMinutes = calculateSleep();
+
+            return AlertDialog(
+              backgroundColor: _card,
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 18),
+              title: const Text(
+                'Итоги дня',
+                style: TextStyle(
+                  color: _mainText,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              content: SizedBox(
+                width: 420,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Время сна',
+                        style: TextStyle(
+                          color: _mainText,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Выбери время отбоя и подъёма.',
+                        style: TextStyle(
+                          color: _muted,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _timeWheel(
+                              label: 'Отбой',
+                              value: bedtime,
+                              accent: accent,
+                              onChanged: (value) {
+                                setDialogState(() {
+                                  bedtime = value;
+                                });
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _timeWheel(
+                              label: 'Подъём',
+                              value: wakeTime,
+                              accent: accent,
+                              onChanged: (value) {
+                                setDialogState(() {
+                                  wakeTime = value;
+                                });
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF17151D),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: _border),
+                        ),
+                        child: Column(
+                          children: [
+                            const Text(
+                              'Продолжительность сна',
+                              style: TextStyle(
+                                color: _muted,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              sleepMinutes == null
+                                  ? 'Выбери оба времени'
+                                  : '${sleepMinutes ~/ 60} ч ${sleepMinutes % 60} мин',
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      _ratingSelector(
+                        title: 'Настроение',
+                        value: mood,
+                        onChanged: (value) {
+                          setDialogState(() => mood = value);
+                        },
+                        accent: accent,
+                      ),
+                      const SizedBox(height: 16),
+                      _ratingSelector(
+                        title: 'Энергия',
+                        value: energy,
+                        onChanged: (value) {
+                          setDialogState(() => energy = value);
+                        },
+                        accent: accent,
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Как прошёл день?',
+                        style: TextStyle(
+                          color: _mainText,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: note,
+                        maxLines: 3,
+                        style: const TextStyle(color: _mainText),
+                        decoration: InputDecoration(
+                          hintText: 'Краткие заметки о дне...',
+                          hintStyle: const TextStyle(color: _muted),
+                          filled: true,
+                          fillColor: const Color(0xFF17151D),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide:
+                                const BorderSide(color: _border),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide:
+                                const BorderSide(color: _border),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () =>
+                      Navigator.pop(dialogContext, false),
+                  child: const Text('Отмена'),
+                ),
+                FilledButton(
+                  onPressed: () =>
+                      Navigator.pop(dialogContext, true),
+                  child: const Text('Сохранить'),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
 
     if (result == true) {
-      final hours = double.tryParse(sleep.text);
-      final m = int.tryParse(mood.text);
-      final e = int.tryParse(energy.text);
+      final sleepMinutes = calculateSleep();
 
       await _run(
         context,
         () => notifier.saveWrapUp(
-          sleepMinutes:
-              hours == null ? null : (hours * 60).round(),
-          bedtime: bedtime.text.trim().isEmpty
-              ? null
-              : bedtime.text.trim(),
-          wakeTime:
-              wake.text.trim().isEmpty ? null : wake.text.trim(),
-          mood: m != null && m >= 1 && m <= 5 ? m : null,
-          energy: e != null && e >= 1 && e <= 5 ? e : null,
-          note: note.text,
+          sleepMinutes: sleepMinutes ?? data.sleepMinutes,
+          bedtime: bedtime == null ? null : _formatTime(bedtime!),
+          wakeTime: wakeTime == null ? null : _formatTime(wakeTime!),
+          mood: mood,
+          energy: energy,
+          note: note.text.trim(),
         ),
       );
     }
 
-    sleep.dispose();
-    bedtime.dispose();
-    wake.dispose();
     note.dispose();
-    mood.dispose();
-    energy.dispose();
   }
 
-  Widget _dialogField(
-    TextEditingController controller,
-    String label, {
-    int lines = 1,
+  Widget _timeWheel({
+    required String label,
+    required TimeOfDay? value,
+    required Color accent,
+    required ValueChanged<TimeOfDay> onChanged,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
-        controller: controller,
-        maxLines: lines,
-        style: const TextStyle(color: _mainText),
-        decoration: InputDecoration(labelText: label),
+    final initial = value ?? const TimeOfDay(hour: 22, minute: 0);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF17151D),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: _muted,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 132,
+            child: CupertinoTheme(
+              data: CupertinoThemeData(
+                brightness: Brightness.dark,
+                primaryColor: accent,
+              ),
+              child: CupertinoDatePicker(
+                mode: CupertinoDatePickerMode.time,
+                use24hFormat: true,
+                initialDateTime: DateTime(
+                  2024,
+                  1,
+                  1,
+                  initial.hour,
+                  initial.minute,
+                ),
+                onDateTimeChanged: (date) {
+                  onChanged(
+                    TimeOfDay(
+                      hour: date.hour,
+                      minute: date.minute,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
     );
+  }
+
+  Widget _ratingSelector({
+    required String title,
+    required int? value,
+    required ValueChanged<int?> onChanged,
+    required Color accent,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: _mainText,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 9),
+        Row(
+          children: List.generate(5, (index) {
+            final number = index + 1;
+            final selected = value == number;
+
+            return Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => onChanged(
+                    selected ? null : number,
+                  ),
+                  child: Container(
+                    height: 42,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? accent.withOpacity(0.22)
+                          : const Color(0xFF17151D),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: selected ? accent : _border,
+                      ),
+                    ),
+                    child: Text(
+                      '$number',
+                      style: TextStyle(
+                        color: selected ? accent : _muted,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+      ],
+    );
+  }
+
+  TimeOfDay? _parseTime(String? value) {
+    if (value == null || !value.contains(':')) return null;
+
+    final parts = value.split(':');
+    if (parts.length != 2) return null;
+
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+
+    if (hour == null ||
+        minute == null ||
+        hour < 0 ||
+        hour > 23 ||
+        minute < 0 ||
+        minute > 59) {
+      return null;
+    }
+
+    return TimeOfDay(hour: hour, minute: minute);
+  }
+
+  String _formatTime(TimeOfDay time) {
+    final hour = time.hour.toString().padLeft(2, '0');
+    final minute = time.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
   }
 
   Future<void> _confirmDelete(
@@ -1140,11 +1458,13 @@ class TodayScreen extends ConsumerWidget {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
+            onPressed: () =>
+                Navigator.pop(dialogContext, false),
             child: const Text('Отмена'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
+            onPressed: () =>
+                Navigator.pop(dialogContext, true),
             child: const Text('Удалить'),
           ),
         ],
