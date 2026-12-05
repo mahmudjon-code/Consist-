@@ -118,7 +118,7 @@ class TodayRepository {
     return '$year-$month-$day';
   }
 
-  Future<void> _ensureDay(Database db, String date) async {
+  Future<void> _ensureDay(DatabaseExecutor db, String date) async {
     await db.insert(
       'days',
       {'date': date},
