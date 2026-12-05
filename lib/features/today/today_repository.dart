@@ -1,0 +1,280 @@
+
+import 'package:sqflite/sqflite.dart';
+import '../../data/app_database.dart';
+
+class TodayTask {
+  const TodayTask({
+    required this.id,
+    required this.title,
+    required this.difficulty,
+    required this.category,
+    required this.done,
+    required this.starred,
+    required this.minutes,
+  });
+
+  final String id;
+  final String title;
+  final int difficulty;
+  final int category;
+  final bool done;
+  final bool starred;
+  final int minutes;
+
+  factory TodayTask.fromMap(Map<String, Object?> row) {
+    return TodayTask(
+      id: row['id'] as String,
+      title: row['title'] as String,
+      difficulty: (row['difficulty'] as int?) ?? 1,
+      category: (row['category'] as int?) ?? 0,
+      done: (row['done'] as int? ?? 0) == 1,
+      starred: (row['starred'] as int? ?? 0) == 1,
+      minutes: (row['minutes'] as int?) ?? 0,
+    );
+  }
+}
+
+class TodayData {
+  const TodayData({
+    required this.date,
+    required this.tasks,
+    required this.skipped,
+    required this.sleepMinutes,
+    required this.bedtime,
+    required this.wakeTime,
+    required this.mood,
+    required this.energy,
+    required this.note,
+  });
+
+  final String date;
+  final List<TodayTask> tasks;
+  final bool skipped;
+  final int? sleepMinutes;
+  final String? bedtime;
+  final String? wakeTime;
+  final int? mood;
+  final int? energy;
+  final String note;
+
+  int get doneCount => tasks.where((t) => t.done).length;
+  int get remainingCount => tasks.length - doneCount;
+
+  int get percent => tasks.isEmpty
+      ? 0
+      : (doneCount * 100 / tasks.length).round();
+
+  List<TodayTask> get orderedTasks {
+    final list = [...tasks];
+    list.sort((a, b) {
+      if (a.done != b.done) return a.done ? 1 : -1;
+      if (a.starred != b.starred) return a.starred ? -1 : 1;
+      return 0;
+    });
+    return list;
+  }
+
+  factory TodayData.fromRows(
+    String date,
+    Map<String, Object?> day,
+    List<Map<String, Object?>> rows,
+  ) {
+    return TodayData(
+      date: date,
+      tasks: rows.map(TodayTask.fromMap).toList(),
+      skipped: (day['skipped'] as int? ?? 0) == 1,
+      sleepMinutes: day['sleep_minutes'] as int?,
+      bedtime: day['bedtime'] as String?,
+      wakeTime: day['wake_time'] as String?,
+      mood: day['mood'] as int?,
+      energy: day['energy'] as int?,
+      note: (day['note'] as String?) ?? '',
+    );
+  }
+}
+
+class TodayRepository {
+  String todayKey() {
+    final n = DateTime.now();
+    final y = n.year.toString().padLeft(4, '0');
+    final m = n.month.toString().padLeft(2, '0');
+    final d = n.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  Future<TodayData> loadToday() async {
+    final db = await AppDatabase.instance.database;
+    final date = todayKey();
+
+    await db.insert(
+      'days',
+      {'date': date},
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+
+    final day = await db.query(
+      'days',
+      where: 'date = ?',
+      whereArgs: [date],
+      limit: 1,
+    );
+
+    final rows = await db.query(
+      'day_tasks',
+      where: 'date = ?',
+      whereArgs: [date],
+      orderBy: 'position ASC, rowid ASC',
+    );
+
+    return TodayData.fromRows(date, day.first, rows);
+  }
+
+  Future<void> addTask({
+    required String title,
+    required int difficulty,
+    required int category,
+    required int minutes,
+  }) async {
+    final db = await AppDatabase.instance.database;
+    final date = todayKey();
+
+    await db.insert(
+      'days',
+      {'date': date},
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+
+    final count = Sqflite.firstIntValue(
+      await db.rawQuery(
+        'SELECT COUNT(*) FROM day_tasks WHERE date = ?',
+        [date],
+      ),
+    ) ?? 0;
+
+    await db.insert('day_tasks', {
+      'id': DateTime.now().microsecondsSinceEpoch.toString(),
+      'date': date,
+      'title': title.trim(),
+      'difficulty': difficulty,
+      'category': category,
+      'done': 0,
+      'starred': 0,
+      'minutes': minutes,
+      'position': count,
+      'created_at': DateTime.now().toIso8601String(),
+    });
+  }
+
+  Future<void> toggleTask(TodayTask task) async {
+    final db = await AppDatabase.instance.database;
+    await db.update(
+      'day_tasks',
+      {'done': task.done ? 0 : 1},
+      where: 'id = ? AND date = ?',
+      whereArgs: [task.id, todayKey()],
+    );
+  }
+
+  Future<void> deleteTask(String id) async {
+    final db = await AppDatabase.instance.database;
+    await db.delete(
+      'day_tasks',
+      where: 'id = ? AND date = ?',
+      whereArgs: [id, todayKey()],
+    );
+  }
+
+  Future<void> cycleDifficulty(TodayTask task) async {
+    final db = await AppDatabase.instance.database;
+    await db.update(
+      'day_tasks',
+      {'difficulty': (task.difficulty + 1) % 4},
+      where: 'id = ? AND date = ?',
+      whereArgs: [task.id, todayKey()],
+    );
+  }
+
+  Future<void> togglePriority(TodayTask task) async {
+    final db = await AppDatabase.instance.database;
+
+    if (!task.starred && !task.done) {
+      final count = Sqflite.firstIntValue(
+        await db.rawQuery(
+          'SELECT COUNT(*) FROM day_tasks '
+          'WHERE date = ? AND starred = 1 AND done = 0',
+          [todayKey()],
+        ),
+      ) ?? 0;
+
+      if (count >= 3) {
+        throw StateError('priority_limit');
+      }
+    }
+
+    await db.update(
+      'day_tasks',
+      {'starred': task.starred ? 0 : 1},
+      where: 'id = ? AND date = ?',
+      whereArgs: [task.id, todayKey()],
+    );
+  }
+
+  Future<void> saveWrapUp({
+    required int? sleepMinutes,
+    required String? bedtime,
+    required String? wakeTime,
+    required int? mood,
+    required int? energy,
+    required String note,
+  }) async {
+    final db = await AppDatabase.instance.database;
+    final date = todayKey();
+
+    await db.insert(
+      'days',
+      {'date': date},
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+
+    await db.update(
+      'days',
+      {
+        'sleep_minutes': sleepMinutes,
+        'bedtime': bedtime,
+        'wake_time': wakeTime,
+        'mood': mood,
+        'energy': energy,
+        'note': note,
+      },
+      where: 'date = ?',
+      whereArgs: [date],
+    );
+  }
+
+  Future<void> toggleSkip() async {
+    final db = await AppDatabase.instance.database;
+    final date = todayKey();
+
+    await db.insert(
+      'days',
+      {'date': date},
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+
+    final rows = await db.query(
+      'days',
+      columns: ['skipped'],
+      where: 'date = ?',
+      whereArgs: [date],
+    );
+
+    final skipped = (rows.first['skipped'] as int? ?? 0) == 1;
+
+    await db.update(
+      'days',
+      {'skipped': skipped ? 0 : 1},
+      where: 'date = ?',
+      whereArgs: [date],
+    );
+  }
+}
