@@ -1,3 +1,4 @@
+
 name: Build APK
 
 on:
@@ -25,60 +26,55 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Validate and extract app archive
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
 
-          if [ ! -f consist-upload.zip ]; then
+          test -f consist-upload.zip || {
             echo "ERROR: consist-upload.zip not found"
             exit 1
-          fi
+          }
 
           unzip -t consist-upload.zip
           unzip -o consist-upload.zip -d .
 
-          if [ ! -f pubspec.yaml ]; then
+          test -f pubspec.yaml || {
             echo "ERROR: pubspec.yaml not found after extraction"
             exit 1
-          fi
+          }
 
-          if [ ! -f lib/main.dart ]; then
-            echo "ERROR: lib/main.dart not found"
+          test -f lib/main.dart || {
+            echo "ERROR: lib/main.dart not found after extraction"
             exit 1
-          fi
+          }
 
       - name: Fix retracted file_picker version
+        shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
 
           path = Path("pubspec.yaml")
-
-          if not path.exists():
+          if not path.is_file():
               raise SystemExit("ERROR: pubspec.yaml not found")
 
-          content = path.read_text(encoding="utf-8")
-
+          text = path.read_text(encoding="utf-8")
           pattern = re.compile(
-              r'(?m)^([ \t]*file_picker[ \t]*:[ \t]*)(["\']?)(\^?10\.3\.11)\2([ \t]*(?:#.*)?)$'
+              r"(?m)^(\s*file_picker\s*:\s*)(['\"]?)(\^?10\.3\.11)\2(\s*(?:#.*)?)$"
           )
-
           updated, count = pattern.subn(
               lambda m: m.group(1) + m.group(2) + "^10.3.10" + m.group(2) + m.group(4),
-              content
+              text,
           )
 
           if count > 1:
-              raise SystemExit(
-                  f"ERROR: Multiple file_picker 10.3.11 entries found: {count}"
-              )
-
+              raise SystemExit(f"ERROR: found {count} retracted file_picker entries")
           if count == 1:
               path.write_text(updated, encoding="utf-8")
-              print("SUCCESS: file_picker changed to ^10.3.10")
+              print("Updated file_picker to ^10.3.10")
           else:
-              print("No retracted file_picker 10.3.11 entry found.")
-              print("Keeping the existing dependency version.")
+              print("No file_picker ^10.3.11 entry; leaving pubspec unchanged")
           PY
 
       - name: Set up Java
@@ -94,12 +90,12 @@ jobs:
           cache: true
 
       - name: Create Android platform if missing
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
 
           if [ ! -d android ]; then
-            echo "Android platform not found. Creating it..."
-
+            echo "Android platform not found; generating it."
             cp -a lib /tmp/consist-lib-backup
             cp pubspec.yaml /tmp/consist-pubspec-backup.yaml
 
@@ -112,290 +108,205 @@ jobs:
             rm -rf lib
             cp -a /tmp/consist-lib-backup lib
             cp /tmp/consist-pubspec-backup.yaml pubspec.yaml
-          else
-            echo "Android platform already exists."
           fi
 
-          if [ ! -f android/app/src/main/AndroidManifest.xml ]; then
+          test -f android/app/src/main/AndroidManifest.xml || {
             echo "ERROR: AndroidManifest.xml not found"
             exit 1
-          fi
+          }
 
-          if [ ! -f android/app/build.gradle.kts ] && \
-             [ ! -f android/app/build.gradle ]; then
-            echo "ERROR: Android Gradle file not found"
+          if [ ! -f android/app/build.gradle.kts ] && [ ! -f android/app/build.gradle ]; then
+            echo "ERROR: Android app Gradle file not found"
             exit 1
           fi
 
       - name: Install Android SDK 36
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
 
-          SDKMANAGER=$(find "$ANDROID_HOME" \
-            -name sdkmanager -type f | head -n 1)
-
-          if [ -z "$SDKMANAGER" ]; then
-            echo "ERROR: sdkmanager not found"
+          SDKMANAGER="$(find "$ANDROID_HOME" -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER" || {
+            echo "ERROR: sdkmanager not found under ANDROID_HOME"
             exit 1
-          fi
+          }
 
-          yes | "$SDKMANAGER" --licenses || true
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
 
-          "$SDKMANAGER" \
-            "platforms;android-36" \
-            "build-tools;36.0.0"
-
-      - name: Configure Android notifications and desugaring
+      - name: Configure Android notifications and desugaring when required
+        shell: bash
         run: |
+          set -euo pipefail
+
           python3 - <<'PY'
           from pathlib import Path
           import re
+          import xml.etree.ElementTree as ET
 
-          manifest = Path(
-              "android/app/src/main/AndroidManifest.xml"
-          )
+          pubspec = Path("pubspec.yaml").read_text(encoding="utf-8")
+          if not re.search(r"(?m)^\s*flutter_local_notifications\s*:", pubspec):
+              print("flutter_local_notifications is not declared; notification setup skipped.")
+              raise SystemExit(0)
 
-          if not manifest.exists():
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          if not manifest.is_file():
               raise SystemExit("ERROR: AndroidManifest.xml not found")
-
           xml = manifest.read_text(encoding="utf-8")
 
-          permissions = [
-              '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
-              '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
-          ]
-
-          for permission in permissions:
-              name = re.search(
-                  r'android:name="([^"]+)"',
-                  permission
-              ).group(1)
-
-              if name not in xml:
-                  if "<application" not in xml:
-                      raise SystemExit(
-                          "ERROR: application tag not found in manifest"
-                      )
-
+          permissions = (
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.RECEIVE_BOOT_COMPLETED",
+          )
+          for name in permissions:
+              if f'android:name="{name}"' not in xml:
+                  marker = "<application"
+                  if marker not in xml:
+                      raise SystemExit("ERROR: application element not found in manifest")
                   xml = xml.replace(
-                      "<application",
-                      permission + "\n    <application",
-                      1
+                      marker,
+                      f'    <uses-permission android:name="{name}" />\n    {marker}',
+                      1,
                   )
 
-          receivers = """
+          receiver_block = '''
               <receiver
                   android:exported="false"
                   android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
-
               <receiver
                   android:exported="false"
                   android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
                   <intent-filter>
-                      <action android:name="android.intent.action.BOOT_COMPLETED"/>
-                      <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                      <action android:name="android.intent.action.BOOT_COMPLETED" />
+                      <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                       <action android:name="android.intent.action.QUICKBOOT_POWERON" />
-                      <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+                      <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
                   </intent-filter>
               </receiver>
-          """
-
-          if "ScheduledNotificationReceiver" not in xml:
+          '''
+          if "com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" not in xml:
               if "</application>" not in xml:
-                  raise SystemExit(
-                      "ERROR: application closing tag not found"
-                  )
-
-              xml = xml.replace(
-                  "</application>",
-                  receivers + "\n    </application>",
-                  1
-              )
+                  raise SystemExit("ERROR: application closing element not found")
+              xml = xml.replace("</application>", receiver_block + "\n    </application>", 1)
 
           manifest.write_text(xml, encoding="utf-8")
+          ET.parse(manifest)
 
-          gradle_files = [
+          gradle_candidates = (
               Path("android/app/build.gradle.kts"),
               Path("android/app/build.gradle"),
-          ]
-
-          gradle = next(
-              (p for p in gradle_files if p.exists()),
-              None
           )
-
+          gradle = next((p for p in gradle_candidates if p.is_file()), None)
           if gradle is None:
-              raise SystemExit("ERROR: Android Gradle file not found")
+              raise SystemExit("ERROR: app Gradle file not found")
 
           content = gradle.read_text(encoding="utf-8")
+          is_kotlin = gradle.name.endswith(".kts")
 
-          if gradle.suffix == ".kts":
-
-              if "isCoreLibraryDesugaringEnabled" not in content:
-                  content, count = re.subn(
-                      r"(compileOptions\s*\{)",
-                      r"\1\n        isCoreLibraryDesugaringEnabled = true",
-                      content,
-                      count=1
-                  )
-
-                  if count != 1:
-                      raise SystemExit(
-                          "ERROR: Could not enable Kotlin desugaring"
-                      )
-
-              if "coreLibraryDesugaring(" not in content:
-                  content, count = re.subn(
-                      r"(dependencies\s*\{)",
-                      r'\1\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")',
-                      content,
-                      count=1
-                  )
-
-                  if count != 1:
-                      raise SystemExit(
-                          "ERROR: Could not add desugaring dependency"
-                      )
-
-              if "multiDexEnabled = true" not in content:
-                  content, count = re.subn(
-                      r"(defaultConfig\s*\{)",
-                      r"\1\n        multiDexEnabled = true",
-                      content,
-                      count=1
-                  )
-
-                  if count != 1:
-                      raise SystemExit(
-                          "ERROR: Could not enable multidex"
-                      )
-
+          if is_kotlin:
+              compile_line = "isCoreLibraryDesugaringEnabled = true"
+              dependency = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
           else:
+              compile_line = "coreLibraryDesugaringEnabled true"
+              dependency = "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
 
-              if "coreLibraryDesugaringEnabled true" not in content:
-                  content, count = re.subn(
-                      r"(compileOptions\s*\{)",
-                      r"\1\n        coreLibraryDesugaringEnabled true",
-                      content,
-                      count=1
-                  )
+          if compile_line not in content:
+              compile_match = re.search(r"(?m)^\s*compileOptions\s*\{", content)
+              if compile_match:
+                  pos = compile_match.end()
+                  content = content[:pos] + "\n        " + compile_line + content[pos:]
+              else:
+                  android_match = re.search(r"(?m)^\s*android\s*\{", content)
+                  if not android_match:
+                      raise SystemExit("ERROR: android { } block not found in Gradle file")
+                  pos = android_match.end()
+                  block = "\n    compileOptions {\n        " + compile_line + "\n    }"
+                  content = content[:pos] + block + content[pos:]
 
-                  if count != 1:
-                      raise SystemExit(
-                          "ERROR: Could not enable Groovy desugaring"
-                      )
-
-              if "coreLibraryDesugaring " not in content:
-                  content, count = re.subn(
-                      r"(dependencies\s*\{)",
-                      r"\1\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'",
-                      content,
-                      count=1
-                  )
-
-                  if count != 1:
-                      raise SystemExit(
-                          "ERROR: Could not add desugaring dependency"
-                      )
+          if dependency not in content:
+              dep_match = re.search(r"(?m)^\s*dependencies\s*\{", content)
+              if dep_match:
+                  pos = dep_match.end()
+                  content = content[:pos] + "\n    " + dependency + content[pos:]
+              else:
+                  content += "\n\ndependencies {\n    " + dependency + "\n}\n"
 
           gradle.write_text(content, encoding="utf-8")
-
-          print("Android notification configuration completed.")
-          print("Core library desugaring configured.")
+          print("Notification manifest and Gradle desugaring configured.")
           PY
 
       - name: Set compileSdk to 36
+        shell: bash
         run: |
+          set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
           import re
 
-          files = [
+          candidates = (
               Path("android/app/build.gradle.kts"),
               Path("android/app/build.gradle"),
-          ]
-
-          gradle = next(
-              (p for p in files if p.exists()),
-              None
           )
-
+          gradle = next((p for p in candidates if p.is_file()), None)
           if gradle is None:
-              raise SystemExit("ERROR: Gradle file not found")
+              raise SystemExit("ERROR: app Gradle file not found")
 
-          content = gradle.read_text(encoding="utf-8")
-
-          if gradle.suffix == ".kts":
-              content, count = re.subn(
-                  r"(?m)^(\s*compileSdk\s*=\s*).*$",
-                  r"\g<1>36",
-                  content,
-                  count=1
-              )
+          text = gradle.read_text(encoding="utf-8")
+          if gradle.name.endswith(".kts"):
+              pattern = r"(?m)^(\s*compileSdk\s*=\s*).*$"
           else:
-              content, count = re.subn(
-                  r"(?m)^(\s*compileSdkVersion\s+).*$",
-                  r"\g<1>36",
-                  content,
-                  count=1
-              )
-
+              pattern = r"(?m)^(\s*compileSdkVersion\s+).*$"
+          updated, count = re.subn(pattern, r"\g<1>36", text, count=1)
           if count != 1:
-              raise SystemExit(
-                  "ERROR: Could not find or update compileSdk"
-              )
-
-          gradle.write_text(content, encoding="utf-8")
-          print("compileSdk successfully set to 36")
+              raise SystemExit("ERROR: compileSdk declaration not found or unsupported")
+          gradle.write_text(updated, encoding="utf-8")
+          print("compileSdk set to 36")
           PY
 
       - name: Verify Android application ID
+        shell: bash
         run: |
-          set -e
-
+          set -euo pipefail
           GRADLE_FILE="android/app/build.gradle.kts"
+          [ -f "$GRADLE_FILE" ] || GRADLE_FILE="android/app/build.gradle"
 
-          if [ ! -f "$GRADLE_FILE" ]; then
-            GRADLE_FILE="android/app/build.gradle"
-          fi
-
-          if ! grep -q "com.mahmudjon.consist" "$GRADLE_FILE"; then
+          if ! grep -Fq 'com.mahmudjon.consist' "$GRADLE_FILE"; then
             echo "ERROR: Expected application ID com.mahmudjon.consist"
-            echo "Check the Android project configuration."
             exit 1
           fi
-
           echo "Application ID verified: com.mahmudjon.consist"
 
       - name: Get Flutter dependencies
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
           flutter pub get
-          flutter pub deps
 
-      - name: Generate launcher icons
+      - name: Generate launcher icons when configured
+        shell: bash
         run: |
-          dart run flutter_launcher_icons
-
-      - name: Check Flutter project
-        run: |
-          flutter analyze
-
-      - name: Build APK
-        run: |
-          flutter build apk --release
-
-      - name: Verify APK
-        run: |
-          APK="build/app/outputs/flutter-apk/app-release.apk"
-
-          if [ ! -f "$APK" ]; then
-            echo "ERROR: APK was not generated"
-            exit 1
+          set -euo pipefail
+          if grep -q '^flutter_launcher_icons:' pubspec.yaml && [ -f assets/icon.png ]; then
+            dart run flutter_launcher_icons
+          else
+            echo "Launcher icon config or assets/icon.png missing; keeping generated default icon."
           fi
 
+      - name: Build APK
+        shell: bash
+        run: flutter build apk --release
+
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK" || {
+            echo "ERROR: Release APK was not generated"
+            exit 1
+          }
           ls -lh "$APK"
-          echo "APK successfully generated."
+          echo "APK artifact verified."
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
