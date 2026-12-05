@@ -1,53 +1,78 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
-/// Single local SQLite database. All personal data stays on the device.
+/// Local-only SQLite database for Consist.
 ///
-/// Rules for future versions:
-///  * Never drop or rewrite old tables in a migration; only add.
-///  * Bump [schemaVersion] and add a step in [_onUpgrade].
+/// Version 2 expands the original starter schema without deleting
+/// existing user data. All schema changes must use migrations.
 class AppDatabase {
   AppDatabase._();
+
   static final AppDatabase instance = AppDatabase._();
 
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
+
   Database? _db;
 
   Future<Database> get database async {
     final existing = _db;
-    if (existing != null) return existing;
+    if (existing != null && existing.isOpen) return existing;
+
     final dir = await getDatabasesPath();
+
     final db = await openDatabase(
       p.join(dir, 'consist.db'),
       version: schemaVersion,
-      onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
+
     _db = db;
     return db;
   }
 
   Future<void> _onCreate(Database db, int version) async {
-    final batch = db.batch();
+    await _createTables(db);
+    await _insertDefaults(db);
+  }
 
-    batch.execute('''
-      CREATE TABLE settings(
+  Future<void> _onUpgrade(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    if (oldVersion < 2) {
+      await _createTables(db);
+      await _ensureVersion2Columns(db);
+      await _insertDefaults(db);
+    }
+  }
+
+  /// Creates missing tables. Existing tables and rows are not replaced.
+  Future<void> _createTables(Database db) async {
+    // App settings.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS settings (
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
-      )''');
+      )
+    ''');
 
-    batch.execute('''
-      CREATE TABLE profile(
+    // User profile.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS profile (
         id INTEGER PRIMARY KEY CHECK (id = 1),
         name TEXT NOT NULL DEFAULT '',
         avatar_path TEXT
-      )''');
-    batch.insert('profile', {'id': 1, 'name': ''});
+      )
+    ''');
 
-    // One row per calendar day. A closed day is read-only (enforced in repositories).
-    batch.execute('''
-      CREATE TABLE days(
+    // Calendar days and daily review.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS days (
         date TEXT PRIMARY KEY,
         closed INTEGER NOT NULL DEFAULT 0,
         skipped INTEGER NOT NULL DEFAULT 0,
@@ -59,11 +84,14 @@ class AppDatabase {
         wake_time TEXT,
         mood INTEGER,
         energy INTEGER,
-        note TEXT NOT NULL DEFAULT ''
-      )''');
+        note TEXT NOT NULL DEFAULT '',
+        summary TEXT NOT NULL DEFAULT ''
+      )
+    ''');
 
-    batch.execute('''
-      CREATE TABLE day_tasks(
+    // Tasks belonging to a specific day.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS day_tasks (
         id TEXT PRIMARY KEY,
         date TEXT NOT NULL REFERENCES days(date) ON DELETE CASCADE,
         title TEXT NOT NULL,
@@ -72,63 +100,332 @@ class AppDatabase {
         done INTEGER NOT NULL DEFAULT 0,
         starred INTEGER NOT NULL DEFAULT 0,
         focus_seconds INTEGER NOT NULL DEFAULT 0,
+        position INTEGER NOT NULL DEFAULT 0,
+        minutes INTEGER NOT NULL DEFAULT 0,
+        moved INTEGER NOT NULL DEFAULT 0,
+        category_key TEXT,
+        source_template_id TEXT,
+        created_at TEXT
+      )
+    ''');
+
+    // Reusable daily task templates.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS task_templates (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        difficulty INTEGER NOT NULL DEFAULT 1,
+        category INTEGER NOT NULL DEFAULT 0,
+        minutes INTEGER NOT NULL DEFAULT 0,
+        category_key TEXT,
+        position INTEGER NOT NULL DEFAULT 0,
+        enabled INTEGER NOT NULL DEFAULT 1
+      )
+    ''');
+
+    // Quick-add tasks.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS quick_tasks (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        difficulty INTEGER NOT NULL DEFAULT 1,
+        category INTEGER NOT NULL DEFAULT 0,
+        minutes INTEGER NOT NULL DEFAULT 0,
+        category_key TEXT,
         position INTEGER NOT NULL DEFAULT 0
-      )''');
-    batch.execute('CREATE INDEX idx_day_tasks_date ON day_tasks(date)');
+      )
+    ''');
 
-    batch.execute('''
-      CREATE TABLE task_templates(
+    // Unfinished tasks carried to another day.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS carry_queue (
         id TEXT PRIMARY KEY,
         title TEXT NOT NULL,
         difficulty INTEGER NOT NULL DEFAULT 1,
-        category INTEGER NOT NULL DEFAULT 0
-      )''');
+        category INTEGER NOT NULL DEFAULT 0,
+        minutes INTEGER NOT NULL DEFAULT 0,
+        category_key TEXT,
+        starred INTEGER NOT NULL DEFAULT 0,
+        source_date TEXT,
+        created_at TEXT NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
 
-    batch.execute('''
-      CREATE TABLE quick_tasks(
-        id TEXT PRIMARY KEY,
-        title TEXT NOT NULL,
-        difficulty INTEGER NOT NULL DEFAULT 1,
-        category INTEGER NOT NULL DEFAULT 0
-      )''');
-
-    batch.execute('''
-      CREATE TABLE habits(
+    // Habits.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS habits (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
-        created_at TEXT NOT NULL
-      )''');
-    batch.execute('''
-      CREATE TABLE habit_log(
+        created_at TEXT NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
+    // A row means that a habit was completed on that date.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS habit_log (
         date TEXT NOT NULL,
-        habit_id TEXT NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
-        PRIMARY KEY(date, habit_id)
-      )''');
+        habit_id TEXT NOT NULL
+          REFERENCES habits(id) ON DELETE CASCADE,
+        PRIMARY KEY (date, habit_id)
+      )
+    ''');
 
-    batch.execute('''
-      CREATE TABLE sport_exercises(
+    // Sports exercises.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sport_exercises (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
-        unit TEXT NOT NULL CHECK (unit IN ('reps','min')),
+        unit TEXT NOT NULL CHECK (unit IN ('reps', 'min')),
         custom INTEGER NOT NULL DEFAULT 0,
         position INTEGER NOT NULL DEFAULT 0
-      )''');
-    batch.execute('''
-      CREATE TABLE sport_entries(
+      )
+    ''');
+
+    // Individual sports records.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sport_entries (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         date TEXT NOT NULL,
-        exercise_id TEXT NOT NULL REFERENCES sport_exercises(id) ON DELETE CASCADE,
+        exercise_id TEXT NOT NULL
+          REFERENCES sport_exercises(id) ON DELETE CASCADE,
         amount REAL NOT NULL,
         created_at TEXT NOT NULL
-      )''');
-    batch.execute('CREATE INDEX idx_sport_entries_date ON sport_entries(date)');
+      )
+    ''');
 
-    // Default settings.
-    batch.insert('settings', {'key': 'accent', 'value': 'violet'});
-    batch.insert('settings', {'key': 'theme', 'value': 'dark'});
-    batch.insert('settings', {'key': 'lang', 'value': 'ru'});
+    // Focus sessions.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS focus_sessions (
+        id TEXT PRIMARY KEY,
+        task_id TEXT,
+        date TEXT NOT NULL,
+        duration_seconds INTEGER NOT NULL DEFAULT 0,
+        started_at TEXT,
+        ended_at TEXT,
+        completed INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
 
-    // Default sport exercises (amounts in reps, or minutes for timed ones).
+    // Persisted focus/timer state.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS runtime_state (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    ''');
+
+    // Weekly goals.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS weekly_goals (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        target REAL NOT NULL DEFAULT 0,
+        current REAL NOT NULL DEFAULT 0,
+        unit TEXT NOT NULL DEFAULT '',
+        start_date TEXT NOT NULL,
+        end_date TEXT NOT NULL,
+        active INTEGER NOT NULL DEFAULT 1,
+        position INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
+    // Achievement records.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS achievements (
+        id TEXT PRIMARY KEY,
+        unlocked_at TEXT,
+        progress REAL NOT NULL DEFAULT 0,
+        unlocked INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
+    // App metadata, including backup format version.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS app_meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    ''');
+
+    // Indexes for common date-based queries.
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_day_tasks_date
+      ON day_tasks(date)
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_sport_entries_date
+      ON sport_entries(date)
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_habit_log_date
+      ON habit_log(date)
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_focus_sessions_date
+      ON focus_sessions(date)
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_carry_queue_position
+      ON carry_queue(position)
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_weekly_goals_dates
+      ON weekly_goals(start_date, end_date)
+    ''');
+  }
+
+  /// Adds columns missing from the original version 1 tables.
+  /// This avoids dropping or recreating existing tables.
+  Future<void> _ensureVersion2Columns(Database db) async {
+    await _ensureColumn(
+      db,
+      'days',
+      'summary',
+      "TEXT NOT NULL DEFAULT ''",
+    );
+
+    await _ensureColumn(
+      db,
+      'day_tasks',
+      'minutes',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await _ensureColumn(
+      db,
+      'day_tasks',
+      'moved',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await _ensureColumn(
+      db,
+      'day_tasks',
+      'category_key',
+      'TEXT',
+    );
+    await _ensureColumn(
+      db,
+      'day_tasks',
+      'source_template_id',
+      'TEXT',
+    );
+    await _ensureColumn(
+      db,
+      'day_tasks',
+      'created_at',
+      'TEXT',
+    );
+
+    await _ensureColumn(
+      db,
+      'task_templates',
+      'minutes',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await _ensureColumn(
+      db,
+      'task_templates',
+      'category_key',
+      'TEXT',
+    );
+    await _ensureColumn(
+      db,
+      'task_templates',
+      'position',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await _ensureColumn(
+      db,
+      'task_templates',
+      'enabled',
+      'INTEGER NOT NULL DEFAULT 1',
+    );
+
+    await _ensureColumn(
+      db,
+      'quick_tasks',
+      'minutes',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await _ensureColumn(
+      db,
+      'quick_tasks',
+      'category_key',
+      'TEXT',
+    );
+    await _ensureColumn(
+      db,
+      'quick_tasks',
+      'position',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+
+    await _ensureColumn(
+      db,
+      'habits',
+      'position',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+  }
+
+  Future<void> _ensureColumn(
+    Database db,
+    String table,
+    String column,
+    String definition,
+  ) async {
+    final columns = await db.rawQuery('PRAGMA table_info($table)');
+
+    final exists = columns.any(
+      (row) => row['name'] == column,
+    );
+
+    if (!exists) {
+      await db.execute(
+        'ALTER TABLE $table ADD COLUMN $column $definition',
+      );
+    }
+  }
+
+  Future<void> _insertDefaults(Database db) async {
+    await db.insert(
+      'profile',
+      {'id': 1, 'name': ''},
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+
+    const defaults = <String, String>{
+      'accent': 'violet',
+      'theme': 'dark',
+      'lang': 'ru',
+      'retention_days': '30',
+      'focus_goal': '60',
+      'streak_threshold': '1',
+    };
+
+    for (final entry in defaults.entries) {
+      await db.insert(
+        'settings',
+        {
+          'key': entry.key,
+          'value': entry.value,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+
+    await db.insert(
+      'app_meta',
+      {'key': 'backup_version', 'value': '1'},
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+
     const exercises = [
       ['pushups', 'Push-ups', 'reps'],
       ['squats', 'Squats', 'reps'],
@@ -137,21 +434,27 @@ class AppDatabase {
       ['handstand', 'Handstand', 'min'],
       ['plank', 'Plank', 'min'],
     ];
-    for (var i = 0; i < exercises.length; i++) {
-      batch.insert('sport_exercises', {
-        'id': exercises[i][0],
-        'name': exercises[i][1],
-        'unit': exercises[i][2],
-        'custom': 0,
-        'position': i,
-      });
-    }
 
-    await batch.commit(noResult: true);
+    for (var i = 0; i < exercises.length; i++) {
+      await db.insert(
+        'sport_exercises',
+        {
+          'id': exercises[i][0],
+          'name': exercises[i][1],
+          'unit': exercises[i][2],
+          'custom': 0,
+          'position': i,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
   }
 
-  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    // Future migrations go here, e.g.:
-    // if (oldVersion < 2) { await db.execute('ALTER TABLE ... ADD COLUMN ...'); }
+  Future<void> close() async {
+    final db = _db;
+    if (db == null) return;
+
+    await db.close();
+    _db = null;
   }
 }
