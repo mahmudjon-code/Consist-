@@ -4,10 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'today_provider.dart';
 import 'today_repository.dart';
 
-const _bg = Color(0xFF0E0D12);
 const _card = Color(0xFF211E2B);
 const _border = Color(0xFF302B3B);
-const _purple = Color(0xFF8B6CF0);
 const _green = Color(0xFF34D399);
 const _mainText = Color(0xFFF1EFF6);
 const _muted = Color(0xFF8E8A9C);
@@ -31,13 +29,23 @@ class TodayScreen extends ConsumerWidget {
     'Очень сложная',
   ];
 
+  static const _quickTasks = [
+    'Читать 10 минут',
+    'Читать 15 минут',
+    'Читать 15–40 минут',
+    'Написать два изложения',
+    'Пройти тест',
+    'Снять один ролик для YouTube',
+  ];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final today = ref.watch(todayProvider);
+    final accent = Theme.of(context).colorScheme.primary;
 
     return today.when(
-      loading: () => const Center(
-        child: CircularProgressIndicator(color: _purple),
+      loading: () => Center(
+        child: CircularProgressIndicator(color: accent),
       ),
       error: (error, stack) => Center(
         child: Column(
@@ -67,11 +75,12 @@ class TodayScreen extends ConsumerWidget {
   ) {
     final notifier = ref.read(todayProvider.notifier);
     final now = DateTime.now();
+    final accent = Theme.of(context).colorScheme.primary;
 
     return Stack(
       children: [
         RefreshIndicator(
-          color: _purple,
+          color: accent,
           backgroundColor: _card,
           onRefresh: notifier.refresh,
           child: ListView(
@@ -79,7 +88,6 @@ class TodayScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
             children: [
               const SizedBox(height: 4),
-
               const Text(
                 'Сегодня',
                 style: TextStyle(
@@ -89,9 +97,7 @@ class TodayScreen extends ConsumerWidget {
                   letterSpacing: -1,
                 ),
               ),
-
               const SizedBox(height: 4),
-
               Text(
                 _dateText(now),
                 style: const TextStyle(
@@ -99,22 +105,18 @@ class TodayScreen extends ConsumerWidget {
                   fontSize: 13,
                 ),
               ),
-
               const SizedBox(height: 28),
-
               Text(
                 '${data.percent}%',
-                style: const TextStyle(
-                  color: _purple,
+                style: TextStyle(
+                  color: accent,
                   fontSize: 60,
                   height: 1,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -3,
                 ),
               ),
-
               const SizedBox(height: 12),
-
               Text(
                 '${data.doneCount} выполнено · осталось ${data.remainingCount}',
                 style: const TextStyle(
@@ -122,9 +124,7 @@ class TodayScreen extends ConsumerWidget {
                   fontSize: 13,
                 ),
               ),
-
               const SizedBox(height: 14),
-
               const Row(
                 children: [
                   Icon(
@@ -142,9 +142,7 @@ class TodayScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-
               const SizedBox(height: 22),
-
               ClipRRect(
                 borderRadius: BorderRadius.circular(20),
                 child: LinearProgressIndicator(
@@ -155,13 +153,9 @@ class TodayScreen extends ConsumerWidget {
                       const AlwaysStoppedAnimation<Color>(_green),
                 ),
               ),
-
               const SizedBox(height: 24),
-
-              _weekStrip(now),
-
+              _weekStrip(context, now),
               const SizedBox(height: 36),
-
               const Text(
                 'Задачи',
                 style: TextStyle(
@@ -170,9 +164,7 @@ class TodayScreen extends ConsumerWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-
               const SizedBox(height: 10),
-
               const Text(
                 'Свайп влево удаляет, вправо переносит на завтра.',
                 style: TextStyle(
@@ -180,16 +172,12 @@ class TodayScreen extends ConsumerWidget {
                   fontSize: 13,
                 ),
               ),
-
               const SizedBox(height: 14),
-
               if (data.tasks.isEmpty)
                 _emptyTasks()
               else
                 _taskList(context, notifier, data),
-
               const SizedBox(height: 36),
-
               const Text(
                 'Итоги дня',
                 style: TextStyle(
@@ -198,35 +186,30 @@ class TodayScreen extends ConsumerWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-
               const SizedBox(height: 14),
-
               _wrapUpCard(context, notifier, data),
-
               const SizedBox(height: 16),
-
               _skipButton(context, notifier, data),
             ],
           ),
         ),
-
         Positioned(
           right: 4,
           bottom: 18,
           child: Material(
-            color: _purple,
+            color: accent,
             elevation: 8,
-            shadowColor: _purple.withOpacity(0.4),
+            shadowColor: accent.withOpacity(0.4),
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: () => _addTask(context, notifier),
-              child: const SizedBox(
+              child: SizedBox(
                 width: 56,
                 height: 56,
                 child: Icon(
                   Icons.add,
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.onPrimary,
                   size: 30,
                 ),
               ),
@@ -266,8 +249,9 @@ class TodayScreen extends ConsumerWidget {
     return '${weekdays[date.weekday - 1]}, ${date.day} ${months[date.month - 1]}';
   }
 
-  Widget _weekStrip(DateTime now) {
+  Widget _weekStrip(BuildContext context, DateTime now) {
     const letters = ['П', 'В', 'С', 'Ч', 'П', 'С', 'В'];
+    final accent = Theme.of(context).colorScheme.primary;
 
     final monday = DateTime(
       now.year,
@@ -290,11 +274,11 @@ class TodayScreen extends ConsumerWidget {
                 height: 36,
                 decoration: BoxDecoration(
                   color: selected
-                      ? const Color(0xFF287D68)
+                      ? accent.withOpacity(0.35)
                       : _card,
                   shape: BoxShape.circle,
                   border: selected
-                      ? Border.all(color: _purple, width: 2)
+                      ? Border.all(color: accent, width: 2)
                       : null,
                 ),
                 alignment: Alignment.center,
@@ -362,6 +346,8 @@ class TodayScreen extends ConsumerWidget {
     TodayNotifier notifier,
     TodayTask task,
   ) {
+    final accent = Theme.of(context).colorScheme.primary;
+
     final category = task.category >= 0 &&
             task.category < _categories.length
         ? _categories[task.category]
@@ -428,9 +414,7 @@ class TodayScreen extends ConsumerWidget {
                     : null,
               ),
             ),
-
             const SizedBox(width: 11),
-
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -480,7 +464,6 @@ class TodayScreen extends ConsumerWidget {
                 ],
               ),
             ),
-
             IconButton(
               constraints: const BoxConstraints(
                 minWidth: 32,
@@ -497,7 +480,6 @@ class TodayScreen extends ConsumerWidget {
                 size: 20,
               ),
             ),
-
             IconButton(
               constraints: const BoxConstraints(
                 minWidth: 32,
@@ -510,11 +492,10 @@ class TodayScreen extends ConsumerWidget {
               ),
               icon: Icon(
                 task.starred ? Icons.star : Icons.star_border,
-                color: task.starred ? _purple : _muted,
+                color: task.starred ? accent : _muted,
                 size: 20,
               ),
             ),
-
             IconButton(
               constraints: const BoxConstraints(
                 minWidth: 30,
@@ -571,7 +552,6 @@ class TodayScreen extends ConsumerWidget {
             style: TextStyle(color: _muted, fontSize: 14),
           ),
           const SizedBox(height: 12),
-
           Row(
             children: [
               Expanded(
@@ -599,9 +579,7 @@ class TodayScreen extends ConsumerWidget {
               ),
             ],
           ),
-
           const SizedBox(height: 18),
-
           Row(
             children: [
               Expanded(
@@ -619,9 +597,7 @@ class TodayScreen extends ConsumerWidget {
               ),
             ],
           ),
-
           const SizedBox(height: 16),
-
           Text(
             data.note.isEmpty ? 'Как прошёл день?' : data.note,
             style: const TextStyle(
@@ -629,9 +605,7 @@ class TodayScreen extends ConsumerWidget {
               fontSize: 14,
             ),
           ),
-
           const SizedBox(height: 12),
-
           SizedBox(
             width: double.infinity,
             child: TextButton(
@@ -738,114 +712,301 @@ class TodayScreen extends ConsumerWidget {
     TodayNotifier notifier,
   ) async {
     final titleController = TextEditingController();
-    final minutesController = TextEditingController(text: '30');
     final formKey = GlobalKey<FormState>();
-
-    int category = 1;
+    int category = 0;
     int difficulty = 1;
 
-    final result = await showDialog<Map<String, Object>>(
+    final result = await showModalBottomSheet<Map<String, Object>>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          backgroundColor: _card,
-          title: const Text(
-            'Новая задача',
-            style: TextStyle(color: _mainText),
-          ),
-          content: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: titleController,
-                    style: const TextStyle(color: _mainText),
-                    decoration: const InputDecoration(
-                      labelText: 'Название задачи',
-                    ),
-                    validator: (value) =>
-                        value == null || value.trim().isEmpty
-                            ? 'Введи название'
-                            : null,
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<int>(
-                    value: category,
-                    decoration: const InputDecoration(
-                      labelText: 'Категория',
-                    ),
-                    items: List.generate(
-                      _categories.length,
-                      (i) => DropdownMenuItem(
-                        value: i,
-                        child: Text(_categories[i]),
-                      ),
-                    ),
-                    onChanged: (v) {
-                      if (v != null) setState(() => category = v);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<int>(
-                    value: difficulty,
-                    decoration: const InputDecoration(
-                      labelText: 'Сложность',
-                    ),
-                    items: List.generate(
-                      _difficulties.length,
-                      (i) => DropdownMenuItem(
-                        value: i,
-                        child: Text(_difficulties[i]),
-                      ),
-                    ),
-                    onChanged: (v) {
-                      if (v != null) setState(() => difficulty = v);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: minutesController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Минуты',
-                    ),
-                    validator: (v) {
-                      final n = int.tryParse(v ?? '');
-                      return n == null || n < 0
-                          ? 'Некорректное число'
-                          : null;
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Отмена'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (!formKey.currentState!.validate()) return;
-                Navigator.pop(dialogContext, {
-                  'title': titleController.text.trim(),
-                  'category': category,
-                  'difficulty': difficulty,
-                  'minutes': int.parse(minutesController.text),
-                });
-              },
-              child: const Text('Добавить'),
-            ),
-          ],
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: const Color(0xFF17151D),
+      barrierColor: Colors.black.withOpacity(0.72),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(26),
         ),
       ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            final accent = Theme.of(context).colorScheme.primary;
+            final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                18,
+                18,
+                18,
+                bottomInset + 18,
+              ),
+              child: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Новая задача',
+                              style: TextStyle(
+                                color: _mainText,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () =>
+                                Navigator.pop(sheetContext),
+                            icon: const Icon(
+                              Icons.close,
+                              color: _muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Быстро добавить',
+                        style: TextStyle(
+                          color: _muted,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final quickTask in _quickTasks)
+                            ActionChip(
+                              label: Text(
+                                '+ $quickTask',
+                                style: const TextStyle(
+                                  color: _mainText,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              backgroundColor: _card,
+                              side: BorderSide(color: _border),
+                              shape: const StadiumBorder(),
+                              onPressed: () {
+                                setSheetState(() {
+                                  titleController.text = quickTask;
+                                  titleController.selection =
+                                      TextSelection.collapsed(
+                                    offset: titleController.text.length,
+                                  );
+                                });
+                              },
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      TextFormField(
+                        controller: titleController,
+                        autofocus: true,
+                        style: const TextStyle(
+                          color: _mainText,
+                          fontSize: 17,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Новая задача',
+                          hintStyle: const TextStyle(color: _muted),
+                          filled: true,
+                          fillColor: _card,
+                          contentPadding:
+                              const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 18,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            borderSide: const BorderSide(
+                              color: _border,
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            borderSide: BorderSide(
+                              color: accent,
+                              width: 2,
+                            ),
+                          ),
+                          errorBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            borderSide: const BorderSide(
+                              color: Colors.redAccent,
+                            ),
+                          ),
+                          focusedErrorBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            borderSide: const BorderSide(
+                              color: Colors.redAccent,
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Введи название задачи';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<int>(
+                              value: category,
+                              isExpanded: true,
+                              dropdownColor: _card,
+                              style: const TextStyle(
+                                color: _mainText,
+                                fontSize: 14,
+                              ),
+                              decoration: InputDecoration(
+                                filled: true,
+                                fillColor: _card,
+                                contentPadding:
+                                    const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 14,
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  borderSide: const BorderSide(
+                                    color: _border,
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  borderSide: BorderSide(
+                                    color: accent,
+                                  ),
+                                ),
+                              ),
+                              items: List.generate(
+                                _categories.length,
+                                (i) => DropdownMenuItem(
+                                  value: i,
+                                  child: Text(
+                                    _categories[i],
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setSheetState(() {
+                                    category = value;
+                                  });
+                                }
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: DropdownButtonFormField<int>(
+                              value: difficulty,
+                              isExpanded: true,
+                              dropdownColor: _card,
+                              style: const TextStyle(
+                                color: _mainText,
+                                fontSize: 14,
+                              ),
+                              decoration: InputDecoration(
+                                filled: true,
+                                fillColor: _card,
+                                contentPadding:
+                                    const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 14,
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  borderSide: const BorderSide(
+                                    color: _border,
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  borderSide: BorderSide(
+                                    color: accent,
+                                  ),
+                                ),
+                              ),
+                              items: List.generate(
+                                _difficulties.length,
+                                (i) => DropdownMenuItem(
+                                  value: i,
+                                  child: Text(
+                                    _difficulties[i],
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setSheetState(() {
+                                    difficulty = value;
+                                  });
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 54,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: accent,
+                            foregroundColor:
+                                Theme.of(context).colorScheme.onPrimary,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          onPressed: () {
+                            if (!formKey.currentState!.validate()) {
+                              return;
+                            }
+
+                            Navigator.pop(sheetContext, {
+                              'title': titleController.text.trim(),
+                              'category': category,
+                              'difficulty': difficulty,
+                            });
+                          },
+                          child: const Text(
+                            'Добавить задачу',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
 
     titleController.dispose();
-    minutesController.dispose();
 
     if (result == null) return;
 
@@ -855,7 +1016,7 @@ class TodayScreen extends ConsumerWidget {
         title: result['title'] as String,
         category: result['category'] as int,
         difficulty: result['difficulty'] as int,
-        minutes: result['minutes'] as int,
+        minutes: 30,
       ),
     );
   }
@@ -873,8 +1034,12 @@ class TodayScreen extends ConsumerWidget {
     final bedtime = TextEditingController(text: data.bedtime ?? '');
     final wake = TextEditingController(text: data.wakeTime ?? '');
     final note = TextEditingController(text: data.note);
-    final mood = TextEditingController(text: data.mood?.toString() ?? '');
-    final energy = TextEditingController(text: data.energy?.toString() ?? '');
+    final mood = TextEditingController(
+      text: data.mood?.toString() ?? '',
+    );
+    final energy = TextEditingController(
+      text: data.energy?.toString() ?? '',
+    );
 
     final result = await showDialog<bool>(
       context: context,
@@ -918,9 +1083,13 @@ class TodayScreen extends ConsumerWidget {
       await _run(
         context,
         () => notifier.saveWrapUp(
-          sleepMinutes: hours == null ? null : (hours * 60).round(),
-          bedtime: bedtime.text.trim().isEmpty ? null : bedtime.text.trim(),
-          wakeTime: wake.text.trim().isEmpty ? null : wake.text.trim(),
+          sleepMinutes:
+              hours == null ? null : (hours * 60).round(),
+          bedtime: bedtime.text.trim().isEmpty
+              ? null
+              : bedtime.text.trim(),
+          wakeTime:
+              wake.text.trim().isEmpty ? null : wake.text.trim(),
           mood: m != null && m >= 1 && m <= 5 ? m : null,
           energy: e != null && e >= 1 && e <= 5 ? e : null,
           note: note.text,
