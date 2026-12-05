@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -77,7 +76,7 @@ class TodayScreen extends ConsumerWidget {
           onRefresh: notifier.refresh,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 115),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
             children: [
               const SizedBox(height: 4),
 
@@ -85,7 +84,7 @@ class TodayScreen extends ConsumerWidget {
                 'Сегодня',
                 style: TextStyle(
                   color: _mainText,
-                  fontSize: 40,
+                  fontSize: 28,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -1.5,
                 ),
@@ -97,7 +96,7 @@ class TodayScreen extends ConsumerWidget {
                 _dateText(now),
                 style: const TextStyle(
                   color: _muted,
-                  fontSize: 18,
+                  fontSize: 14,
                 ),
               ),
 
@@ -107,7 +106,7 @@ class TodayScreen extends ConsumerWidget {
                 '${data.percent}%',
                 style: const TextStyle(
                   color: _purple,
-                  fontSize: 76,
+                  fontSize: 60,
                   height: 1,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -3,
@@ -120,7 +119,7 @@ class TodayScreen extends ConsumerWidget {
                 '${data.doneCount} выполнено · осталось ${data.remainingCount}',
                 style: const TextStyle(
                   color: _muted,
-                  fontSize: 18,
+                  fontSize: 14,
                 ),
               ),
 
@@ -150,7 +149,7 @@ class TodayScreen extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(20),
                 child: LinearProgressIndicator(
                   value: data.percent / 100,
-                  minHeight: 11,
+                  minHeight: 8,
                   backgroundColor: const Color(0xFF302C38),
                   valueColor:
                       const AlwaysStoppedAnimation<Color>(_green),
@@ -287,8 +286,8 @@ class TodayScreen extends ConsumerWidget {
           child: Column(
             children: [
               Container(
-                width: 54,
-                height: 54,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   color: selected
                       ? const Color(0xFF287D68)
@@ -729,7 +728,7 @@ class TodayScreen extends ConsumerWidget {
     int category = 1;
     int difficulty = 1;
 
-    final result = await showDialog<Map<String, Object?>>(
+    final result = await showDialog>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
