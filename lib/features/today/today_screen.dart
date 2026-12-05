@@ -678,38 +678,45 @@ class TodayScreen extends ConsumerWidget {
     );
   }
 
+  
   Widget _skipButton(
     BuildContext context,
     TodayNotifier notifier,
     TodayData data,
   ) {
-    return Container(
-      decoration: BoxDecoration(
-        color: _card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: _border),
-      ),
-      child: SwitchListTile(
-        value: data.skipped,
-        onChanged: (_) => _run(
+    return SizedBox(
+      width: double.infinity,
+      child: TextButton(
+        onPressed: () => _run(
           context,
           notifier.toggleSkip,
         ),
-        activeThumbColor: _green,
-        title: const Text(
-          'Пропустить сегодня',
-          style: TextStyle(
-            color: _mainText,
-            fontWeight: FontWeight.w700,
+        style: TextButton.styleFrom(
+          backgroundColor: const Color(0xFF211E2B),
+          foregroundColor: _mainText,
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 11,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: _border),
           ),
         ),
-        subtitle: const Text(
-          'Серия сохранится',
-          style: TextStyle(color: _muted),
+        child: Text(
+          data.skipped
+              ? 'День пропущен. Отменить'
+              : 'Пропустить сегодня (серия сохранится)',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
   }
+
 
   Future<void> _addTask(
     BuildContext context,
