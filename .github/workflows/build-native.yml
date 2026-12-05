@@ -1,0 +1,71 @@
+name: Build Consist Native APK
+
+on:
+  push:
+    branches:
+      - flutter-native-rewrite
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: consist-native-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/flutter-native-rewrite'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project
+        run: |
+          cp -a lib /tmp/consist_lib_backup
+          cp pubspec.yaml /tmp/consist_pubspec_backup.yaml
+          cp -a assets /tmp/consist_assets_backup
+
+          flutter create \
+            --platforms=android \
+            --org com.mahmudjon \
+            --project-name consist .
+
+          rm -rf lib
+          cp -a /tmp/consist_lib_backup lib
+
+          cp /tmp/consist_pubspec_backup.yaml pubspec.yaml
+
+          rm -rf assets
+          cp -a /tmp/consist_assets_backup assets
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate app icons
+        run: dart run flutter_launcher_icons
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: consist-native-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
