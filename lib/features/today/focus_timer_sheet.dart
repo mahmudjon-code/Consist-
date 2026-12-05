@@ -1,0 +1,352 @@
+
+import 'dart:ui' show FontFeature;
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+class FocusTimerSheet extends StatefulWidget {
+  const FocusTimerSheet({
+    super.key,
+    required this.taskTitle,
+    required this.onSave,
+  });
+
+  final String taskTitle;
+  final Future<void> Function(int seconds) onSave;
+
+  @override
+  State<FocusTimerSheet> createState() => _FocusTimerSheetState();
+}
+
+class _FocusTimerSheetState extends State<FocusTimerSheet> {
+  static const _background = Color(0xFF17151D);
+  static const _surface = Color(0xFF211E2B);
+  static const _muted = Color(0xFF8E8A9C);
+
+  Timer? _timer;
+  int _duration = 25 * 60;
+  int _remaining = 25 * 60;
+  int _elapsed = 0;
+  bool _running = false;
+  bool _saved = false;
+  bool _saving = false;
+  bool _finished = false;
+
+  String get _time {
+    final minutes = (_remaining ~/ 60).toString().padLeft(2, '0');
+    final seconds = (_remaining % 60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
+
+  double get _progress {
+    if (_duration <= 0) return 0;
+    return 1 - (_remaining / _duration);
+  }
+
+  void _start() {
+    if (_running || _remaining <= 0) return;
+
+    setState(() {
+      _running = true;
+      _saved = false;
+      _finished = false;
+    });
+
+    _timer = Timer.periodic(
+      const Duration(seconds: 1),
+      (timer) {
+        if (!mounted) {
+          timer.cancel();
+          return;
+        }
+
+        if (_remaining <= 1) {
+          timer.cancel();
+          _timer = null;
+
+          setState(() {
+            _remaining = 0;
+            _elapsed = _duration;
+            _running = false;
+            _finished = true;
+          });
+
+          _save();
+          return;
+        }
+
+        setState(() {
+          _remaining--;
+          _elapsed++;
+        });
+      },
+    );
+  }
+
+  void _pause() {
+    _timer?.cancel();
+    _timer = null;
+
+    if (!mounted) return;
+
+    setState(() {
+      _running = false;
+    });
+  }
+
+  Future<void> _reset() async {
+    _pause();
+    await _save();
+
+    if (!mounted) return;
+
+    setState(() {
+      _remaining = _duration;
+      _elapsed = 0;
+      _saved = true;
+      _finished = false;
+    });
+  }
+
+  void _selectDuration(int minutes) {
+    if (_running || _elapsed > 0) return;
+
+    setState(() {
+      _duration = minutes * 60;
+      _remaining = _duration;
+      _finished = false;
+      _saved = false;
+    });
+  }
+
+  Future<void> _save() async {
+    if (_saved || _saving || _elapsed <= 0) return;
+
+    _saving = true;
+    try {
+      await widget.onSave(_elapsed);
+      _saved = true;
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _close() async {
+    _pause();
+    await _save();
+
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+
+    return WillPopScope(
+      onWillPop: () async {
+        _pause();
+        await _save();
+        return true;
+      },
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
+        decoration: const BoxDecoration(
+          color: _background,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(26),
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: _muted.withOpacity(0.4),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              const SizedBox(height: 22),
+              const Text(
+                'Фокусировка',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                widget.taskTitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: _muted,
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 28),
+              SizedBox(
+                width: 220,
+                height: 220,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    SizedBox.expand(
+                      child: CircularProgressIndicator(
+                        value: _progress,
+                        strokeWidth: 9,
+                        strokeCap: StrokeCap.round,
+                        backgroundColor: _surface,
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(accent),
+                      ),
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _time,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 48,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: [
+                              FontFeature.tabularFigures(),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          _finished
+                              ? 'Завершено'
+                              : _running
+                                  ? 'Идёт фокусировка'
+                                  : _elapsed > 0
+                                      ? 'Пауза'
+                                      : 'Готов к работе',
+                          style: const TextStyle(
+                            color: _muted,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 26),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _durationButton(15),
+                  const SizedBox(width: 10),
+                  _durationButton(25),
+                  const SizedBox(width: 10),
+                  _durationButton(50),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _elapsed == 0 && !_running
+                          ? null
+                          : _reset,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Сбросить'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: _surface),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 15,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: _finished
+                          ? _close
+                          : _running
+                              ? _pause
+                              : _start,
+                      icon: Icon(
+                        _finished
+                            ? Icons.check
+                            : _running
+                                ? Icons.pause
+                                : Icons.play_arrow,
+                      ),
+                      label: Text(
+                        _finished
+                            ? 'Готово'
+                            : _running
+                                ? 'Пауза'
+                                : 'Начать',
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: accent,
+                        foregroundColor:
+                            Theme.of(context).colorScheme.onPrimary,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 15,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: _close,
+                child: const Text(
+                  'Закрыть',
+                  style: TextStyle(color: _muted),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _durationButton(int minutes) {
+    final selected = _duration == minutes * 60;
+    final accent = Theme.of(context).colorScheme.primary;
+
+    return Expanded(
+      child: OutlinedButton(
+        onPressed: _running || _elapsed > 0
+            ? null
+            : () => _selectDuration(minutes),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: selected ? accent : Colors.white,
+          backgroundColor: selected
+              ? accent.withOpacity(0.12)
+              : _surface,
+          side: BorderSide(
+            color: selected ? accent : _surface,
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 11),
+        ),
+        child: Text('$minutes мин'),
+      ),
+    );
+  }
+}
