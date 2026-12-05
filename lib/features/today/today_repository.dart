@@ -1,4 +1,3 @@
-
 import 'package:sqflite/sqflite.dart';
 import '../../data/app_database.dart';
 
@@ -11,6 +10,7 @@ class TodayTask {
     required this.done,
     required this.starred,
     required this.minutes,
+    required this.focusSeconds,
   });
 
   final String id;
@@ -20,6 +20,7 @@ class TodayTask {
   final bool done;
   final bool starred;
   final int minutes;
+  final int focusSeconds;
 
   factory TodayTask.fromMap(Map<String, Object?> row) {
     return TodayTask(
@@ -30,6 +31,7 @@ class TodayTask {
       done: (row['done'] as int? ?? 0) == 1,
       starred: (row['starred'] as int? ?? 0) == 1,
       minutes: (row['minutes'] as int?) ?? 0,
+      focusSeconds: (row['focus_seconds'] as int?) ?? 0,
     );
   }
 }
@@ -160,9 +162,28 @@ class TodayRepository {
       'done': 0,
       'starred': 0,
       'minutes': minutes,
+      'focus_seconds': 0,
       'position': count,
       'created_at': DateTime.now().toIso8601String(),
     });
+  }
+
+  Future<void> addFocusSeconds(
+    String taskId,
+    int seconds,
+  ) async {
+    if (seconds <= 0) return;
+
+    final db = await AppDatabase.instance.database;
+
+    await db.rawUpdate(
+      '''
+      UPDATE day_tasks
+      SET focus_seconds = focus_seconds + ?
+      WHERE id = ? AND date = ?
+      ''',
+      [seconds, taskId, todayKey()],
+    );
   }
 
   Future<void> toggleTask(TodayTask task) async {
