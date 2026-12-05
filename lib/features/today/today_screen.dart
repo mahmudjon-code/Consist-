@@ -1,20 +1,27 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'today_provider.dart';
 import 'today_repository.dart';
 
+const _bg = Color(0xFF0E0D12);
+const _card = Color(0xFF211E2B);
+const _border = Color(0xFF302B3B);
+const _purple = Color(0xFF8B6CF0);
+const _green = Color(0xFF34D399);
+const _mainText = Color(0xFFF1EFF6);
+const _muted = Color(0xFF8E8A9C);
+
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
   static const _categories = [
-    'Школа',
-    'Английский',
-    'Математика',
-    'Программирование',
+    'Без категории',
+    'Учёба',
     'Спорт',
-    'Отдых',
-    'Чтение',
+    'Работа',
+    'Здоровье',
     'Другое',
   ];
 
@@ -31,219 +38,327 @@ class TodayScreen extends ConsumerWidget {
 
     return today.when(
       loading: () => const Center(
-        child: CircularProgressIndicator(),
+        child: CircularProgressIndicator(color: _purple),
       ),
       error: (error, stack) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline, size: 40),
-              const SizedBox(height: 12),
-              const Text('Не удалось загрузить задачи'),
-              const SizedBox(height: 8),
-              Text(
-                error.toString(),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () =>
-                    ref.read(todayProvider.notifier).refresh(),
-                child: const Text('Повторить'),
-              ),
-            ],
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Не удалось загрузить данные',
+              style: TextStyle(color: _mainText),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: () =>
+                  ref.read(todayProvider.notifier).refresh(),
+              child: const Text('Повторить'),
+            ),
+          ],
         ),
       ),
-      data: (data) => _buildContent(context, ref, data),
+      data: (data) => _content(context, ref, data),
     );
   }
 
-  Widget _buildContent(
+  Widget _content(
     BuildContext context,
     WidgetRef ref,
     TodayData data,
   ) {
     final notifier = ref.read(todayProvider.notifier);
+    final now = DateTime.now();
 
-    return RefreshIndicator(
-      onRefresh: notifier.refresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-        children: [
-          _progressCard(data),
-          const SizedBox(height: 16),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Stack(
+      children: [
+        RefreshIndicator(
+          color: _purple,
+          backgroundColor: _card,
+          onRefresh: notifier.refresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 115),
             children: [
+              const SizedBox(height: 4),
+
               const Text(
-                'Мои задачи',
+                'Сегодня',
                 style: TextStyle(
+                  color: _mainText,
+                  fontSize: 40,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -1.5,
+                ),
+              ),
+
+              const SizedBox(height: 4),
+
+              Text(
+                _dateText(now),
+                style: const TextStyle(
+                  color: _muted,
+                  fontSize: 18,
+                ),
+              ),
+
+              const SizedBox(height: 34),
+
+              Text(
+                '${data.percent}%',
+                style: const TextStyle(
+                  color: _purple,
+                  fontSize: 76,
+                  height: 1,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -3,
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              Text(
+                '${data.doneCount} выполнено · осталось ${data.remainingCount}',
+                style: const TextStyle(
+                  color: _muted,
+                  fontSize: 18,
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              const Row(
+                children: [
+                  Icon(
+                    Icons.local_fire_department_outlined,
+                    color: _green,
+                    size: 21,
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    'Серия: —',
+                    style: TextStyle(
+                      color: _green,
+                      fontSize: 17,
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 30),
+
+              ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: LinearProgressIndicator(
+                  value: data.percent / 100,
+                  minHeight: 11,
+                  backgroundColor: const Color(0xFF302C38),
+                  valueColor:
+                      const AlwaysStoppedAnimation<Color>(_green),
+                ),
+              ),
+
+              const SizedBox(height: 30),
+
+              _weekStrip(now),
+
+              const SizedBox(height: 54),
+
+              const Text(
+                'Задачи',
+                style: TextStyle(
+                  color: _mainText,
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                 ),
               ),
+
+              const SizedBox(height: 12),
+
+              const Text(
+                'Свайп влево удаляет, вправо переносит на завтра.',
+                style: TextStyle(
+                  color: _muted,
+                  fontSize: 16,
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              if (data.tasks.isEmpty)
+                _emptyTasks()
+              else
+                _taskList(context, notifier, data),
+
+              const SizedBox(height: 48),
+
+              const Text(
+                'Итоги дня',
+                style: TextStyle(
+                  color: _mainText,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              _wrapUpCard(context, notifier, data),
+
+              const SizedBox(height: 20),
+
+              _skipButton(context, notifier, data),
+            ],
+          ),
+        ),
+
+        Positioned(
+          right: 0,
+          bottom: 18,
+          child: Material(
+            color: _purple,
+            elevation: 10,
+            shadowColor: _purple.withOpacity(0.4),
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => _addTask(context, notifier),
+              child: const SizedBox(
+                width: 82,
+                height: 82,
+                child: Icon(
+                  Icons.add,
+                  color: Colors.white,
+                  size: 42,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _dateText(DateTime date) {
+    const weekdays = [
+      'понедельник',
+      'вторник',
+      'среда',
+      'четверг',
+      'пятница',
+      'суббота',
+      'воскресенье',
+    ];
+
+    const months = [
+      'января',
+      'февраля',
+      'марта',
+      'апреля',
+      'мая',
+      'июня',
+      'июля',
+      'августа',
+      'сентября',
+      'октября',
+      'ноября',
+      'декабря',
+    ];
+
+    return '${weekdays[date.weekday - 1]}, ${date.day} ${months[date.month - 1]}';
+  }
+
+  Widget _weekStrip(DateTime now) {
+    const letters = ['П', 'В', 'С', 'Ч', 'П', 'С', 'В'];
+
+    final monday = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).subtract(Duration(days: now.weekday - 1));
+
+    return Row(
+      children: List.generate(7, (index) {
+        final day = monday.add(Duration(days: index));
+        final selected = day.day == now.day &&
+            day.month == now.month &&
+            day.year == now.year;
+
+        return Expanded(
+          child: Column(
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? const Color(0xFF287D68)
+                      : const Color(0xFF211E2B),
+                  shape: BoxShape.circle,
+                  border: selected
+                      ? Border.all(color: _purple, width: 2.5)
+                      : null,
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '${day.day}',
+                  style: TextStyle(
+                    color: selected ? Colors.white : _muted,
+                    fontSize: 17,
+                    fontWeight: selected
+                        ? FontWeight.w700
+                        : FontWeight.w400,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
               Text(
-                '${data.doneCount}/${data.tasks.length}',
-                style: Theme.of(context).textTheme.titleMedium,
+                letters[index],
+                style: const TextStyle(
+                  color: _muted,
+                  fontSize: 14,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+        );
+      }),
+    );
+  }
 
-          if (data.skipped)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    const Icon(Icons.event_busy),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Text('Сегодня отмечен как день отдыха'),
-                    ),
-                    TextButton(
-                      onPressed: () => _run(
-                        context,
-                        notifier.toggleSkip,
-                      ),
-                      child: const Text('Отменить'),
-                    ),
-                  ],
-                ),
+  Widget _taskList(
+    BuildContext context,
+    TodayNotifier notifier,
+    TodayData data,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: _border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (int i = 0; i < data.orderedTasks.length; i++) ...[
+            _taskRow(
+              context,
+              notifier,
+              data.orderedTasks[i],
+            ),
+            if (i != data.orderedTasks.length - 1)
+              const Divider(
+                height: 1,
+                color: _border,
+                indent: 18,
+                endIndent: 18,
               ),
-            ),
-
-          if (data.tasks.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Column(
-                  children: [
-                    Icon(Icons.task_alt, size: 40),
-                    SizedBox(height: 12),
-                    Text(
-                      'Пока нет задач',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    SizedBox(height: 4),
-                    Text('Добавь первую задачу на сегодня'),
-                  ],
-                ),
-              ),
-            )
-          else
-            ...data.orderedTasks.map(
-              (task) => _taskCard(context, notifier, task),
-            ),
-
-          const SizedBox(height: 12),
-
-          OutlinedButton.icon(
-            onPressed: () => _addTask(context, notifier),
-            icon: const Icon(Icons.add),
-            label: const Text('Добавить задачу'),
-          ),
-
-          const SizedBox(height: 12),
-
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.nights_stay_outlined),
-                  title: const Text('Итоги дня'),
-                  subtitle: const Text(
-                    'Сон, настроение, энергия и заметка',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _showWrapUp(context, notifier, data),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.event_available_outlined),
-                  title: const Text('Пропустить день'),
-                  subtitle: const Text(
-                    'Отметить сегодняшний день как отдых',
-                  ),
-                  trailing: Switch(
-                    value: data.skipped,
-                    onChanged: (_) => _run(
-                      context,
-                      notifier.toggleSkip,
-                    ),
-                  ),
-                  onTap: () => _run(
-                    context,
-                    notifier.toggleSkip,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _progressCard(TodayData data) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 76,
-              height: 76,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  CircularProgressIndicator(
-                    value: data.percent / 100,
-                    strokeWidth: 8,
-                    backgroundColor: Colors.grey.withValues(alpha: 0.2),
-                  ),
-                  Center(
-                    child: Text(
-                      '${data.percent}%',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 20),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Прогресс за сегодня',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text('Выполнено: ${data.doneCount}'),
-                  Text('Осталось: ${data.remainingCount}'),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _taskCard(
+  Widget _taskRow(
     BuildContext context,
     TodayNotifier notifier,
     TodayTask task,
@@ -258,22 +373,62 @@ class TodayScreen extends ConsumerWidget {
         ? _difficulties[task.difficulty]
         : 'Обычная';
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 9),
+    return Dismissible(
+      key: ValueKey(task.id),
+      direction: DismissDirection.horizontal,
+      background: Container(
+        color: _green.withOpacity(0.18),
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.only(left: 24),
+        child: const Icon(Icons.event, color: _green),
+      ),
+      secondaryBackground: Container(
+        color: Colors.red.withOpacity(0.18),
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 24),
+        child: const Icon(Icons.delete_outline, color: Colors.red),
+      ),
+      confirmDismiss: (direction) async {
+        if (direction == DismissDirection.endToStart) {
+          await _confirmDelete(context, notifier, task);
+          return false;
+        }
+
+        _message(context, 'Перенос на завтра появится в следующем этапе.');
+        return false;
+      },
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: 8,
-        ),
+        padding: const EdgeInsets.fromLTRB(18, 20, 12, 20),
         child: Row(
           children: [
-            Checkbox(
-              value: task.done,
-              onChanged: (_) => _run(
+            GestureDetector(
+              onTap: () => _run(
                 context,
                 () => notifier.toggleTask(task),
               ),
+              child: Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: task.done ? _green : Colors.transparent,
+                  border: Border.all(
+                    color: task.done ? _green : _muted,
+                    width: 2.5,
+                  ),
+                ),
+                child: task.done
+                    ? const Icon(
+                        Icons.check,
+                        color: Colors.white,
+                        size: 27,
+                      )
+                    : null,
+              ),
             ),
+
+            const SizedBox(width: 18),
+
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -281,57 +436,276 @@ class TodayScreen extends ConsumerWidget {
                   Text(
                     task.title,
                     style: TextStyle(
-                      fontWeight: FontWeight.w600,
+                      color: task.done ? _muted : _mainText,
+                      fontSize: 21,
+                      height: 1.35,
                       decoration: task.done
                           ? TextDecoration.lineThrough
                           : null,
-                      color: task.done
-                          ? Theme.of(context).disabledColor
-                          : null,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '$category · $difficulty · ${task.minutes} мин.',
-                    style: Theme.of(context).textTheme.bodySmall,
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 14,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: _border),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          difficulty,
+                          style: const TextStyle(
+                            color: _muted,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        category,
+                        style: const TextStyle(
+                          color: _muted,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
+
             IconButton(
-              tooltip: 'Изменить приоритет',
+              onPressed: () => _message(
+                context,
+                'Фокус будет подключён на следующем этапе.',
+              ),
+              icon: const Icon(
+                Icons.play_outline,
+                color: _muted,
+                size: 27,
+              ),
+            ),
+
+            IconButton(
               onPressed: () => _run(
                 context,
                 () => notifier.togglePriority(task),
               ),
               icon: Icon(
                 task.starred ? Icons.star : Icons.star_border,
-                color: task.starred ? Colors.amber : null,
+                color: task.starred ? _purple : _muted,
+                size: 27,
               ),
             ),
-            PopupMenuButton<String>(
-              onSelected: (value) {
-                if (value == 'difficulty') {
-                  _run(
-                    context,
-                    () => notifier.cycleDifficulty(task),
-                  );
-                } else if (value == 'delete') {
-                  _confirmDelete(context, notifier, task);
-                }
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(
-                  value: 'difficulty',
-                  child: Text('Изменить сложность'),
-                ),
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Text('Удалить'),
-                ),
-              ],
+
+            IconButton(
+              onPressed: () =>
+                  _confirmDelete(context, notifier, task),
+              icon: const Icon(
+                Icons.close,
+                color: _muted,
+                size: 25,
+              ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _emptyTasks() {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: _border),
+      ),
+      child: const Text(
+        'Задач пока нет. Нажми +, чтобы добавить первую.',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: _muted, fontSize: 16),
+      ),
+    );
+  }
+
+  Widget _wrapUpCard(
+    BuildContext context,
+    TodayNotifier notifier,
+    TodayData data,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Сон',
+            style: TextStyle(color: _muted, fontSize: 17),
+          ),
+          const SizedBox(height: 18),
+
+          Row(
+            children: [
+              Expanded(
+                child: _smallValue(
+                  'Часы',
+                  data.sleepMinutes == null
+                      ? '—'
+                      : (data.sleepMinutes! / 60)
+                          .toStringAsFixed(1),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _smallValue(
+                  'Отбой',
+                  data.bedtime ?? '—',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _smallValue(
+                  'Подъём',
+                  data.wakeTime ?? '—',
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 24),
+
+          Row(
+            children: [
+              Expanded(
+                child: _smallValue(
+                  'Настроение',
+                  data.mood?.toString() ?? '—',
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _smallValue(
+                  'Энергия',
+                  data.energy?.toString() ?? '—',
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 20),
+
+          Text(
+            data.note.isEmpty ? 'Как прошёл день?' : data.note,
+            style: const TextStyle(
+              color: _muted,
+              fontSize: 17,
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          SizedBox(
+            width: double.infinity,
+            child: TextButton(
+              onPressed: () =>
+                  _showWrapUp(context, notifier, data),
+              style: TextButton.styleFrom(
+                backgroundColor: const Color(0xFF292432),
+                foregroundColor: _mainText,
+                padding: const EdgeInsets.symmetric(vertical: 17),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                ),
+              ),
+              child: const Text(
+                'Изменить итоги дня',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _smallValue(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            color: _muted,
+            fontSize: 15,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 17,
+          ),
+          decoration: BoxDecoration(
+            color: _card,
+            border: Border.all(color: _border),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Text(
+            value,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: _mainText,
+              fontSize: 16,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _skipButton(
+    BuildContext context,
+    TodayNotifier notifier,
+    TodayData data,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: _border),
+      ),
+      child: SwitchListTile(
+        value: data.skipped,
+        onChanged: (_) => _run(
+          context,
+          notifier.toggleSkip,
+        ),
+        activeThumbColor: _green,
+        title: const Text(
+          'Пропустить сегодня',
+          style: TextStyle(
+            color: _mainText,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        subtitle: const Text(
+          'Серия сохранится',
+          style: TextStyle(color: _muted),
         ),
       ),
     );
@@ -345,14 +719,18 @@ class TodayScreen extends ConsumerWidget {
     final minutesController = TextEditingController(text: '30');
     final formKey = GlobalKey<FormState>();
 
-    int category = 0;
+    int category = 1;
     int difficulty = 1;
 
     final result = await showDialog<Map<String, Object?>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Новая задача'),
+        builder: (context, setState) => AlertDialog(
+          backgroundColor: _card,
+          title: const Text(
+            'Новая задача',
+            style: TextStyle(color: _mainText),
+          ),
           content: Form(
             key: formKey,
             child: SingleChildScrollView(
@@ -361,7 +739,7 @@ class TodayScreen extends ConsumerWidget {
                 children: [
                   TextFormField(
                     controller: titleController,
-                    autofocus: true,
+                    style: const TextStyle(color: _mainText),
                     decoration: const InputDecoration(
                       labelText: 'Название задачи',
                     ),
@@ -383,10 +761,8 @@ class TodayScreen extends ConsumerWidget {
                         child: Text(_categories[i]),
                       ),
                     ),
-                    onChanged: (value) {
-                      if (value != null) {
-                        setDialogState(() => category = value);
-                      }
+                    onChanged: (v) {
+                      if (v != null) setState(() => category = v);
                     },
                   ),
                   const SizedBox(height: 12),
@@ -402,10 +778,8 @@ class TodayScreen extends ConsumerWidget {
                         child: Text(_difficulties[i]),
                       ),
                     ),
-                    onChanged: (value) {
-                      if (value != null) {
-                        setDialogState(() => difficulty = value);
-                      }
+                    onChanged: (v) {
+                      if (v != null) setState(() => difficulty = v);
                     },
                   ),
                   const SizedBox(height: 12),
@@ -413,14 +787,13 @@ class TodayScreen extends ConsumerWidget {
                     controller: minutesController,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
-                      labelText: 'Время в минутах',
+                      labelText: 'Минуты',
                     ),
-                    validator: (value) {
-                      final minutes = int.tryParse(value ?? '');
-                      if (minutes == null || minutes < 0) {
-                        return 'Введи корректное число';
-                      }
-                      return null;
+                    validator: (v) {
+                      final n = int.tryParse(v ?? '');
+                      return n == null || n < 0
+                          ? 'Некорректное число'
+                          : null;
                     },
                   ),
                 ],
@@ -435,7 +808,6 @@ class TodayScreen extends ConsumerWidget {
             FilledButton(
               onPressed: () {
                 if (!formKey.currentState!.validate()) return;
-
                 Navigator.pop(dialogContext, {
                   'title': titleController.text.trim(),
                   'category': category,
@@ -471,56 +843,35 @@ class TodayScreen extends ConsumerWidget {
     TodayNotifier notifier,
     TodayData data,
   ) async {
-    final sleepController = TextEditingController(
-      text: data.sleepMinutes?.toString() ?? '',
+    final sleep = TextEditingController(
+      text: data.sleepMinutes == null
+          ? ''
+          : (data.sleepMinutes! / 60).toStringAsFixed(1),
     );
-    final bedtimeController = TextEditingController(
-      text: data.bedtime ?? '',
-    );
-    final wakeController = TextEditingController(
-      text: data.wakeTime ?? '',
-    );
-    final noteController = TextEditingController(text: data.note);
-
-    final moodController = TextEditingController(
-      text: data.mood?.toString() ?? '',
-    );
-    final energyController = TextEditingController(
-      text: data.energy?.toString() ?? '',
-    );
+    final bedtime = TextEditingController(text: data.bedtime ?? '');
+    final wake = TextEditingController(text: data.wakeTime ?? '');
+    final note = TextEditingController(text: data.note);
+    final mood = TextEditingController(text: data.mood?.toString() ?? '');
+    final energy = TextEditingController(text: data.energy?.toString() ?? '');
 
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Итоги дня'),
+        backgroundColor: _card,
+        title: const Text(
+          'Итоги дня',
+          style: TextStyle(color: _mainText),
+        ),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _numberField(sleepController, 'Сон в минутах'),
-              _numberField(moodController, 'Настроение (1–5)'),
-              _numberField(energyController, 'Энергия (1–5)'),
-              TextField(
-                controller: bedtimeController,
-                decoration: const InputDecoration(
-                  labelText: 'Время отхода ко сну',
-                  hintText: '22:30',
-                ),
-              ),
-              TextField(
-                controller: wakeController,
-                decoration: const InputDecoration(
-                  labelText: 'Время пробуждения',
-                  hintText: '06:00',
-                ),
-              ),
-              TextField(
-                controller: noteController,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Заметка',
-                ),
-              ),
+              _dialogField(sleep, 'Сон в часах'),
+              _dialogField(bedtime, 'Отбой (например 22:30)'),
+              _dialogField(wake, 'Подъём (например 06:00)'),
+              _dialogField(mood, 'Настроение (1–5)'),
+              _dialogField(energy, 'Энергия (1–5)'),
+              _dialogField(note, 'Как прошёл день?', lines: 3),
             ],
           ),
         ),
@@ -538,46 +889,44 @@ class TodayScreen extends ConsumerWidget {
     );
 
     if (result == true) {
-      final mood = int.tryParse(moodController.text);
-      final energy = int.tryParse(energyController.text);
+      final hours = double.tryParse(sleep.text);
+      final m = int.tryParse(mood.text);
+      final e = int.tryParse(energy.text);
 
       await _run(
         context,
         () => notifier.saveWrapUp(
-          sleepMinutes: int.tryParse(sleepController.text),
-          bedtime: bedtimeController.text.trim().isEmpty
-              ? null
-              : bedtimeController.text.trim(),
-          wakeTime: wakeController.text.trim().isEmpty
-              ? null
-              : wakeController.text.trim(),
-          mood: mood != null && mood >= 1 && mood <= 5
-              ? mood
-              : null,
-          energy: energy != null && energy >= 1 && energy <= 5
-              ? energy
-              : null,
-          note: noteController.text,
+          sleepMinutes: hours == null ? null : (hours * 60).round(),
+          bedtime: bedtime.text.trim().isEmpty ? null : bedtime.text.trim(),
+          wakeTime: wake.text.trim().isEmpty ? null : wake.text.trim(),
+          mood: m != null && m >= 1 && m <= 5 ? m : null,
+          energy: e != null && e >= 1 && e <= 5 ? e : null,
+          note: note.text,
         ),
       );
     }
 
-    sleepController.dispose();
-    bedtimeController.dispose();
-    wakeController.dispose();
-    moodController.dispose();
-    energyController.dispose();
-    noteController.dispose();
+    sleep.dispose();
+    bedtime.dispose();
+    wake.dispose();
+    note.dispose();
+    mood.dispose();
+    energy.dispose();
   }
 
-  Widget _numberField(
+  Widget _dialogField(
     TextEditingController controller,
-    String label,
-  ) {
-    return TextField(
-      controller: controller,
-      keyboardType: TextInputType.number,
-      decoration: InputDecoration(labelText: label),
+    String label, {
+    int lines = 1,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: controller,
+        maxLines: lines,
+        style: const TextStyle(color: _mainText),
+        decoration: InputDecoration(labelText: label),
+      ),
     );
   }
 
@@ -589,8 +938,15 @@ class TodayScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Удалить задачу?'),
-        content: Text('«${task.title}» будет удалена.'),
+        backgroundColor: _card,
+        title: const Text(
+          'Удалить задачу?',
+          style: TextStyle(color: _mainText),
+        ),
+        content: Text(
+          '«${task.title}» будет удалена.',
+          style: const TextStyle(color: _muted),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -623,11 +979,18 @@ class TodayScreen extends ConsumerWidget {
 
       final message = error.toString().contains('priority_limit')
           ? 'Можно выбрать не более трёх приоритетов.'
-          : 'Не удалось выполнить действие: $error';
+          : 'Ошибка: $error';
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      _message(context, message);
     }
+  }
+
+  void _message(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: _card,
+      ),
+    );
   }
 }
