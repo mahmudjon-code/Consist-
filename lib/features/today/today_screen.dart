@@ -485,7 +485,7 @@ class TodayScreen extends ConsumerWidget {
                 'Фокус будет подключён на следующем этапе.',
               ),
               icon: const Icon(
-                Icons.play_outline,
+                Icons.play_arrow_outlined,
                 color: _muted,
                 size: 27,
               ),
