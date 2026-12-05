@@ -1,4 +1,5 @@
 import 'package:sqflite/sqflite.dart';
+
 import '../../data/app_database.dart';
 
 class TodayTask {
@@ -59,7 +60,8 @@ class TodayData {
   final int? energy;
   final String note;
 
-  int get doneCount => tasks.where((t) => t.done).length;
+  int get doneCount => tasks.where((task) => task.done).length;
+
   int get remainingCount => tasks.length - doneCount;
 
   int get percent => tasks.isEmpty
@@ -68,11 +70,13 @@ class TodayData {
 
   List<TodayTask> get orderedTasks {
     final list = [...tasks];
+
     list.sort((a, b) {
       if (a.done != b.done) return a.done ? 1 : -1;
       if (a.starred != b.starred) return a.starred ? -1 : 1;
       return 0;
     });
+
     return list;
   }
 
@@ -97,22 +101,36 @@ class TodayData {
 
 class TodayRepository {
   String todayKey() {
-    final n = DateTime.now();
-    final y = n.year.toString().padLeft(4, '0');
-    final m = n.month.toString().padLeft(2, '0');
-    final d = n.day.toString().padLeft(2, '0');
-    return '$y-$m-$d';
+    return _dateKey(DateTime.now());
+  }
+
+  String tomorrowKey() {
+    return _dateKey(
+      DateTime.now().add(const Duration(days: 1)),
+    );
+  }
+
+  String _dateKey(DateTime date) {
+    final year = date.year.toString().padLeft(4, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+
+    return '$year-$month-$day';
+  }
+
+  Future<void> _ensureDay(Database db, String date) async {
+    await db.insert(
+      'days',
+      {'date': date},
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
   }
 
   Future<TodayData> loadToday() async {
     final db = await AppDatabase.instance.database;
     final date = todayKey();
 
-    await db.insert(
-      'days',
-      {'date': date},
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
+    await _ensureDay(db, date);
 
     final day = await db.query(
       'days',
@@ -140,11 +158,7 @@ class TodayRepository {
     final db = await AppDatabase.instance.database;
     final date = todayKey();
 
-    await db.insert(
-      'days',
-      {'date': date},
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
+    await _ensureDay(db, date);
 
     final count = Sqflite.firstIntValue(
       await db.rawQuery(
@@ -168,6 +182,55 @@ class TodayRepository {
     });
   }
 
+  Future<void> moveTaskToTomorrow(String id) async {
+    final db = await AppDatabase.instance.database;
+    final today = todayKey();
+    final tomorrow = tomorrowKey();
+
+    await db.transaction((txn) async {
+      await _ensureDay(txn, tomorrow);
+
+      final rows = await txn.query(
+        'day_tasks',
+        where: 'id = ? AND date = ?',
+        whereArgs: [id, today],
+        limit: 1,
+      );
+
+      if (rows.isEmpty) {
+        throw StateError('task_not_found');
+      }
+
+      final task = rows.first;
+
+      if ((task['done'] as int? ?? 0) == 1) {
+        throw StateError('task_already_done');
+      }
+
+      final count = Sqflite.firstIntValue(
+        await txn.rawQuery(
+          'SELECT COUNT(*) FROM day_tasks WHERE date = ?',
+          [tomorrow],
+        ),
+      ) ?? 0;
+
+      final changed = await txn.update(
+        'day_tasks',
+        {
+          'date': tomorrow,
+          'moved': 1,
+          'position': count,
+        },
+        where: 'id = ? AND date = ?',
+        whereArgs: [id, today],
+      );
+
+      if (changed != 1) {
+        throw StateError('task_move_failed');
+      }
+    });
+  }
+
   Future<void> addFocusSeconds(
     String taskId,
     int seconds,
@@ -188,6 +251,7 @@ class TodayRepository {
 
   Future<void> toggleTask(TodayTask task) async {
     final db = await AppDatabase.instance.database;
+
     await db.update(
       'day_tasks',
       {'done': task.done ? 0 : 1},
@@ -198,6 +262,7 @@ class TodayRepository {
 
   Future<void> deleteTask(String id) async {
     final db = await AppDatabase.instance.database;
+
     await db.delete(
       'day_tasks',
       where: 'id = ? AND date = ?',
@@ -207,6 +272,7 @@ class TodayRepository {
 
   Future<void> cycleDifficulty(TodayTask task) async {
     final db = await AppDatabase.instance.database;
+
     await db.update(
       'day_tasks',
       {'difficulty': (task.difficulty + 1) % 4},
@@ -251,11 +317,7 @@ class TodayRepository {
     final db = await AppDatabase.instance.database;
     final date = todayKey();
 
-    await db.insert(
-      'days',
-      {'date': date},
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
+    await _ensureDay(db, date);
 
     await db.update(
       'days',
@@ -276,17 +338,14 @@ class TodayRepository {
     final db = await AppDatabase.instance.database;
     final date = todayKey();
 
-    await db.insert(
-      'days',
-      {'date': date},
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
+    await _ensureDay(db, date);
 
     final rows = await db.query(
       'days',
       columns: ['skipped'],
       where: 'date = ?',
       whereArgs: [date],
+      limit: 1,
     );
 
     final skipped = (rows.first['skipped'] as int? ?? 0) == 1;
