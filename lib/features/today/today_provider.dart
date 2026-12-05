@@ -1,3 +1,4 @@
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'today_repository.dart';
@@ -6,13 +7,18 @@ final todayRepositoryProvider =
     Provider<TodayRepository>((ref) => TodayRepository());
 
 final todayProvider =
-    AsyncNotifierProvider<TodayNotifier, TodayData>(TodayNotifier.new);
+    AsyncNotifierProvider<TodayNotifier, TodayData>(
+  TodayNotifier.new,
+);
 
 class TodayNotifier extends AsyncNotifier<TodayData> {
-  TodayRepository get _repository => ref.read(todayRepositoryProvider);
+  TodayRepository get _repository =>
+      ref.read(todayRepositoryProvider);
 
   @override
-  Future<TodayData> build() => _repository.loadToday();
+  Future<TodayData> build() {
+    return _repository.loadToday();
+  }
 
   Future<void> refresh() async {
     state = const AsyncLoading();
@@ -31,6 +37,12 @@ class TodayNotifier extends AsyncNotifier<TodayData> {
       category: category,
       minutes: minutes,
     );
+
+    await refresh();
+  }
+
+  Future<void> moveTaskToTomorrow(String id) async {
+    await _repository.moveTaskToTomorrow(id);
     await refresh();
   }
 
@@ -78,6 +90,7 @@ class TodayNotifier extends AsyncNotifier<TodayData> {
       energy: energy,
       note: note,
     );
+
     await refresh();
   }
 
