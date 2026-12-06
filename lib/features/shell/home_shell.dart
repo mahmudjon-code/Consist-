@@ -20,6 +20,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
+    final theme = Theme.of(context);
+    final accent = theme.colorScheme.primary;
 
     final pages = <Widget>[
       const TodayScreen(),
@@ -28,12 +30,20 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         title: s.sport,
         icon: Icons.fitness_center_outlined,
       ),
-      PlaceholderScreen(title: s.growth, icon: Icons.show_chart),
-      PlaceholderScreen(title: s.profile, icon: Icons.person_outline),
+      PlaceholderScreen(
+        title: s.growth,
+        icon: Icons.show_chart,
+      ),
+      PlaceholderScreen(
+        title: s.profile,
+        icon: Icons.person_outline,
+      ),
     ];
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
         title: Row(
           children: [
             ClipRRect(
@@ -63,9 +73,23 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           ),
         ],
       ),
-      body: IndexedStack(
-        index: _index,
-        children: pages,
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor,
+          gradient: RadialGradient(
+            center: const Alignment(0, -1.15),
+            radius: 1.35,
+            colors: [
+              accent.withOpacity(0.28),
+              Colors.transparent,
+            ],
+            stops: const [0.0, 0.65],
+          ),
+        ),
+        child: IndexedStack(
+          index: _index,
+          children: pages,
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
