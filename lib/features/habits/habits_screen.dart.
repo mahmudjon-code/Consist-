@@ -1,45 +1,10 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqflite/sqflite.dart';
 
+import '../../core/dates.dart';
 import '../../core/strings.dart';
 import '../../data/app_database.dart';
-
-const _card = Color(0xFF211E2B);
-const _border = Color(0xFF302B3B);
-const _green = Color(0xFF34D399);
-const _mainText = Color(0xFFF1EFF6);
-const _muted = Color(0xFF8E8A9C);
-
-class Habit {
-  const Habit({
-    required this.id,
-    required this.name,
-    required this.position,
-  });
-
-  final String id;
-  final String name;
-  final int position;
-
-  factory Habit.fromMap(Map<String, Object?> row) {
-    return Habit(
-      id: row['id'] as String,
-      name: row['name'] as String,
-      position: (row['position'] as int?) ?? 0,
-    );
-  }
-}
-
-class HabitStats {
-  const HabitStats({
-    required this.current,
-    required this.best,
-  });
-
-  final int current;
-  final int best;
-}
 
 class HabitsScreen extends ConsumerStatefulWidget {
   const HabitsScreen({super.key});
@@ -49,20 +14,18 @@ class HabitsScreen extends ConsumerStatefulWidget {
 }
 
 class _HabitsScreenState extends ConsumerState<HabitsScreen> {
-  final TextEditingController _controller = TextEditingController();
-
-  List<Habit> _habits = [];
+  List<Map<String, dynamic>> _habits = [];
+  Set<String> _completed = {};
   Map<String, Set<String>> _history = {};
 
   bool _loading = true;
-  bool _saving = false;
+  final TextEditingController _controller = TextEditingController();
 
-  late String _today;
+  static const int _daysToShow = 14;
 
   @override
   void initState() {
     super.initState();
-    _today = _dateKey(DateTime.now());
     _load();
   }
 
@@ -72,39 +35,23 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     super.dispose();
   }
 
-  String _dateKey(DateTime date) {
-    final year = date.year.toString().padLeft(4, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    final day = date.day.toString().padLeft(2, '0');
-
-    return '$year-$month-$day';
-  }
-
   Future<void> _load() async {
-    if (mounted) {
-      setState(() => _loading = true);
-    }
-
     try {
       final db = await AppDatabase.instance.database;
 
-      final habitRows = await db.query(
+      final habits = await db.query(
         'habits',
         orderBy: 'position ASC, created_at ASC',
       );
 
-      final logRows = await db.query('habit_log');
-
-      final habits = habitRows.map(Habit.fromMap).toList();
+      final logs = await db.query('habit_log');
 
       final history = <String, Set<String>>{};
 
-      for (final row in logRows) {
+      for (final row in logs) {
         final date = row['date'] as String;
-        final habitId = row['habit_id'] as String;
-
-        history.putIfAbsent(date, () => <String>{});
-        history[date]!.add(habitId);
+        final id = row['habit_id'] as String;
+        history.putIfAbsent(date, () => <String>{}).add(id);
       }
 
       if (!mounted) return;
@@ -112,51 +59,52 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       setState(() {
         _habits = habits;
         _history = history;
-        _today = _dateKey(DateTime.now());
+        _completed = Set<String>.from(
+          history[todayKey()] ?? <String>{},
+        );
         _loading = false;
       });
-    } catch (error) {
+    } catch (e) {
       if (!mounted) return;
-
       setState(() => _loading = false);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Не удалось загрузить привычки: $error'),
-          backgroundColor: _card,
-        ),
-      );
+      _message('Не удалось загрузить привычки: $e');
     }
   }
 
-  bool _isCompleted(String habitId, String date) {
-    return _history[date]?.contains(habitId) ?? false;
-  }
-
-  Future<void> _toggleHabit(Habit habit) async {
+  Future<void> _toggle(String id) async {
     final db = await AppDatabase.instance.database;
-    final completed = _isCompleted(habit.id, _today);
+    final today = todayKey();
+    final wasCompleted = _completed.contains(id);
 
-    await db.transaction((txn) async {
-      if (completed) {
-        await txn.delete(
+    try {
+      if (wasCompleted) {
+        await db.delete(
           'habit_log',
           where: 'date = ? AND habit_id = ?',
-          whereArgs: [_today, habit.id],
+          whereArgs: [today, id],
         );
       } else {
-        await txn.insert(
+        await db.insert(
           'habit_log',
-          {
-            'date': _today,
-            'habit_id': habit.id,
-          },
+          {'date': today, 'habit_id': id},
           conflictAlgorithm: ConflictAlgorithm.ignore,
         );
       }
-    });
 
-    await _load();
+      if (!mounted) return;
+
+      setState(() {
+        if (wasCompleted) {
+          _completed.remove(id);
+          _history[today]?.remove(id);
+        } else {
+          _completed.add(id);
+          _history.putIfAbsent(today, () => <String>{}).add(id);
+        }
+      });
+    } catch (e) {
+      _message('Не удалось обновить привычку: $e');
+    }
   }
 
   Future<void> _addHabit() async {
@@ -167,59 +115,44 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       return;
     }
 
-    if (_saving) return;
-
-    setState(() => _saving = true);
-
     try {
       final db = await AppDatabase.instance.database;
 
-      final id = 'habit_${DateTime.now().microsecondsSinceEpoch}';
+      final result = await db.rawQuery(
+        'SELECT COALESCE(MAX(position), -1) AS last_position FROM habits',
+      );
+
+      final position = (result.first['last_position'] as int) + 1;
+      final id = DateTime.now().microsecondsSinceEpoch.toString();
 
       await db.insert('habits', {
         'id': id,
         'name': name,
         'created_at': DateTime.now().toIso8601String(),
-        'position': _habits.length,
+        'position': position,
       });
 
       _controller.clear();
-
       await _load();
-    } catch (error) {
-      _message('Не удалось добавить привычку: $error');
-    } finally {
-      if (mounted) {
-        setState(() => _saving = false);
-      }
+    } catch (e) {
+      _message('Не удалось добавить привычку: $e');
     }
   }
 
-  Future<void> _deleteHabit(Habit habit) async {
-    final strings = ref.read(stringsProvider);
-
+  Future<void> _deleteHabit(String id, String name) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: _card,
-        title: Text(
-          strings.ru ? 'Удалить привычку?' : 'Delete habit?',
-          style: const TextStyle(color: _mainText),
-        ),
-        content: Text(
-          strings.ru
-              ? '«${habit.name}» и её история будут удалены.'
-              : '"${habit.name}" and its history will be deleted.',
-          style: const TextStyle(color: _muted),
-        ),
+      builder: (context) => AlertDialog(
+        title: const Text('Удалить привычку?'),
+        content: Text('«$name» будет удалена вместе с историей.'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(strings.ru ? 'Отмена' : 'Cancel'),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Отмена'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(strings.ru ? 'Удалить' : 'Delete'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Удалить'),
           ),
         ],
       ),
@@ -233,24 +166,45 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       await db.delete(
         'habits',
         where: 'id = ?',
-        whereArgs: [habit.id],
+        whereArgs: [id],
       );
 
-      // История удаляется автоматически через ON DELETE CASCADE.
       await _load();
-    } catch (error) {
-      _message('Не удалось удалить привычку: $error');
+    } catch (e) {
+      _message('Не удалось удалить привычку: $e');
     }
   }
 
-  HabitStats _stats(String habitId) {
+  int _currentStreak(String id) {
+    final now = DateTime.now();
+    var day = DateTime(now.year, now.month, now.day);
+
+    if (!(_history[dateKey(day)]?.contains(id) ?? false)) {
+      day = day.subtract(const Duration(days: 1));
+    }
+
+    var streak = 0;
+
+    while (_history[dateKey(day)]?.contains(id) ?? false) {
+      streak++;
+      day = day.subtract(const Duration(days: 1));
+    }
+
+    return streak;
+  }
+
+  int _bestStreak(String id) {
     final dates = <DateTime>[];
 
     for (final entry in _history.entries) {
-      if (entry.value.contains(habitId)) {
-        final parsed = DateTime.tryParse(entry.key);
-        if (parsed != null) {
-          dates.add(DateTime(parsed.year, parsed.month, parsed.day));
+      if (entry.value.contains(id)) {
+        final parts = entry.key.split('-');
+        if (parts.length == 3) {
+          dates.add(DateTime(
+            int.parse(parts[0]),
+            int.parse(parts[1]),
+            int.parse(parts[2]),
+          ));
         }
       }
     }
@@ -258,383 +212,269 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     dates.sort();
 
     var best = 0;
-    var run = 0;
+    var current = 0;
     DateTime? previous;
 
-    for (final date in dates) {
+    for (final day in dates) {
       if (previous != null &&
-          date.difference(previous).inDays == 1) {
-        run++;
+          day.difference(previous).inDays == 1) {
+        current++;
       } else {
-        run = 1;
+        current = 1;
       }
 
-      if (run > best) best = run;
-      previous = date;
+      if (current > best) best = current;
+      previous = day;
     }
 
-    var current = 0;
-    var cursor = DateTime.now();
-    cursor = DateTime(cursor.year, cursor.month, cursor.day);
-
-    if (!_isCompleted(habitId, _dateKey(cursor))) {
-      cursor = cursor.subtract(const Duration(days: 1));
-    }
-
-    while (_isCompleted(habitId, _dateKey(cursor))) {
-      current++;
-      cursor = cursor.subtract(const Duration(days: 1));
-    }
-
-    return HabitStats(current: current, best: best);
+    return best;
   }
 
-  void _message(String message) {
+  void _message(String text) {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: _card,
-      ),
+      SnackBar(content: Text(text)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final strings = ref.watch(stringsProvider);
-    final accent = Theme.of(context).colorScheme.primary;
+    final s = ref.watch(stringsProvider);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final accent = scheme.primary;
+
+    if (_loading) {
+      return Center(
+        child: CircularProgressIndicator(color: accent),
+      );
+    }
 
     return RefreshIndicator(
       color: accent,
-      backgroundColor: _card,
       onRefresh: _load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
         children: [
           Text(
-            strings.habits,
-            style: const TextStyle(
-              color: _mainText,
-              fontSize: 28,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -1,
+            s.habits,
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.8,
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 6),
           Text(
-            strings.ru
-                ? 'Привычки, которые ты повторяешь каждый день.'
-                : 'Things you repeat every day.',
-            style: const TextStyle(
-              color: _muted,
-              fontSize: 13,
+            s.ru
+                ? 'То, что ты повторяешь каждый день. Отмечай выполнение.'
+                : 'Things you repeat every day. Tick them once a day.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurface.withOpacity(0.6),
             ),
           ),
-          const SizedBox(height: 22),
-
-          if (_loading)
-            Padding(
-              padding: const EdgeInsets.all(35),
-              child: Center(
-                child: CircularProgressIndicator(color: accent),
-              ),
-            )
-          else if (_habits.isEmpty)
-            _emptyState(strings.ru, accent)
-          else
-            _habitList(strings.ru, accent),
-
-          const SizedBox(height: 18),
-          _addHabitCard(strings.ru, accent),
           const SizedBox(height: 24),
-        ],
-      ),
-    );
-  }
 
-  Widget _habitList(bool ru, Color accent) {
-    return Container(
-      decoration: BoxDecoration(
-        color: _card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          for (int i = 0; i < _habits.length; i++) ...[
-            _habitRow(_habits[i], ru, accent),
-            if (i != _habits.length - 1)
-              const Divider(
-                height: 1,
-                color: _border,
-                indent: 14,
-                endIndent: 14,
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _habitRow(Habit habit, bool ru, Color accent) {
-    final completed = _isCompleted(habit.id, _today);
-    final stats = _stats(habit.id);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 13, 5, 13),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: () => _toggleHabit(habit),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              width: 27,
-              height: 27,
+          if (_habits.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: completed ? _green : Colors.transparent,
-                shape: BoxShape.circle,
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(
-                  color: completed ? _green : _muted,
-                  width: 1.7,
+                  color: scheme.outlineVariant,
                 ),
               ),
-              child: completed
-                  ? const Icon(
-                      Icons.check,
-                      color: Colors.white,
-                      size: 18,
-                    )
-                  : null,
-            ),
-          ),
-          const SizedBox(width: 11),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.repeat,
+                    size: 36,
+                    color: accent,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    s.ru
+                        ? 'Пока нет привычек'
+                        : 'No habits yet',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    s.ru
+                        ? 'Добавь первую привычку ниже.'
+                        : 'Add your first habit below.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurface.withOpacity(0.6),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            ..._habits.map((habit) {
+              final id = habit['id'] as String;
+              final name = habit['name'] as String;
+              final done = _completed.contains(id);
+              final current = _currentStreak(id);
+              final best = _bestStreak(id);
 
-          Expanded(
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: scheme.outlineVariant,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Checkbox(
+                          value: done,
+                          activeColor: accent,
+                          onChanged: (_) => _toggle(id),
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            name,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              decoration: done
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                              color: done
+                                  ? scheme.onSurface.withOpacity(0.5)
+                                  : scheme.onSurface,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: s.ru ? 'Удалить' : 'Delete',
+                          onPressed: () => _deleteHabit(id, name),
+                          icon: Icon(
+                            Icons.delete_outline,
+                            color: scheme.onSurface.withOpacity(0.55),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+
+                    Row(
+                      children: List.generate(_daysToShow, (index) {
+                        final day = DateTime.now().subtract(
+                          Duration(days: _daysToShow - 1 - index),
+                        );
+                        final completed =
+                            _history[dateKey(day)]?.contains(id) ?? false;
+
+                        return Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 2,
+                            ),
+                            child: Container(
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: completed
+                                    ? accent
+                                    : scheme.outlineVariant,
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 12),
+
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.local_fire_department_outlined,
+                          size: 17,
+                          color: accent,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          '${s.ru ? 'Серия' : 'Streak'}: $current',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        const SizedBox(width: 16),
+                        Icon(
+                          Icons.emoji_events_outlined,
+                          size: 16,
+                          color: scheme.onSurface.withOpacity(0.55),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          '${s.ru ? 'Рекорд' : 'Best'}: $best',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            }),
+
+          const SizedBox(height: 12),
+
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  habit.name,
-                  style: TextStyle(
-                    color: completed ? _muted : _mainText,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    decoration:
-                        completed ? TextDecoration.lineThrough : null,
+                  s.ru ? 'Новая привычка' : 'New habit',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 9),
-                _activityDots(habit.id),
-              ],
-            ),
-          ),
-
-          const SizedBox(width: 8),
-
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${stats.current}',
-                style: const TextStyle(
-                  color: _mainText,
-                  fontSize: 21,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                ru ? 'серия' : 'streak',
-                style: const TextStyle(
-                  color: _muted,
-                  fontSize: 11,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                '${ru ? 'Рекорд' : 'Best'}: ${stats.best}',
-                style: const TextStyle(
-                  color: _muted,
-                  fontSize: 11,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(width: 4),
-
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints(
-              minWidth: 34,
-              minHeight: 38,
-            ),
-            padding: EdgeInsets.zero,
-            onPressed: () => _deleteHabit(habit),
-            icon: const Icon(
-              Icons.close,
-              color: _muted,
-              size: 19,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _activityDots(String habitId) {
-    final today = DateTime.now();
-
-    return Row(
-      children: List.generate(14, (index) {
-        final date = today.subtract(
-          Duration(days: 13 - index),
-        );
-
-        final completed = _isCompleted(
-          habitId,
-          _dateKey(date),
-        );
-
-        return Padding(
-          padding: const EdgeInsets.only(right: 5),
-          child: Container(
-            width: 9,
-            height: 9,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: completed ? _green : _border,
-            ),
-          ),
-        );
-      }),
-    );
-  }
-
-  Widget _emptyState(bool ru, Color accent) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 20,
-        vertical: 28,
-      ),
-      decoration: BoxDecoration(
-        color: _card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _border),
-      ),
-      child: Column(
-        children: [
-          Icon(
-            Icons.repeat,
-            color: accent,
-            size: 34,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            ru ? 'Пока нет привычек' : 'No habits yet',
-            style: const TextStyle(
-              color: _mainText,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            ru
-                ? 'Добавь первую привычку ниже.'
-                : 'Add your first habit below.',
-            style: const TextStyle(
-              color: _muted,
-              fontSize: 13,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _addHabitCard(bool ru, Color accent) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: _card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            ru ? 'Новая привычка' : 'New habit',
-            style: const TextStyle(
-              color: _mainText,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _controller,
-            maxLength: 40,
-            textCapitalization: TextCapitalization.sentences,
-            style: const TextStyle(
-              color: _mainText,
-              fontSize: 14,
-            ),
-            decoration: InputDecoration(
-              counterText: '',
-              hintText: ru ? 'Название привычки' : 'Habit name',
-              hintStyle: const TextStyle(color: _muted),
-              filled: true,
-              fillColor: const Color(0xFF17151D),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 13,
-                vertical: 14,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(13),
-                borderSide: const BorderSide(color: _border),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(13),
-                borderSide: BorderSide(color: accent),
-              ),
-            ),
-            onSubmitted: (_) => _addHabit(),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: FilledButton(
-              onPressed: _saving ? null : _addHabit,
-              style: FilledButton.styleFrom(
-                backgroundColor: accent,
-                foregroundColor:
-                    Theme.of(context).colorScheme.onPrimary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13),
-                ),
-              ),
-              child: _saving
-                  ? const SizedBox(
-                      width: 19,
-                      height: 19,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text(
-                      ru ? 'Добавить привычку' : 'Add habit',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _controller,
+                  textCapitalization: TextCapitalization.sentences,
+                  onSubmitted: (_) => _addHabit(),
+                  decoration: InputDecoration(
+                    hintText: s.ru
+                        ? 'Например, читать каждый день'
+                        : 'For example, read every day',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(13),
                     ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 13,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _addHabit,
+                    icon: const Icon(Icons.add),
+                    label: Text(
+                      s.ru ? 'Добавить привычку' : 'Add habit',
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -642,3 +482,4 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     );
   }
 }
+
