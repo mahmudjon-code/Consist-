@@ -206,7 +206,7 @@ class QuickTasksRepository {
     });
   }
 
-  Future<void> _normalizePositions(DatabaseExecutor db) async {
+  Future<void> _normalizePositions(Database db) async {
     final rows = await db.query(
       'quick_tasks',
       columns: ['id'],
