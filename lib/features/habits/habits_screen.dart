@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite/sqflite.dart';
@@ -19,6 +20,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
   Map<String, Set<String>> _history = {};
 
   bool _loading = true;
+  bool _saving = false;
+
   final TextEditingController _controller = TextEditingController();
 
   static const int _daysToShow = 14;
@@ -108,12 +111,16 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
   }
 
   Future<void> _addHabit() async {
+    if (_saving) return;
+
     final name = _controller.text.trim();
 
     if (name.isEmpty) {
       _message('Введи название привычки.');
       return;
     }
+
+    setState(() => _saving = true);
 
     try {
       final db = await AppDatabase.instance.database;
@@ -136,23 +143,103 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       await _load();
     } catch (e) {
       _message('Не удалось добавить привычку: $e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _editHabit(String id, String oldName) async {
+    final editController = TextEditingController(text: oldName);
+
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          ref.read(stringsProvider).ru
+              ? 'Изменить привычку'
+              : 'Edit habit',
+        ),
+        content: TextField(
+          controller: editController,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          maxLength: 60,
+          decoration: InputDecoration(
+            hintText: ref.read(stringsProvider).ru
+                ? 'Название привычки'
+                : 'Habit name',
+            border: const OutlineInputBorder(),
+          ),
+          onSubmitted: (value) {
+            if (value.trim().isNotEmpty) {
+              Navigator.pop(dialogContext, value.trim());
+            }
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(
+              ref.read(stringsProvider).ru ? 'Отмена' : 'Cancel',
+            ),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = editController.text.trim();
+              if (value.isNotEmpty) {
+                Navigator.pop(dialogContext, value);
+              }
+            },
+            child: Text(
+              ref.read(stringsProvider).ru ? 'Сохранить' : 'Save',
+            ),
+          ),
+        ],
+      ),
+    );
+
+    editController.dispose();
+
+    if (newName == null || newName.isEmpty || newName == oldName) {
+      return;
+    }
+
+    try {
+      final db = await AppDatabase.instance.database;
+
+      await db.update(
+        'habits',
+        {'name': newName},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+
+      await _load();
+    } catch (e) {
+      _message('Не удалось изменить привычку: $e');
     }
   }
 
   Future<void> _deleteHabit(String id, String name) async {
+    final s = ref.read(stringsProvider);
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Удалить привычку?'),
-        content: Text('«$name» будет удалена вместе с историей.'),
+        title: Text(s.ru ? 'Удалить привычку?' : 'Delete habit?'),
+        content: Text(
+          s.ru
+              ? '«$name» будет удалена вместе с историей.'
+              : '"$name" and its history will be deleted.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Отмена'),
+            child: Text(s.ru ? 'Отмена' : 'Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Удалить'),
+            child: Text(s.ru ? 'Удалить' : 'Delete'),
           ),
         ],
       ),
@@ -199,6 +286,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     for (final entry in _history.entries) {
       if (entry.value.contains(id)) {
         final parts = entry.key.split('-');
+
         if (parts.length == 3) {
           dates.add(DateTime(
             int.parse(parts[0]),
@@ -238,6 +326,140 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     );
   }
 
+  Widget _buildProgressCard(
+    BuildContext context,
+    int completed,
+    int total,
+  ) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final accent = scheme.primary;
+    final progress = total == 0 ? 0.0 : completed / total;
+    final s = ref.watch(stringsProvider);
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                s.ru ? 'Прогресс сегодня' : 'Today progress',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                '${(progress * 100).round()}%',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: accent,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 9,
+              backgroundColor: scheme.outlineVariant,
+              color: accent,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            s.ru
+                ? '$completed из $total привычек выполнено'
+                : '$completed of $total habits completed',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurface.withOpacity(0.65),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHistory(String id, BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final accent = scheme.primary;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          ref.watch(stringsProvider).ru
+              ? 'Активность за 14 дней'
+              : 'Activity over 14 days',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: scheme.onSurface.withOpacity(0.65),
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 9),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: _daysToShow,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 7,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 1.2,
+          ),
+          itemBuilder: (context, index) {
+            final day = DateTime.now().subtract(
+              Duration(days: _daysToShow - 1 - index),
+            );
+
+            final completed =
+                _history[dateKey(day)]?.contains(id) ?? false;
+
+            return Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: completed
+                        ? accent
+                        : scheme.outlineVariant,
+                    shape: BoxShape.circle,
+                  ),
+                  child: completed
+                      ? Icon(
+                          Icons.check,
+                          size: 14,
+                          color: scheme.onPrimary,
+                        )
+                      : null,
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${day.day}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurface.withOpacity(0.6),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
@@ -250,6 +472,9 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         child: CircularProgressIndicator(color: accent),
       );
     }
+
+    final completedCount = _completed.length;
+    final totalCount = _habits.length;
 
     return RefreshIndicator(
       color: accent,
@@ -274,7 +499,15 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
               color: scheme.onSurface.withOpacity(0.6),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
+
+          _buildProgressCard(
+            context,
+            completedCount,
+            totalCount,
+          ),
+
+          const SizedBox(height: 20),
 
           if (_habits.isEmpty)
             Container(
@@ -282,22 +515,14 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: scheme.outlineVariant,
-                ),
+                border: Border.all(color: scheme.outlineVariant),
               ),
               child: Column(
                 children: [
-                  Icon(
-                    Icons.repeat,
-                    size: 36,
-                    color: accent,
-                  ),
+                  Icon(Icons.repeat, size: 36, color: accent),
                   const SizedBox(height: 12),
                   Text(
-                    s.ru
-                        ? 'Пока нет привычек'
-                        : 'No habits yet',
+                    s.ru ? 'Пока нет привычек' : 'No habits yet',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -328,9 +553,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: scheme.outlineVariant,
-                  ),
+                  border: Border.all(color: scheme.outlineVariant),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -358,6 +581,14 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                           ),
                         ),
                         IconButton(
+                          tooltip: s.ru ? 'Изменить' : 'Edit',
+                          onPressed: () => _editHabit(id, name),
+                          icon: Icon(
+                            Icons.edit_outlined,
+                            color: scheme.onSurface.withOpacity(0.55),
+                          ),
+                        ),
+                        IconButton(
                           tooltip: s.ru ? 'Удалить' : 'Delete',
                           onPressed: () => _deleteHabit(id, name),
                           icon: Icon(
@@ -367,34 +598,10 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
 
-                    Row(
-                      children: List.generate(_daysToShow, (index) {
-                        final day = DateTime.now().subtract(
-                          Duration(days: _daysToShow - 1 - index),
-                        );
-                        final completed =
-                            _history[dateKey(day)]?.contains(id) ?? false;
+                    _buildHistory(id, context),
 
-                        return Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 2,
-                            ),
-                            child: Container(
-                              height: 7,
-                              decoration: BoxDecoration(
-                                color: completed
-                                    ? accent
-                                    : scheme.outlineVariant,
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                            ),
-                          ),
-                        );
-                      }),
-                    ),
                     const SizedBox(height: 12),
 
                     Row(
@@ -449,6 +656,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                 TextField(
                   controller: _controller,
                   textCapitalization: TextCapitalization.sentences,
+                  maxLength: 60,
                   onSubmitted: (_) => _addHabit(),
                   decoration: InputDecoration(
                     hintText: s.ru
@@ -463,11 +671,11 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 4),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    onPressed: _addHabit,
+                    onPressed: _saving ? null : _addHabit,
                     icon: const Icon(Icons.add),
                     label: Text(
                       s.ru ? 'Добавить привычку' : 'Add habit',
@@ -482,4 +690,3 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     );
   }
 }
-
