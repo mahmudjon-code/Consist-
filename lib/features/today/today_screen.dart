@@ -185,7 +185,7 @@ class TodayScreen extends ConsumerWidget {
               if (data.tasks.isEmpty)
                 _emptyTasks(context)
               else
-                _taskList(context, notifier, data),
+                _taskList(context, ref, notifier, data),
               const SizedBox(height: 36),
               Text(
                 'Итоги дня',
@@ -374,6 +374,7 @@ class TodayScreen extends ConsumerWidget {
 
   Widget _taskList(
     BuildContext context,
+    WidgetRef ref,
     TodayNotifier notifier,
     TodayData data,
   ) {
@@ -389,6 +390,7 @@ class TodayScreen extends ConsumerWidget {
           for (int i = 0; i < data.orderedTasks.length; i++) ...[
             _taskRow(
               context,
+              ref,
               notifier,
               data.orderedTasks[i],
             ),
@@ -407,6 +409,7 @@ class TodayScreen extends ConsumerWidget {
 
   Widget _taskRow(
     BuildContext context,
+    WidgetRef ref,
     TodayNotifier notifier,
     TodayTask task,
   ) {
@@ -606,7 +609,7 @@ class TodayScreen extends ConsumerWidget {
               padding: EdgeInsets.zero,
               onPressed: task.done
                   ? null
-                  : () => _openFocusTimer(context, notifier, task),
+                  : () => _openFocusTimer(context, ref, notifier, task),
               icon: Icon(
                 Icons.play_arrow_outlined,
                 color: _muted(context),
@@ -650,9 +653,13 @@ class TodayScreen extends ConsumerWidget {
 
   Future<void> _openFocusTimer(
     BuildContext context,
+    WidgetRef ref,
     TodayNotifier notifier,
     TodayTask task,
   ) async {
+    final settings = ref.read(settingsProvider).valueOrNull;
+    final workMinutes = settings?.focusWorkMinutes ?? 25;
+
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -661,6 +668,7 @@ class TodayScreen extends ConsumerWidget {
       builder: (sheetContext) {
         return FocusTimerSheet(
           taskTitle: task.title,
+          initialWorkMinutes: workMinutes,
           onSave: (seconds) =>
               notifier.addFocusSeconds(task.id, seconds),
         );
