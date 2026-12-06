@@ -1,26 +1,36 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../../core/theme.dart';
 import '../../data/app_database.dart';
+import '../../data/settings_repository.dart';
+import '../settings/settings_provider.dart';
 
-class ProfileScreen extends StatefulWidget {
+class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _loading = true;
+  bool _showStatistics = true;
+
   String _name = '';
   String? _avatarPath;
   String? _error;
 
   _ProfileStats _stats = const _ProfileStats.empty();
+  List<_Achievement> _achievements = [];
+
+  final SettingsRepository _settingsRepository =
+      SettingsRepository();
 
   Color get _accent => Theme.of(context).colorScheme.primary;
   Color get _card =>
@@ -28,6 +38,92 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Color get _border => Theme.of(context).colorScheme.outlineVariant;
   Color get _text => Theme.of(context).colorScheme.onSurface;
   Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
+
+  static const String _statisticsSetting =
+      'profile_show_statistics';
+
+  static const List<_AchievementDefinition> _achievementDefinitions = [
+    _AchievementDefinition(
+      id: 'streak_3',
+      title: 'Серия 3 дня',
+      description: 'Поддерживай серию три дня.',
+      icon: Icons.local_fire_department_rounded,
+      target: 3,
+      type: _AchievementType.longestStreak,
+    ),
+    _AchievementDefinition(
+      id: 'streak_7',
+      title: 'Серия 7 дней',
+      description: 'Поддерживай серию семь дней.',
+      icon: Icons.whatshot_rounded,
+      target: 7,
+      type: _AchievementType.longestStreak,
+    ),
+    _AchievementDefinition(
+      id: 'streak_30',
+      title: 'Серия 30 дней',
+      description: 'Поддерживай серию тридцать дней.',
+      icon: Icons.military_tech_rounded,
+      target: 30,
+      type: _AchievementType.longestStreak,
+    ),
+    _AchievementDefinition(
+      id: 'tasks_10',
+      title: '10 задач',
+      description: 'Выполни десять задач.',
+      icon: Icons.task_alt_rounded,
+      target: 10,
+      type: _AchievementType.completedTasks,
+    ),
+    _AchievementDefinition(
+      id: 'tasks_100',
+      title: '100 задач',
+      description: 'Выполни сто задач.',
+      icon: Icons.workspace_premium_rounded,
+      target: 100,
+      type: _AchievementType.completedTasks,
+    ),
+    _AchievementDefinition(
+      id: 'tasks_500',
+      title: '500 задач',
+      description: 'Выполни пятьсот задач.',
+      icon: Icons.emoji_events_rounded,
+      target: 500,
+      type: _AchievementType.completedTasks,
+    ),
+    _AchievementDefinition(
+      id: 'perfect_day',
+      title: 'Идеальный день',
+      description: 'Выполни все задачи за один день.',
+      icon: Icons.stars_rounded,
+      target: 1,
+      type: _AchievementType.perfectDay,
+    ),
+    _AchievementDefinition(
+      id: 'recorded_7',
+      title: '7 активных дней',
+      description: 'Сохрани активность в семи днях.',
+      icon: Icons.calendar_month_rounded,
+      target: 7,
+      type: _AchievementType.recordedDays,
+    ),
+    _AchievementDefinition(
+      id: 'recorded_30',
+      title: '30 активных дней',
+      description: 'Сохрани активность в тридцати днях.',
+      icon: Icons.event_available_rounded,
+      target: 30,
+      type: _AchievementType.recordedDays,
+    ),
+    _AchievementDefinition(
+      id: 'focus_10',
+      title: '10 часов фокуса',
+      description: 'Накопи десять часов фокусировки.',
+      icon: Icons.timer_rounded,
+      target: 600,
+      type: _AchievementType.focusMinutes,
+    ),
+  ];
 
   @override
   void initState() {
@@ -42,7 +138,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   DateTime _parseDate(String value) {
-    final parts = value.split('-');
+    final parts = value.substring(0, 10).split('-');
+
     return DateTime(
       int.parse(parts[0]),
       int.parse(parts[1]),
@@ -67,7 +164,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
         limit: 1,
       );
 
+      if (profileRows.isEmpty) {
+        throw StateError('Профиль не найден.');
+      }
+
       final profile = profileRows.first;
+
+      final settings = await _settingsRepository.all();
+
+      final showStatistics =
+          settings[_statisticsSetting] != '0';
 
       final taskRows = await db.rawQuery('''
         SELECT
@@ -104,8 +210,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       var bestTaskDay = 0;
       var bestTaskDate = '';
+
       var bestFocusDay = 0;
       var bestFocusDate = '';
+
       var bestPercent = -1.0;
       var bestPercentDate = '';
 
@@ -145,6 +253,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
         if (total > 0) {
           final percent = done / total * 100;
+
           if (percent > bestPercent) {
             bestPercent = percent;
             bestPercentDate = date;
@@ -171,6 +280,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (day.total > 0) {
           activeDayPercentTotal +=
               day.completed / day.total * 100;
+
           activeDayPercentCount++;
         }
       }
@@ -193,37 +303,142 @@ class _ProfileScreenState extends State<ProfileScreen> {
         skippedDates,
       );
 
+      final newStats = _ProfileStats(
+        totalTasks: totalTasks,
+        completedTasks: completedTasks,
+        recordedDays: recordedDates.length,
+        currentStreak: currentStreak,
+        longestStreak: longestStreak,
+        averageProductivity: average,
+        overallProgress: overall,
+        totalFocusSeconds: totalFocus,
+        bestTaskDay: bestTaskDay,
+        bestTaskDate: bestTaskDate,
+        bestFocusDay: bestFocusDay,
+        bestFocusDate: bestFocusDate,
+        bestPercent: bestPercent < 0 ? 0 : bestPercent,
+        bestPercentDate: bestPercentDate,
+        perfectDays: completedDates.length,
+      );
+
+      await _updateAchievements(db, newStats);
+
+      final achievementRows = await db.query(
+        'achievements',
+      );
+
+      final achievementsById = {
+        for (final row in achievementRows)
+          row['id'] as String: row,
+      };
+
+      final loadedAchievements = _achievementDefinitions.map((definition) {
+        final row = achievementsById[definition.id];
+
+        return _Achievement(
+          definition: definition,
+          unlocked: (row?['unlocked'] as int? ?? 0) == 1,
+          progress: (row?['progress'] as num?)?.toDouble() ?? 0,
+          unlockedAt: row?['unlocked_at'] as String?,
+        );
+      }).toList();
+
       if (!mounted) return;
 
       setState(() {
         _name = profile['name'] as String? ?? '';
         _avatarPath = profile['avatar_path'] as String?;
-        _stats = _ProfileStats(
-          totalTasks: totalTasks,
-          completedTasks: completedTasks,
-          recordedDays: recordedDates.length,
-          currentStreak: currentStreak,
-          longestStreak: longestStreak,
-          averageProductivity: average,
-          overallProgress: overall,
-          totalFocusSeconds: totalFocus,
-          bestTaskDay: bestTaskDay,
-          bestTaskDate: bestTaskDate,
-          bestFocusDay: bestFocusDay,
-          bestFocusDate: bestFocusDate,
-          bestPercent: bestPercent < 0 ? 0 : bestPercent,
-          bestPercentDate: bestPercentDate,
-          perfectDays: completedDates.length,
-        );
+        _stats = newStats;
+        _showStatistics = showStatistics;
+        _achievements = loadedAchievements;
         _loading = false;
         _error = null;
       });
     } catch (e) {
       if (!mounted) return;
+
       setState(() {
         _loading = false;
         _error = e.toString();
       });
+    }
+  }
+
+  Future<void> _updateAchievements(
+    Database db,
+    _ProfileStats stats,
+  ) async {
+    await db.transaction((txn) async {
+      for (final definition in _achievementDefinitions) {
+        final progress = _achievementProgress(definition, stats);
+        final unlocked = progress >= definition.target;
+
+        await txn.insert(
+          'achievements',
+          {
+            'id': definition.id,
+            'progress': progress,
+            'unlocked': unlocked ? 1 : 0,
+            'unlocked_at': unlocked
+                ? DateTime.now().toIso8601String()
+                : null,
+          },
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+
+        final rows = await txn.query(
+          'achievements',
+          columns: ['unlocked'],
+          where: 'id = ?',
+          whereArgs: [definition.id],
+          limit: 1,
+        );
+
+        final wasUnlocked =
+            rows.isNotEmpty && (rows.first['unlocked'] as int? ?? 0) == 1;
+
+        if (unlocked && !wasUnlocked) {
+          await txn.update(
+            'achievements',
+            {
+              'progress': progress,
+              'unlocked': 1,
+              'unlocked_at': DateTime.now().toIso8601String(),
+            },
+            where: 'id = ?',
+            whereArgs: [definition.id],
+          );
+        } else {
+          await txn.update(
+            'achievements',
+            {'progress': progress},
+            where: 'id = ?',
+            whereArgs: [definition.id],
+          );
+        }
+      }
+    });
+  }
+
+  double _achievementProgress(
+    _AchievementDefinition definition,
+    _ProfileStats stats,
+  ) {
+    switch (definition.type) {
+      case _AchievementType.longestStreak:
+        return stats.longestStreak.toDouble();
+
+      case _AchievementType.completedTasks:
+        return stats.completedTasks.toDouble();
+
+      case _AchievementType.perfectDay:
+        return stats.perfectDays > 0 ? 1 : 0;
+
+      case _AchievementType.recordedDays:
+        return stats.recordedDays.toDouble();
+
+      case _AchievementType.focusMinutes:
+        return stats.totalFocusSeconds / 60;
     }
   }
 
@@ -232,7 +447,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Set<String> skipped,
   ) {
     var cursor = DateTime.now();
-    cursor = DateTime(cursor.year, cursor.month, cursor.day);
+
+    cursor = DateTime(
+      cursor.year,
+      cursor.month,
+      cursor.day,
+    );
 
     if (!completed.contains(_dateKey(cursor))) {
       cursor = cursor.subtract(const Duration(days: 1));
@@ -274,7 +494,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       if (completed.contains(key)) {
         current++;
-        if (current > longest) longest = current;
+
+        if (current > longest) {
+          longest = current;
+        }
       } else if (!skipped.contains(key)) {
         current = 0;
       }
@@ -351,6 +574,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (picked == null) return;
 
       final directory = await getDatabasesPath();
+
       var extension = p.extension(picked.path);
 
       if (extension.isEmpty) {
@@ -400,19 +624,57 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     if (_avatarPath != null) {
       final file = File(_avatarPath!);
+
       if (await file.exists()) {
         await file.delete();
       }
     }
 
     if (!mounted) return;
+
     setState(() => _avatarPath = null);
+  }
+
+  Future<void> _toggleStatistics(bool value) async {
+    try {
+      await _settingsRepository.set(
+        _statisticsSetting,
+        value ? '1' : '0',
+      );
+
+      if (!mounted) return;
+
+      setState(() => _showStatistics = value);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось сохранить настройку: $e'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _selectAccent(String id) async {
+    try {
+      await ref.read(settingsProvider.notifier).setAccent(id);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось изменить цвет: $e'),
+        ),
+      );
+    }
   }
 
   String _formatDate(String value) {
     if (value.isEmpty) return '—';
 
     final date = _parseDate(value);
+
     return '${date.day.toString().padLeft(2, '0')}.'
         '${date.month.toString().padLeft(2, '0')}.'
         '${date.year}';
@@ -423,7 +685,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final minutes = (seconds % 3600) ~/ 60;
 
     if (hours == 0) return '$minutes мин';
+
     return '$hours ч $minutes мин';
+  }
+
+  String _formatAchievementDate(String? value) {
+    if (value == null || value.isEmpty) return '';
+
+    return _formatDate(value);
   }
 
   Widget _panel({
@@ -441,7 +710,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _sectionTitle(String title, {String? subtitle}) {
+  Widget _sectionTitle(
+    String title, {
+    String? subtitle,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
@@ -459,7 +731,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 4),
             Text(
               subtitle,
-              style: TextStyle(color: _muted, fontSize: 11),
+              style: TextStyle(
+                color: _muted,
+                fontSize: 11,
+              ),
             ),
           ],
         ],
@@ -501,7 +776,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     decoration: BoxDecoration(
                       color: _accent,
                       shape: BoxShape.circle,
-                      border: Border.all(color: _card, width: 2),
+                      border: Border.all(
+                        color: _card,
+                        width: 2,
+                      ),
                     ),
                     child: const Icon(
                       Icons.camera_alt_rounded,
@@ -531,11 +809,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 4),
                 Text(
                   'Personal profile',
-                  style: TextStyle(color: _muted, fontSize: 11),
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 11,
+                  ),
                 ),
                 const SizedBox(height: 9),
                 Wrap(
                   spacing: 7,
+                  runSpacing: 7,
                   children: [
                     _smallAction(
                       icon: Icons.edit_outlined,
@@ -632,7 +914,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 3),
           Text(
             subtitle,
-            style: TextStyle(color: _muted, fontSize: 10),
+            style: TextStyle(
+              color: _muted,
+              fontSize: 10,
+            ),
           ),
         ],
       ),
@@ -688,7 +973,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.timer_outlined, color: _accent),
+                  Icon(
+                    Icons.timer_outlined,
+                    color: _accent,
+                  ),
                   const SizedBox(width: 9),
                   Expanded(
                     child: Text(
@@ -768,7 +1056,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               color: _accent.withOpacity(0.12),
               borderRadius: BorderRadius.circular(11),
             ),
-            child: Icon(icon, color: _accent, size: 20),
+            child: Icon(
+              icon,
+              color: _accent,
+              size: 20,
+            ),
           ),
           const SizedBox(width: 11),
           Expanded(
@@ -786,7 +1078,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 3),
                 Text(
                   date,
-                  style: TextStyle(color: _muted, fontSize: 10),
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 10,
+                  ),
                 ),
               ],
             ),
@@ -857,6 +1152,295 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Widget _achievementsSection() {
+    final unlockedCount =
+        _achievements.where((item) => item.unlocked).length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle(
+          'Достижения',
+          subtitle: '$unlockedCount из ${_achievementDefinitions.length} наград открыто',
+        ),
+        _panel(
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.emoji_events_rounded,
+                    color: _accent,
+                    size: 22,
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      'Коллекция достижений',
+                      style: TextStyle(
+                        color: _text,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '$unlockedCount/${_achievementDefinitions.length}',
+                    style: TextStyle(
+                      color: _accent,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: _achievements.isEmpty
+                      ? 0
+                      : unlockedCount / _achievements.length,
+                  minHeight: 7,
+                  backgroundColor: _border,
+                  color: _accent,
+                ),
+              ),
+              const SizedBox(height: 14),
+              for (var i = 0; i < _achievements.length; i++) ...[
+                _achievementTile(_achievements[i]),
+                if (i != _achievements.length - 1)
+                  Divider(color: _border, height: 1),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _achievementTile(_Achievement achievement) {
+    final definition = achievement.definition;
+    final progress = achievement.progress
+        .clamp(0.0, definition.target.toDouble())
+        .toDouble();
+
+    final progressValue = definition.target == 0
+        ? 0.0
+        : (progress / definition.target).clamp(0.0, 1.0).toDouble();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 43,
+            height: 43,
+            decoration: BoxDecoration(
+              color: achievement.unlocked
+                  ? _accent.withOpacity(0.16)
+                  : _border.withOpacity(0.45),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(
+              definition.icon,
+              color: achievement.unlocked ? _accent : _muted,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        definition.title,
+                        style: TextStyle(
+                          color: _text,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    if (achievement.unlocked)
+                      Icon(
+                        Icons.check_circle_rounded,
+                        color: _accent,
+                        size: 17,
+                      )
+                    else
+                      Icon(
+                        Icons.lock_outline_rounded,
+                        color: _muted,
+                        size: 16,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  definition.description,
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 10,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: progressValue,
+                    minHeight: 5,
+                    backgroundColor: _border,
+                    color: achievement.unlocked
+                        ? _accent
+                        : _muted.withOpacity(0.55),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        achievement.unlocked
+                            ? 'Открыто'
+                            : '${progress.toStringAsFixed(achievement.progress % 1 == 0 ? 0 : 1)} / ${definition.target}',
+                        style: TextStyle(
+                          color: achievement.unlocked
+                              ? _accent
+                              : _muted,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (achievement.unlocked &&
+                        achievement.unlockedAt != null)
+                      Text(
+                        _formatAchievementDate(
+                          achievement.unlockedAt,
+                        ),
+                        style: TextStyle(
+                          color: _muted,
+                          fontSize: 10,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _profileSettings() {
+    final settings = ref.watch(settingsProvider).valueOrNull;
+    final selectedAccent = settings?.accent ?? 'violet';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle(
+          'Настройки профиля',
+          subtitle: 'Персонализация и отображение данных',
+        ),
+        _panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Цвет оформления',
+                style: TextStyle(
+                  color: _text,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                'Цвет применяется ко всему приложению.',
+                style: TextStyle(
+                  color: _muted,
+                  fontSize: 10,
+                ),
+              ),
+              const SizedBox(height: 15),
+              Wrap(
+                spacing: 13,
+                runSpacing: 13,
+                children: [
+                  for (final item in accents)
+                    GestureDetector(
+                      onTap: () => _selectAccent(item.id),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        width: 37,
+                        height: 37,
+                        decoration: BoxDecoration(
+                          color: item.color,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: selectedAccent == item.id
+                                ? _text
+                                : Colors.transparent,
+                            width: 3,
+                          ),
+                          boxShadow: selectedAccent == item.id
+                              ? [
+                                  BoxShadow(
+                                    color: item.color.withOpacity(0.35),
+                                    blurRadius: 8,
+                                    spreadRadius: 1,
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: selectedAccent == item.id
+                            ? Icon(
+                                Icons.check,
+                                color: item.onColor,
+                                size: 19,
+                              )
+                            : null,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Divider(color: _border, height: 1),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _showStatistics,
+                activeColor: _accent,
+                title: Text(
+                  'Показывать статистику',
+                  style: TextStyle(
+                    color: _text,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  'Скрывает или показывает блок общей статистики.',
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 10,
+                  ),
+                ),
+                onChanged: _toggleStatistics,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -879,7 +1463,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: TextStyle(color: _muted, fontSize: 11),
+                style: TextStyle(
+                  color: _muted,
+                  fontSize: 11,
+                ),
               ),
               const SizedBox(height: 14),
               FilledButton(
@@ -903,14 +1490,60 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
         children: [
           _profileHeader(),
-          const SizedBox(height: 24),
-          _statistics(),
+          if (_showStatistics) ...[
+            const SizedBox(height: 24),
+            _statistics(),
+          ],
           const SizedBox(height: 24),
           _personalRecords(),
+          const SizedBox(height: 24),
+          _achievementsSection(),
+          const SizedBox(height: 24),
+          _profileSettings(),
         ],
       ),
     );
   }
+}
+
+enum _AchievementType {
+  longestStreak,
+  completedTasks,
+  perfectDay,
+  recordedDays,
+  focusMinutes,
+}
+
+class _AchievementDefinition {
+  const _AchievementDefinition({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.target,
+    required this.type,
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final IconData icon;
+  final double target;
+  final _AchievementType type;
+}
+
+class _Achievement {
+  const _Achievement({
+    required this.definition,
+    required this.unlocked,
+    required this.progress,
+    required this.unlockedAt,
+  });
+
+  final _AchievementDefinition definition;
+  final bool unlocked;
+  final double progress;
+  final String? unlockedAt;
 }
 
 class _DailyStats {
@@ -977,3 +1610,4 @@ class _ProfileStats {
   final String bestPercentDate;
   final int perfectDays;
 }
+
