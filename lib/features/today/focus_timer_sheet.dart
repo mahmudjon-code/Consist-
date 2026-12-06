@@ -1,4 +1,3 @@
-
 import 'dart:ui' show FontFeature;
 import 'dart:async';
 
@@ -8,10 +7,12 @@ class FocusTimerSheet extends StatefulWidget {
   const FocusTimerSheet({
     super.key,
     required this.taskTitle,
+    required this.initialWorkMinutes,
     required this.onSave,
   });
 
   final String taskTitle;
+  final int initialWorkMinutes;
   final Future<void> Function(int seconds) onSave;
 
   @override
@@ -24,13 +25,22 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
   static const _muted = Color(0xFF8E8A9C);
 
   Timer? _timer;
-  int _duration = 25 * 60;
-  int _remaining = 25 * 60;
+  late int _duration;
+  late int _remaining;
   int _elapsed = 0;
   bool _running = false;
   bool _saved = false;
   bool _saving = false;
   bool _finished = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final minutes = widget.initialWorkMinutes.clamp(1, 180);
+    _duration = minutes * 60;
+    _remaining = _duration;
+  }
 
   String get _time {
     final minutes = (_remaining ~/ 60).toString().padLeft(2, '0');
