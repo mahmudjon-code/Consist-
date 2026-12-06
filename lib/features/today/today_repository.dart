@@ -37,6 +37,18 @@ class TodayTask {
   }
 }
 
+class _DayHistory {
+  const _DayHistory({
+    required this.streak,
+    required this.completedDates,
+    required this.skippedDates,
+  });
+
+  final int streak;
+  final Set<String> completedDates;
+  final Set<String> skippedDates;
+}
+
 class TodayData {
   const TodayData({
     required this.date,
@@ -48,6 +60,9 @@ class TodayData {
     required this.mood,
     required this.energy,
     required this.note,
+    required this.streak,
+    required this.completedDates,
+    required this.skippedDates,
   });
 
   final String date;
@@ -59,6 +74,10 @@ class TodayData {
   final int? mood;
   final int? energy;
   final String note;
+
+  final int streak;
+  final Set<String> completedDates;
+  final Set<String> skippedDates;
 
   int get doneCount => tasks.where((task) => task.done).length;
 
@@ -84,6 +103,7 @@ class TodayData {
     String date,
     Map<String, Object?> day,
     List<Map<String, Object?>> rows,
+    _DayHistory history,
   ) {
     return TodayData(
       date: date,
@@ -95,6 +115,9 @@ class TodayData {
       mood: day['mood'] as int?,
       energy: day['energy'] as int?,
       note: (day['note'] as String?) ?? '',
+      streak: history.streak,
+      completedDates: history.completedDates,
+      skippedDates: history.skippedDates,
     );
   }
 }
@@ -126,9 +149,75 @@ class TodayRepository {
     );
   }
 
+  Future<_DayHistory> _loadHistory(
+    Database db,
+    DateTime today,
+  ) async {
+    final progressRows = await db.rawQuery('''
+      SELECT
+        date,
+        COUNT(*) AS total_count,
+        SUM(CASE WHEN done = 1 THEN 1 ELSE 0 END) AS done_count
+      FROM day_tasks
+      GROUP BY date
+    ''');
+
+    final completedDates = <String>{};
+
+    for (final row in progressRows) {
+      final date = row['date'] as String;
+      final total = (row['total_count'] as num?)?.toInt() ?? 0;
+      final done = (row['done_count'] as num?)?.toInt() ?? 0;
+
+      if (total > 0 && done == total) {
+        completedDates.add(date);
+      }
+    }
+
+    final skippedRows = await db.query(
+      'days',
+      columns: ['date'],
+      where: 'skipped = 1',
+    );
+
+    final skippedDates = skippedRows
+        .map((row) => row['date'] as String)
+        .toSet();
+
+    // If today is not complete yet, the current streak
+    // is calculated through yesterday.
+    var cursor = DateTime(today.year, today.month, today.day);
+    final todayKey = _dateKey(cursor);
+
+    if (!completedDates.contains(todayKey)) {
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
+
+    var streak = 0;
+
+    while (true) {
+      final key = _dateKey(cursor);
+
+      if (completedDates.contains(key)) {
+        streak++;
+      } else if (!skippedDates.contains(key)) {
+        break;
+      }
+
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
+
+    return _DayHistory(
+      streak: streak,
+      completedDates: completedDates,
+      skippedDates: skippedDates,
+    );
+  }
+
   Future<TodayData> loadToday() async {
     final db = await AppDatabase.instance.database;
-    final date = todayKey();
+    final now = DateTime.now();
+    final date = _dateKey(now);
 
     await _ensureDay(db, date);
 
@@ -146,7 +235,14 @@ class TodayRepository {
       orderBy: 'position ASC, rowid ASC',
     );
 
-    return TodayData.fromRows(date, day.first, rows);
+    final history = await _loadHistory(db, now);
+
+    return TodayData.fromRows(
+      date,
+      day.first,
+      rows,
+      history,
+    );
   }
 
   Future<void> addTask({
