@@ -11,16 +11,28 @@ class GrowthScreen extends StatefulWidget {
 
 class _GrowthScreenState extends State<GrowthScreen> {
   final Map<String, _GrowthDay> _days = {};
+  final List<_CategoryDay> _categoryRows = [];
 
   bool _loading = true;
   String _metric = 'tasks';
+  int _periodDays = 7;
 
   late DateTime _selectedDate;
   late DateTime _visibleMonth;
 
+  static const List<String> _categoryNames = [
+    'Без категории',
+    'Учёба',
+    'Спорт',
+    'Работа',
+    'Здоровье',
+    'Другое',
+  ];
+
   Color get _accent => Theme.of(context).colorScheme.primary;
   Color get _surface => Theme.of(context).colorScheme.surface;
-  Color get _card => Theme.of(context).colorScheme.surfaceContainerHighest;
+  Color get _card =>
+      Theme.of(context).colorScheme.surfaceContainerHighest;
   Color get _border => Theme.of(context).colorScheme.outlineVariant;
   Color get _text => Theme.of(context).colorScheme.onSurface;
   Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
@@ -28,9 +40,11 @@ class _GrowthScreenState extends State<GrowthScreen> {
   @override
   void initState() {
     super.initState();
+
     final now = DateTime.now();
     _selectedDate = DateTime(now.year, now.month, now.day);
     _visibleMonth = DateTime(now.year, now.month);
+
     _load();
   }
 
@@ -38,67 +52,144 @@ class _GrowthScreenState extends State<GrowthScreen> {
     final y = date.year.toString().padLeft(4, '0');
     final m = date.month.toString().padLeft(2, '0');
     final d = date.day.toString().padLeft(2, '0');
+
     return '$y-$m-$d';
   }
 
-  _GrowthDay _day(String key) {
-    return _days.putIfAbsent(key, () => _GrowthDay());
+  DateTime _today() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
   }
 
-  int _number(Object? value) => (value as num?)?.toInt() ?? 0;
+  DateTime _periodStart(int days) {
+    return _today().subtract(Duration(days: days - 1));
+  }
 
-  double _decimal(Object? value) => (value as num?)?.toDouble() ?? 0;
+  _GrowthDay _statsFor(DateTime date) {
+    return _days[_dateKey(date)] ?? _GrowthDay();
+  }
+
+  int _number(Object? value) {
+    return (value as num?)?.toInt() ?? 0;
+  }
+
+  double _decimal(Object? value) {
+    return (value as num?)?.toDouble() ?? 0;
+  }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    if (mounted) {
+      setState(() => _loading = true);
+    }
 
     try {
       final db = await AppDatabase.instance.database;
-      final next = <String, _GrowthDay>{};
+
+      final nextDays = <String, _GrowthDay>{};
+      final nextCategories = <_CategoryDay>[];
+
+      // ---------------------------------------------------------
+      // TASKS AND FOCUS
+      // ---------------------------------------------------------
 
       final taskRows = await db.rawQuery('''
         SELECT
           date,
           COUNT(*) AS total,
-          SUM(CASE WHEN done = 1 THEN 1 ELSE 0 END) AS completed,
+          SUM(
+            CASE WHEN done = 1 THEN 1 ELSE 0 END
+          ) AS completed,
           SUM(focus_seconds) AS focus
         FROM day_tasks
         GROUP BY date
       ''');
 
       for (final row in taskRows) {
-        final day = next.putIfAbsent(
-          row['date'] as String,
+        final key = row['date'] as String;
+
+        final day = nextDays.putIfAbsent(
+          key,
           () => _GrowthDay(),
         );
+
         day.tasksTotal = _number(row['total']);
         day.tasksDone = _number(row['completed']);
         day.focusSeconds = _number(row['focus']);
       }
 
+      // ---------------------------------------------------------
+      // CATEGORY ANALYTICS
+      // ---------------------------------------------------------
+
+      final categoryRows = await db.rawQuery('''
+        SELECT
+          date,
+          category,
+          COUNT(*) AS total,
+          SUM(
+            CASE WHEN done = 1 THEN 1 ELSE 0 END
+          ) AS completed,
+          SUM(
+            CASE WHEN done = 1 THEN minutes ELSE 0 END
+          ) AS completed_minutes
+        FROM day_tasks
+        GROUP BY date, category
+      ''');
+
+      for (final row in categoryRows) {
+        nextCategories.add(
+          _CategoryDay(
+            date: row['date'] as String,
+            category: _number(row['category']),
+            total: _number(row['total']),
+            completed: _number(row['completed']),
+            completedMinutes: _number(row['completed_minutes']),
+          ),
+        );
+      }
+
+      // ---------------------------------------------------------
+      // HABITS
+      // ---------------------------------------------------------
+
       final habitRows = await db.rawQuery('''
-        SELECT date, COUNT(*) AS completed
+        SELECT
+          date,
+          COUNT(*) AS completed
         FROM habit_log
         GROUP BY date
       ''');
 
       for (final row in habitRows) {
-        final day = next.putIfAbsent(
-          row['date'] as String,
+        final key = row['date'] as String;
+
+        final day = nextDays.putIfAbsent(
+          key,
           () => _GrowthDay(),
         );
+
         day.habitsDone = _number(row['completed']);
       }
+
+      // ---------------------------------------------------------
+      // SPORT
+      // ---------------------------------------------------------
 
       final sportRows = await db.rawQuery('''
         SELECT
           e.date,
           COUNT(*) AS records,
           SUM(
-            CASE WHEN x.unit = 'reps' THEN e.amount ELSE 0 END
+            CASE
+              WHEN x.unit = 'reps' THEN e.amount
+              ELSE 0
+            END
           ) AS repetitions,
           SUM(
-            CASE WHEN x.unit = 'min' THEN e.amount ELSE 0 END
+            CASE
+              WHEN x.unit = 'min' THEN e.amount
+              ELSE 0
+            END
           ) AS minutes
         FROM sport_entries e
         INNER JOIN sport_exercises x
@@ -107,14 +198,43 @@ class _GrowthScreenState extends State<GrowthScreen> {
       ''');
 
       for (final row in sportRows) {
-        final day = next.putIfAbsent(
-          row['date'] as String,
+        final key = row['date'] as String;
+
+        final day = nextDays.putIfAbsent(
+          key,
           () => _GrowthDay(),
         );
+
         day.sportRecords = _number(row['records']);
         day.repetitions = _decimal(row['repetitions']);
         day.sportMinutes = _decimal(row['minutes']);
       }
+
+      // ---------------------------------------------------------
+      // SLEEP DATA
+      // ---------------------------------------------------------
+
+      final sleepRows = await db.query(
+        'days',
+        columns: ['date', 'sleep_minutes'],
+      );
+
+      for (final row in sleepRows) {
+        final key = row['date'] as String;
+
+        final day = nextDays.putIfAbsent(
+          key,
+          () => _GrowthDay(),
+        );
+
+        day.sleepMinutes = row['sleep_minutes'] == null
+            ? null
+            : _number(row['sleep_minutes']);
+      }
+
+      // ---------------------------------------------------------
+      // SKIPPED DAYS
+      // ---------------------------------------------------------
 
       final skippedRows = await db.query(
         'days',
@@ -124,7 +244,10 @@ class _GrowthScreenState extends State<GrowthScreen> {
 
       for (final row in skippedRows) {
         final key = row['date'] as String;
-        next.putIfAbsent(key, () => _GrowthDay()).skipped = true;
+
+        nextDays
+            .putIfAbsent(key, () => _GrowthDay())
+            .skipped = true;
       }
 
       if (!mounted) return;
@@ -132,58 +255,182 @@ class _GrowthScreenState extends State<GrowthScreen> {
       setState(() {
         _days
           ..clear()
-          ..addAll(next);
+          ..addAll(nextDays);
+
+        _categoryRows
+          ..clear()
+          ..addAll(nextCategories);
+
         _loading = false;
       });
     } catch (error) {
       if (!mounted) return;
+
       setState(() => _loading = false);
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Ошибка загрузки статистики: $error')),
+        SnackBar(
+          content: Text(
+            'Ошибка загрузки статистики: $error',
+          ),
+        ),
       );
     }
   }
 
-  _GrowthDay _statsFor(DateTime date) {
-    return _days[_dateKey(date)] ?? _GrowthDay();
-  }
+  // =============================================================
+  // PERIOD STATISTICS
+  // =============================================================
 
-  double _valueFor(DateTime date) {
-    final day = _statsFor(date);
+  _PeriodStats _calculatePeriod(
+    DateTime start,
+    DateTime end,
+  ) {
+    var totalTasks = 0;
+    var completedTasks = 0;
+    var activeDays = 0;
 
-    switch (_metric) {
-      case 'focus':
-        return day.focusSeconds / 60;
-      case 'sport':
-        return day.sportRecords.toDouble();
-      default:
-        return day.tasksTotal == 0
-            ? 0
-            : day.tasksDone * 100 / day.tasksTotal;
+    var sleepTotal = 0;
+    var sleepCount = 0;
+
+    DateTime? bestDate;
+    DateTime? worstDate;
+
+    var bestPercent = -1.0;
+    var worstPercent = 101.0;
+
+    var cursor = DateTime(start.year, start.month, start.day);
+    final last = DateTime(end.year, end.month, end.day);
+
+    while (!cursor.isAfter(last)) {
+      final day = _statsFor(cursor);
+
+      totalTasks += day.tasksTotal;
+      completedTasks += day.tasksDone;
+
+      if (day.hasActivity) {
+        activeDays++;
+      }
+
+      final sleep = day.sleepMinutes;
+
+      if (sleep != null && sleep > 0) {
+        sleepTotal += sleep;
+        sleepCount++;
+      }
+
+      if (day.tasksTotal > 0) {
+        final percent =
+            day.tasksDone * 100 / day.tasksTotal;
+
+        if (percent > bestPercent) {
+          bestPercent = percent;
+          bestDate = cursor;
+        }
+
+        if (percent < worstPercent) {
+          worstPercent = percent;
+          worstDate = cursor;
+        }
+      }
+
+      cursor = cursor.add(const Duration(days: 1));
     }
+
+    return _PeriodStats(
+      totalTasks: totalTasks,
+      completedTasks: completedTasks,
+      activeDays: activeDays,
+      sleepTotal: sleepTotal,
+      sleepCount: sleepCount,
+      bestDate: bestDate,
+      bestPercent: bestPercent < 0 ? 0 : bestPercent,
+      worstDate: worstDate,
+      worstPercent: worstPercent > 100 ? 0 : worstPercent,
+    );
   }
 
-  String _metricValue(double value) {
-    switch (_metric) {
-      case 'focus':
-        return '${value.round()}';
-      case 'sport':
-        return '${value.round()}';
-      default:
-        return '${value.round()}%';
-    }
+  _PeriodStats get _currentPeriod {
+    return _calculatePeriod(
+      _periodStart(_periodDays),
+      _today(),
+    );
   }
 
-  String get _metricUnit {
-    switch (_metric) {
-      case 'focus':
-        return 'минуты';
-      case 'sport':
-        return 'записи';
-      default:
-        return 'выполнение задач';
-    }
+  _PeriodStats get _previousPeriod {
+    final end = _periodStart(_periodDays)
+        .subtract(const Duration(days: 1));
+
+    final start = end.subtract(
+      Duration(days: _periodDays - 1),
+    );
+
+    return _calculatePeriod(start, end);
   }
+
+  double _productivity(_PeriodStats stats) {
+    if (stats.totalTasks == 0) return 0;
+
+    return stats.completedTasks * 100 / stats.totalTasks;
+  }
+
+  double get _averageSleep {
+    final stats = _currentPeriod;
+
+    if (stats.sleepCount == 0) return 0;
+
+    return stats.sleepTotal / stats.sleepCount;
+  }
+
+  double get _productivityChange {
+    return _productivity(_currentPeriod) -
+        _productivity(_previousPeriod);
+  }
+
+  // =============================================================
+  // CATEGORY STATISTICS
+  // =============================================================
+
+  List<_CategoryStats> get _categoryStats {
+    final start = _dateKey(_periodStart(_periodDays));
+    final end = _dateKey(_today());
+
+    final result = List.generate(
+      _categoryNames.length,
+      (index) => _CategoryStats(category: index),
+    );
+
+    for (final row in _categoryRows) {
+      if (row.date.compareTo(start) < 0 ||
+          row.date.compareTo(end) > 0) {
+        continue;
+      }
+
+      if (row.category < 0 ||
+          row.category >= result.length) {
+        continue;
+      }
+
+      final stats = result[row.category];
+
+      stats.total += row.total;
+      stats.completed += row.completed;
+      stats.completedMinutes += row.completedMinutes;
+    }
+
+    return result;
+  }
+
+  int get _categoryCompletedTotal {
+    return _categoryStats.fold(
+      0,
+      (sum, item) => sum + item.completed,
+    );
+  }
+
+  // =============================================================
+  // DATE HELPERS
+  // =============================================================
 
   String _monthName(int month) {
     const names = [
@@ -200,28 +447,39 @@ class _GrowthScreenState extends State<GrowthScreen> {
       'Ноябрь',
       'Декабрь',
     ];
+
     return names[month - 1];
   }
 
   String _weekday(DateTime date) {
-    const names = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    const names = [
+      'Пн',
+      'Вт',
+      'Ср',
+      'Чт',
+      'Пт',
+      'Сб',
+      'Вс',
+    ];
+
     return names[date.weekday - 1];
   }
 
   String _fullDate(DateTime date) {
-    return '${date.day} ${_monthName(date.month).toLowerCase()} ${date.year}';
+    return '${date.day} '
+        '${_monthName(date.month).toLowerCase()} '
+        '${date.year}';
   }
 
-  List<DateTime> _lastSevenDays() {
-    final today = DateTime.now();
-    final start = DateTime(today.year, today.month, today.day)
-        .subtract(const Duration(days: 6));
+  String _shortDate(DateTime? date) {
+    if (date == null) return '—';
 
-    return List.generate(
-      7,
-      (index) => start.add(Duration(days: index)),
-    );
+    return '${date.day} ${_monthName(date.month).toLowerCase()}';
   }
+
+  // =============================================================
+  // HEADER
+  // =============================================================
 
   Widget _header() {
     return Column(
@@ -239,57 +497,129 @@ class _GrowthScreenState extends State<GrowthScreen> {
         const SizedBox(height: 5),
         Text(
           'Твой прогресс в цифрах и днях.',
-          style: TextStyle(color: _muted, fontSize: 13),
+          style: TextStyle(
+            color: _muted,
+            fontSize: 13,
+          ),
         ),
       ],
     );
   }
+
+  // =============================================================
+  // PERIOD SELECTOR
+  // =============================================================
+
+  Widget _periodSelector() {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _border),
+      ),
+      child: Row(
+        children: [
+          _periodButton(7, '7 дней'),
+          _periodButton(30, '30 дней'),
+        ],
+      ),
+    );
+  }
+
+  Widget _periodButton(int days, String label) {
+    final selected = _periodDays == days;
+
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          setState(() => _periodDays = days);
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          decoration: BoxDecoration(
+            color: selected
+                ? _accent.withOpacity(0.17)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected
+                  ? _accent.withOpacity(0.45)
+                  : Colors.transparent,
+            ),
+          ),
+          child: Center(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: selected ? _accent : _muted,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // =============================================================
+  // SUMMARY CARDS
+  // =============================================================
 
   Widget _summary() {
-    final days = _lastSevenDays();
-    var activeDays = 0;
-    var completedTasks = 0;
-    var focusSeconds = 0;
+    final stats = _currentPeriod;
+    final productivity = _productivity(stats);
 
-    for (final date in days) {
-      final day = _statsFor(date);
-      if (day.hasActivity) activeDays++;
-      completedTasks += day.tasksDone;
-      focusSeconds += day.focusSeconds;
-    }
-
-    return Row(
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisSpacing: 10,
+      mainAxisSpacing: 10,
+      childAspectRatio: 1.75,
       children: [
-        Expanded(
-          child: _summaryCard(
-            Icons.calendar_month_rounded,
-            'Активные дни',
-            '$activeDays/7',
-          ),
+        _summaryCard(
+          Icons.trending_up_rounded,
+          'Продуктивность',
+          '${productivity.round()}%',
+          '${stats.completedTasks} из ${stats.totalTasks} задач',
         ),
-        const SizedBox(width: 9),
-        Expanded(
-          child: _summaryCard(
-            Icons.check_circle_outline_rounded,
-            'Задачи',
-            '$completedTasks',
-          ),
+        _summaryCard(
+          Icons.calendar_month_rounded,
+          'Активные дни',
+          '${stats.activeDays}/${_periodDays}',
+          'Дней с активностью',
         ),
-        const SizedBox(width: 9),
-        Expanded(
-          child: _summaryCard(
-            Icons.timer_outlined,
-            'Фокус',
-            '${focusSeconds ~/ 60} мин',
-          ),
+        _summaryCard(
+          Icons.check_circle_outline_rounded,
+          'Выполнено задач',
+          '${stats.completedTasks}',
+          'За выбранный период',
+        ),
+        _summaryCard(
+          Icons.bedtime_outlined,
+          'Средний сон',
+          _averageSleep == 0
+              ? '—'
+              : '${(_averageSleep / 60).toStringAsFixed(1)} ч',
+          stats.sleepCount == 0
+              ? 'Нет записей о сне'
+              : '${stats.sleepCount} дней с записью',
         ),
       ],
     );
   }
 
-  Widget _summaryCard(IconData icon, String label, String value) {
+  Widget _summaryCard(
+    IconData icon,
+    String label,
+    String value,
+    String subtitle,
+  ) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: _card,
         borderRadius: BorderRadius.circular(16),
@@ -297,34 +627,320 @@ class _GrowthScreenState extends State<GrowthScreen> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, color: _accent, size: 19),
-          const SizedBox(height: 10),
+          Row(
+            children: [
+              Icon(icon, color: _accent, size: 17),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Text(
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: _text,
-              fontSize: 18,
+              fontSize: 21,
               fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 3),
           Text(
-            label,
+            subtitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: _muted, fontSize: 10),
+            style: TextStyle(
+              color: _muted,
+              fontSize: 9,
+            ),
           ),
         ],
       ),
     );
   }
 
+  // =============================================================
+  // PERIOD COMPARISON
+  // =============================================================
+
+  Widget _comparison() {
+    final current = _currentPeriod;
+    final previous = _previousPeriod;
+
+    final currentPercent = _productivity(current);
+    final previousPercent = _productivity(previous);
+    final change = _productivityChange;
+
+    final hasPrevious = previous.totalTasks > 0;
+
+    final changeText = !hasPrevious
+        ? 'Недостаточно данных за прошлый период'
+        : change > 0
+            ? '+${change.toStringAsFixed(1)} п.п.'
+            : change < 0
+                ? '${change.toStringAsFixed(1)} п.п.'
+                : 'Без изменений';
+
+    final changeColor = !hasPrevious
+        ? _muted
+        : change > 0
+            ? const Color(0xFF34D399)
+            : change < 0
+                ? const Color(0xFFF87171)
+                : _muted;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Сравнение периодов',
+            style: TextStyle(
+              color: _text,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 15),
+          Row(
+            children: [
+              Expanded(
+                child: _comparisonValue(
+                  'Текущий период',
+                  '${currentPercent.round()}%',
+                ),
+              ),
+              Expanded(
+                child: _comparisonValue(
+                  'Предыдущий период',
+                  hasPrevious
+                      ? '${previousPercent.round()}%'
+                      : '—',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 13),
+          Row(
+            children: [
+              Icon(
+                change > 0
+                    ? Icons.arrow_upward_rounded
+                    : change < 0
+                        ? Icons.arrow_downward_rounded
+                        : Icons.remove_rounded,
+                color: changeColor,
+                size: 17,
+              ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  changeText,
+                  style: TextStyle(
+                    color: changeColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _comparisonValue(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: _muted,
+            fontSize: 10,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          value,
+          style: TextStyle(
+            color: _text,
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // =============================================================
+  // BEST AND WEAKEST DAYS
+  // =============================================================
+
+  Widget _bestWorstDays() {
+    final stats = _currentPeriod;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Результаты дней',
+            style: TextStyle(
+              color: _text,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 14),
+          _dayResultRow(
+            Icons.emoji_events_outlined,
+            'Лучший день',
+            _shortDate(stats.bestDate),
+            stats.bestDate == null
+                ? 'Нет данных'
+                : '${stats.bestPercent.round()}% задач',
+            const Color(0xFF34D399),
+          ),
+          const SizedBox(height: 12),
+          _dayResultRow(
+            Icons.trending_down_rounded,
+            'Слабейший день',
+            _shortDate(stats.worstDate),
+            stats.worstDate == null
+                ? 'Нет данных'
+                : '${stats.worstPercent.round()}% задач',
+            const Color(0xFFF59E0B),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _dayResultRow(
+    IconData icon,
+    String label,
+    String date,
+    String value,
+    Color color,
+  ) {
+    return Row(
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.12),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: color, size: 18),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  color: _text,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                date,
+                style: TextStyle(
+                  color: _muted,
+                  fontSize: 10,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            color: color,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // =============================================================
+  // GRAPH
+  // =============================================================
+
+  List<DateTime> _graphDates() {
+    final start = _periodStart(_periodDays);
+
+    return List.generate(
+      _periodDays,
+      (index) => start.add(Duration(days: index)),
+    );
+  }
+
+  double _valueFor(DateTime date) {
+    final day = _statsFor(date);
+
+    switch (_metric) {
+      case 'focus':
+        return day.focusSeconds / 60;
+      case 'sport':
+        return day.sportRecords.toDouble();
+      default:
+        return day.tasksTotal == 0
+            ? 0
+            : day.tasksDone * 100 / day.tasksTotal;
+    }
+  }
+
+  String get _metricUnit {
+    switch (_metric) {
+      case 'focus':
+        return 'Минуты фокусировки';
+      case 'sport':
+        return 'Спортивные записи';
+      default:
+        return 'Процент выполнения задач';
+    }
+  }
+
   Widget _graph() {
-    final dates = _lastSevenDays();
+    final dates = _graphDates();
     final values = dates.map(_valueFor).toList();
+
     final maxValue = values.fold<double>(
       0,
       (max, value) => value > max ? value : max,
@@ -341,7 +957,7 @@ class _GrowthScreenState extends State<GrowthScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Последние 7 дней',
+            'Динамика активности',
             style: TextStyle(
               color: _text,
               fontSize: 17,
@@ -351,7 +967,10 @@ class _GrowthScreenState extends State<GrowthScreen> {
           const SizedBox(height: 4),
           Text(
             _metricUnit,
-            style: TextStyle(color: _muted, fontSize: 11),
+            style: TextStyle(
+              color: _muted,
+              fontSize: 11,
+            ),
           ),
           const SizedBox(height: 15),
           Wrap(
@@ -368,48 +987,68 @@ class _GrowthScreenState extends State<GrowthScreen> {
             height: 145,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: List.generate(7, (index) {
+              children: List.generate(dates.length, (index) {
                 final value = values[index];
+
                 final height = maxValue == 0
                     ? 3.0
-                    : (value / maxValue * 92).clamp(3.0, 92.0);
+                    : (value / maxValue * 92)
+                        .clamp(3.0, 92.0)
+                        .toDouble();
+
+                final showLabel = _periodDays == 7 ||
+                    index % 5 == 0 ||
+                    index == dates.length - 1;
 
                 return Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: _periodDays == 7 ? 3 : 0.5,
+                    ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        Text(
-                          _metricValue(value),
-                          style: TextStyle(
-                            color: _muted,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                        if (_periodDays == 7)
+                          Text(
+                            _metricValue(value),
+                            style: TextStyle(
+                              color: _muted,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          )
+                        else
+                          const SizedBox(height: 12),
                         const SizedBox(height: 7),
                         Expanded(
                           child: Align(
                             alignment: Alignment.bottomCenter,
                             child: Container(
-                              width: 19,
+                              width: _periodDays == 7 ? 19 : null,
+                              constraints: const BoxConstraints(
+                                minWidth: 3,
+                                maxWidth: 14,
+                              ),
                               height: height,
                               decoration: BoxDecoration(
                                 color: _accent.withOpacity(
-                                  value == 0 ? 0.16 : 0.85,
+                                  value == 0 ? 0.13 : 0.85,
                                 ),
-                                borderRadius: BorderRadius.circular(7),
+                                borderRadius: BorderRadius.circular(5),
                               ),
                             ),
                           ),
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          _weekday(dates[index]),
+                          showLabel
+                              ? _periodDays == 7
+                                  ? _weekday(dates[index])
+                                  : '${dates[index].day}'
+                              : '',
                           style: TextStyle(
                             color: _muted,
-                            fontSize: 10,
+                            fontSize: 9,
                           ),
                         ),
                       ],
@@ -423,12 +1062,26 @@ class _GrowthScreenState extends State<GrowthScreen> {
             const SizedBox(height: 8),
             Text(
               'Пока нет данных для этого графика.',
-              style: TextStyle(color: _muted, fontSize: 12),
+              style: TextStyle(
+                color: _muted,
+                fontSize: 12,
+              ),
             ),
           ],
         ],
       ),
     );
+  }
+
+  String _metricValue(double value) {
+    switch (_metric) {
+      case 'focus':
+        return '${value.round()}';
+      case 'sport':
+        return '${value.round()}';
+      default:
+        return '${value.round()}%';
+    }
   }
 
   Widget _metricChip(String value, String label) {
@@ -437,7 +1090,9 @@ class _GrowthScreenState extends State<GrowthScreen> {
     return ChoiceChip(
       label: Text(label),
       selected: selected,
-      onSelected: (_) => setState(() => _metric = value),
+      onSelected: (_) {
+        setState(() => _metric = value);
+      },
       labelStyle: TextStyle(
         color: selected ? _accent : _muted,
         fontSize: 11,
@@ -446,12 +1101,173 @@ class _GrowthScreenState extends State<GrowthScreen> {
       selectedColor: _accent.withOpacity(0.14),
       backgroundColor: _surface,
       side: BorderSide(
-        color: selected ? _accent.withOpacity(0.5) : _border,
+        color: selected
+            ? _accent.withOpacity(0.5)
+            : _border,
       ),
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
   }
+
+  // =============================================================
+  // CATEGORY ANALYTICS
+  // =============================================================
+
+  Widget _categoryAnalytics() {
+    final categories = _categoryStats;
+    final totalCompleted = _categoryCompletedTotal;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Активность по категориям',
+            style: TextStyle(
+              color: _text,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            'Результаты за последние $_periodDays дней',
+            style: TextStyle(
+              color: _muted,
+              fontSize: 11,
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (totalCompleted == 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: Text(
+                  'Пока нет выполненных задач за этот период.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            )
+          else
+            ...categories.map(_categoryItem),
+          if (totalCompleted > 0) ...[
+            const SizedBox(height: 13),
+            Divider(color: _border, height: 1),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Всего выполнено',
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 12,
+                  ),
+                ),
+                Text(
+                  '$totalCompleted задач',
+                  style: TextStyle(
+                    color: _accent,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _categoryItem(_CategoryStats stats) {
+    final name = _categoryNames[stats.category];
+
+    final share = _categoryCompletedTotal == 0
+        ? 0.0
+        : stats.completed / _categoryCompletedTotal;
+
+    final completion = stats.total == 0
+        ? 0.0
+        : stats.completed / stats.total;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 17),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  name,
+                  style: TextStyle(
+                    color: _text,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                '${stats.completed}/${stats.total}',
+                style: TextStyle(
+                  color: _text,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: share.clamp(0.0, 1.0).toDouble(),
+              minHeight: 7,
+              backgroundColor: _surface,
+              color: _accent,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${(completion * 100).round()}% выполнено',
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 10,
+                  ),
+                ),
+              ),
+              Text(
+                '${stats.completedMinutes} мин запланировано',
+                style: TextStyle(
+                  color: _muted,
+                  fontSize: 10,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // =============================================================
+  // CALENDAR
+  // =============================================================
 
   Widget _calendar() {
     final firstDay = DateTime(
@@ -459,16 +1275,19 @@ class _GrowthScreenState extends State<GrowthScreen> {
       _visibleMonth.month,
       1,
     );
+
     final daysInMonth = DateTime(
       _visibleMonth.year,
       _visibleMonth.month + 1,
       0,
     ).day;
+
     final leading = firstDay.weekday - 1;
     final totalCells = ((leading + daysInMonth + 6) ~/ 7) * 7;
 
-    final now = DateTime.now();
+    final now = _today();
     final currentMonth = DateTime(now.year, now.month);
+
     final canGoForward = _visibleMonth.isBefore(currentMonth);
 
     return Container(
@@ -496,7 +1315,8 @@ class _GrowthScreenState extends State<GrowthScreen> {
               ),
               Expanded(
                 child: Text(
-                  '${_monthName(_visibleMonth.month)} ${_visibleMonth.year}',
+                  '${_monthName(_visibleMonth.month)} '
+                  '${_visibleMonth.year}',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: _text,
@@ -564,14 +1384,17 @@ class _GrowthScreenState extends State<GrowthScreen> {
                 _visibleMonth.month,
                 dayNumber,
               );
+
               final key = _dateKey(date);
               final stats = _statsFor(date);
+
               final selected = _dateKey(_selectedDate) == key;
               final isToday = _dateKey(now) == key;
 
               final opacity = !stats.hasActivity
                   ? 0.07
-                  : stats.tasksDone + stats.habitsDone +
+                  : stats.tasksDone +
+                              stats.habitsDone +
                               stats.sportRecords >=
                           5
                       ? 0.65
@@ -625,7 +1448,10 @@ class _GrowthScreenState extends State<GrowthScreen> {
               const SizedBox(width: 6),
               Text(
                 'Есть активность',
-                style: TextStyle(color: _muted, fontSize: 10),
+                style: TextStyle(
+                  color: _muted,
+                  fontSize: 10,
+                ),
               ),
               const SizedBox(width: 15),
               Container(
@@ -639,7 +1465,10 @@ class _GrowthScreenState extends State<GrowthScreen> {
               const SizedBox(width: 6),
               Text(
                 'Сегодня',
-                style: TextStyle(color: _muted, fontSize: 10),
+                style: TextStyle(
+                  color: _muted,
+                  fontSize: 10,
+                ),
               ),
             ],
           ),
@@ -647,6 +1476,10 @@ class _GrowthScreenState extends State<GrowthScreen> {
       ),
     );
   }
+
+  // =============================================================
+  // SELECTED DAY
+  // =============================================================
 
   Widget _selectedDay() {
     final day = _statsFor(_selectedDate);
@@ -695,7 +1528,10 @@ class _GrowthScreenState extends State<GrowthScreen> {
               padding: const EdgeInsets.only(top: 8),
               child: Text(
                 'Этот день был отмечен как день отдыха.',
-                style: TextStyle(color: _muted, fontSize: 11),
+                style: TextStyle(
+                  color: _muted,
+                  fontSize: 11,
+                ),
               ),
             ),
           if (!day.hasActivity && !day.skipped)
@@ -703,7 +1539,10 @@ class _GrowthScreenState extends State<GrowthScreen> {
               padding: const EdgeInsets.only(top: 8),
               child: Text(
                 'За этот день пока нет сохранённой активности.',
-                style: TextStyle(color: _muted, fontSize: 11),
+                style: TextStyle(
+                  color: _muted,
+                  fontSize: 11,
+                ),
               ),
             ),
         ],
@@ -711,7 +1550,11 @@ class _GrowthScreenState extends State<GrowthScreen> {
     );
   }
 
-  Widget _detailRow(IconData icon, String label, String value) {
+  Widget _detailRow(
+    IconData icon,
+    String label,
+    String value,
+  ) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -721,7 +1564,10 @@ class _GrowthScreenState extends State<GrowthScreen> {
           Expanded(
             child: Text(
               label,
-              style: TextStyle(color: _muted, fontSize: 12),
+              style: TextStyle(
+                color: _muted,
+                fontSize: 12,
+              ),
             ),
           ),
           Text(
@@ -736,6 +1582,10 @@ class _GrowthScreenState extends State<GrowthScreen> {
       ),
     );
   }
+
+  // =============================================================
+  // MAIN BUILD
+  // =============================================================
 
   @override
   Widget build(BuildContext context) {
@@ -754,10 +1604,25 @@ class _GrowthScreenState extends State<GrowthScreen> {
         children: [
           _header(),
           const SizedBox(height: 18),
+
+          _periodSelector(),
+          const SizedBox(height: 14),
+
           _summary(),
+          const SizedBox(height: 14),
+
+          _comparison(),
+          const SizedBox(height: 14),
+
+          _bestWorstDays(),
           const SizedBox(height: 22),
+
           _graph(),
+          const SizedBox(height: 22),
+
+          _categoryAnalytics(),
           const SizedBox(height: 24),
+
           Text(
             'Календарь активности',
             style: TextStyle(
@@ -767,8 +1632,10 @@ class _GrowthScreenState extends State<GrowthScreen> {
             ),
           ),
           const SizedBox(height: 10),
+
           _calendar(),
           const SizedBox(height: 14),
+
           _selectedDay(),
         ],
       ),
@@ -776,14 +1643,22 @@ class _GrowthScreenState extends State<GrowthScreen> {
   }
 }
 
+// ===============================================================
+// DATA MODELS
+// ===============================================================
+
 class _GrowthDay {
   int tasksTotal = 0;
   int tasksDone = 0;
   int focusSeconds = 0;
+
   int habitsDone = 0;
   int sportRecords = 0;
+
   double repetitions = 0;
   double sportMinutes = 0;
+
+  int? sleepMinutes;
   bool skipped = false;
 
   bool get hasActivity =>
@@ -791,4 +1666,59 @@ class _GrowthDay {
       habitsDone > 0 ||
       sportRecords > 0 ||
       focusSeconds > 0;
+}
+
+class _PeriodStats {
+  const _PeriodStats({
+    required this.totalTasks,
+    required this.completedTasks,
+    required this.activeDays,
+    required this.sleepTotal,
+    required this.sleepCount,
+    required this.bestDate,
+    required this.bestPercent,
+    required this.worstDate,
+    required this.worstPercent,
+  });
+
+  final int totalTasks;
+  final int completedTasks;
+  final int activeDays;
+
+  final int sleepTotal;
+  final int sleepCount;
+
+  final DateTime? bestDate;
+  final double bestPercent;
+
+  final DateTime? worstDate;
+  final double worstPercent;
+}
+
+class _CategoryDay {
+  const _CategoryDay({
+    required this.date,
+    required this.category,
+    required this.total,
+    required this.completed,
+    required this.completedMinutes,
+  });
+
+  final String date;
+  final int category;
+  final int total;
+  final int completed;
+  final int completedMinutes;
+}
+
+class _CategoryStats {
+  _CategoryStats({
+    required this.category,
+  });
+
+  final int category;
+
+  int total = 0;
+  int completed = 0;
+  int completedMinutes = 0;
 }
