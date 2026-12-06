@@ -1,0 +1,67 @@
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'sport_repository.dart';
+
+final sportRepositoryProvider = Provider<SportRepository>(
+  (ref) => SportRepository(),
+);
+
+final sportProvider =
+    AsyncNotifierProvider<SportNotifier, SportData>(
+  SportNotifier.new,
+);
+
+class SportNotifier extends AsyncNotifier<SportData> {
+  SportRepository get _repository =>
+      ref.read(sportRepositoryProvider);
+
+  @override
+  Future<SportData> build() {
+    return _repository.loadSport();
+  }
+
+  Future<void> refresh() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(_repository.loadSport);
+  }
+
+  Future<void> addEntry({
+    required String exerciseId,
+    required double amount,
+  }) async {
+    await _repository.addEntry(
+      exerciseId: exerciseId,
+      amount: amount,
+    );
+
+    await refresh();
+  }
+
+  Future<void> addExercise({
+    required String name,
+    required String unit,
+  }) async {
+    await _repository.addExercise(
+      name: name,
+      unit: unit,
+    );
+
+    await refresh();
+  }
+
+  Future<void> deleteExercise(String exerciseId) async {
+    await _repository.deleteExercise(exerciseId);
+    await refresh();
+  }
+
+  Future<void> undoLastEntry() async {
+    await _repository.undoLastEntry();
+    await refresh();
+  }
+
+  Future<void> deleteEntry(int entryId) async {
+    await _repository.deleteEntry(entryId);
+    await refresh();
+  }
+}
