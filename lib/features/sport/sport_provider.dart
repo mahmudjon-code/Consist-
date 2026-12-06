@@ -1,4 +1,3 @@
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'sport_repository.dart';
@@ -23,7 +22,10 @@ class SportNotifier extends AsyncNotifier<SportData> {
 
   Future<void> refresh() async {
     state = const AsyncLoading();
-    state = await AsyncValue.guard(_repository.loadSport);
+
+    state = await AsyncValue.guard(
+      _repository.loadSport,
+    );
   }
 
   Future<void> addEntry({
@@ -52,16 +54,20 @@ class SportNotifier extends AsyncNotifier<SportData> {
 
   Future<void> deleteExercise(String exerciseId) async {
     await _repository.deleteExercise(exerciseId);
+
     await refresh();
   }
 
-  Future<void> undoLastEntry() async {
-    await _repository.undoLastEntry();
+  /// Undo the latest entry for the selected exercise today.
+  Future<void> undoLastEntry(String exerciseId) async {
+    await _repository.undoLastEntry(exerciseId);
+
     await refresh();
   }
 
   Future<void> deleteEntry(int entryId) async {
     await _repository.deleteEntry(entryId);
+
     await refresh();
   }
 }
