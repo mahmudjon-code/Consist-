@@ -1,3 +1,4 @@
+
 name: Build Consist Native APK
 
 on:
@@ -52,6 +53,66 @@ jobs:
 
           rm -rf assets
           cp -a /tmp/consist_assets_backup assets
+
+      - name: Enable Android Core Library Desugaring
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          app_dir = Path("android/app")
+          gradle_kts = app_dir / "build.gradle.kts"
+          gradle_groovy = app_dir / "build.gradle"
+
+          if gradle_kts.exists():
+              gradle_file = gradle_kts
+              is_kotlin = True
+          elif gradle_groovy.exists():
+              gradle_file = gradle_groovy
+              is_kotlin = False
+          else:
+              raise SystemExit("Android app Gradle file not found")
+
+          content = gradle_file.read_text()
+
+          if "isCoreLibraryDesugaringEnabled" not in content and "coreLibraryDesugaringEnabled" not in content:
+              if "compileOptions {" not in content:
+                  raise SystemExit("compileOptions block not found")
+
+              if is_kotlin:
+                  content = re.sub(
+                      r"(compileOptions\s*\{)",
+                      r"\1\n        isCoreLibraryDesugaringEnabled = true",
+                      content,
+                      count=1
+                  )
+              else:
+                  content = re.sub(
+                      r"(compileOptions\s*\{)",
+                      r"\1\n        coreLibraryDesugaringEnabled true",
+                      content,
+                      count=1
+                  )
+
+          if "desugar_jdk_libs" not in content:
+              if is_kotlin:
+                  content += """
+          
+          dependencies {
+              coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+          }
+          """
+              else:
+                  content += """
+          
+          dependencies {
+              coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
+          }
+          """
+
+          gradle_file.write_text(content)
+          print("Core Library Desugaring enabled in", gradle_file)
+          PY
 
       - name: Install dependencies
         run: flutter pub get
