@@ -2,6 +2,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../settings/quick_tasks_provider.dart';
+import '../settings/settings_provider.dart';
 import 'today_provider.dart';
 import 'today_repository.dart';
 import 'focus_timer_sheet.dart';
@@ -37,15 +39,6 @@ class TodayScreen extends ConsumerWidget {
     'Обычная',
     'Сложная',
     'Очень сложная',
-  ];
-
-  static const _quickTasks = [
-    'Читать 10 минут',
-    'Читать 15 минут',
-    'Читать 15–40 минут',
-    'Написать два изложения',
-    'Пройти тест',
-    'Снять один ролик для YouTube',
   ];
 
   @override
@@ -219,7 +212,7 @@ class TodayScreen extends ConsumerWidget {
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
-              onTap: () => _addTask(context, notifier),
+              onTap: () => _addTask(context, ref, notifier),
               child: SizedBox(
                 width: 56,
                 height: 56,
@@ -397,7 +390,8 @@ class TodayScreen extends ConsumerWidget {
             _taskRow(
               context,
               notifier,
-              data.orderedTasks[i],            ),
+              data.orderedTasks[i],
+            ),
             if (i != data.orderedTasks.length - 1)
               Divider(
                 height: 1,
@@ -850,8 +844,10 @@ class TodayScreen extends ConsumerWidget {
       ),
     );
   }
-    Future<void> _addTask(
+
+  Future<void> _addTask(
     BuildContext context,
+    WidgetRef ref,
     TodayNotifier notifier,
   ) async {
     final titleController = TextEditingController();
@@ -859,6 +855,23 @@ class TodayScreen extends ConsumerWidget {
 
     int category = 0;
     int difficulty = 1;
+
+    List<dynamic> quickTasks;
+
+    try {
+      quickTasks = await ref.read(quickTasksProvider.future);
+    } catch (error) {
+      if (context.mounted) {
+        _message(context, 'Не удалось загрузить быстрые задачи.');
+      }
+      titleController.dispose();
+      return;
+    }
+
+    if (!context.mounted) {
+      titleController.dispose();
+      return;
+    }
 
     await showModalBottomSheet<void>(
       context: context,
@@ -924,41 +937,51 @@ class TodayScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final quickTask in _quickTasks)
-                            ActionChip(
-                              label: Text(
-                                '+ $quickTask',
-                                style: TextStyle(
-                                  color: _mainText(context),
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              backgroundColor: _card(context),
-                              side: BorderSide(color: _border(context)),
-                              shape: const StadiumBorder(),
-                              onPressed: () async {
-                                await _run(
-                                  context,
-                                  () => notifier.addTask(
-                                    title: quickTask,
-                                    category: 0,
-                                    difficulty: 1,
-                                    minutes: _quickMinutes(quickTask),
+                      if (quickTasks.isEmpty)
+                        Text(
+                          'Список быстрых задач пуст.',
+                          style: TextStyle(
+                            color: _muted(context),
+                          ),
+                        )
+                      else
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final quickTask in quickTasks)
+                              ActionChip(
+                                label: Text(
+                                  '+ ${quickTask.title}',
+                                  style: TextStyle(
+                                    color: _mainText(context),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
                                   ),
-                                );
+                                ),
+                                backgroundColor: _card(context),
+                                side: BorderSide(
+                                  color: _border(context),
+                                ),
+                                shape: const StadiumBorder(),
+                                onPressed: () async {
+                                  await _run(
+                                    context,
+                                    () => notifier.addTask(
+                                      title: quickTask.title,
+                                      category: quickTask.category,
+                                      difficulty: quickTask.difficulty,
+                                      minutes: quickTask.minutes,
+                                    ),
+                                  );
 
-                                if (sheetContext.mounted) {
-                                  Navigator.pop(sheetContext);
-                                }
-                              },
-                            ),
-                        ],
-                      ),
+                                  if (sheetContext.mounted) {
+                                    Navigator.pop(sheetContext);
+                                  }
+                                },
+                              ),
+                          ],
+                        ),
                       const SizedBox(height: 18),
                       TextFormField(
                         controller: titleController,
@@ -969,7 +992,9 @@ class TodayScreen extends ConsumerWidget {
                         ),
                         decoration: InputDecoration(
                           hintText: 'Название задачи',
-                          hintStyle: TextStyle(color: _muted(context)),
+                          hintStyle: TextStyle(
+                            color: _muted(context),
+                          ),
                           filled: true,
                           fillColor: _card(context),
                           contentPadding:
@@ -991,7 +1016,8 @@ class TodayScreen extends ConsumerWidget {
                           ),
                         ),
                         validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
+                          if (value == null ||
+                              value.trim().isEmpty) {
                             return 'Введи название задачи';
                           }
                           return null;
@@ -1009,7 +1035,8 @@ class TodayScreen extends ConsumerWidget {
                                 color: _mainText(context),
                                 fontSize: 14,
                               ),
-                              decoration: _dropdownDecoration(sheetContext, accent),
+                              decoration:
+                                  _dropdownDecoration(sheetContext, accent),
                               items: List.generate(
                                 _categories.length,
                                 (i) => DropdownMenuItem(
@@ -1039,7 +1066,8 @@ class TodayScreen extends ConsumerWidget {
                                 color: _mainText(context),
                                 fontSize: 14,
                               ),
-                              decoration: _dropdownDecoration(sheetContext, accent),
+                              decoration:
+                                  _dropdownDecoration(sheetContext, accent),
                               items: List.generate(
                                 _difficulties.length,
                                 (i) => DropdownMenuItem(
@@ -1090,7 +1118,7 @@ class TodayScreen extends ConsumerWidget {
                               ),
                             );
                           },
-                          child: Text(
+                          child: const Text(
                             'Добавить задачу',
                             style: TextStyle(
                               fontSize: 17,
@@ -1110,13 +1138,6 @@ class TodayScreen extends ConsumerWidget {
     );
 
     titleController.dispose();
-  }
-
-  int _quickMinutes(String title) {
-    if (title.contains('10 минут')) return 10;
-    if (title.contains('15 минут')) return 15;
-    if (title.contains('15–40 минут')) return 40;
-    return 30;
   }
 
   InputDecoration _dropdownDecoration(BuildContext context, Color accent) {
@@ -1362,7 +1383,8 @@ class TodayScreen extends ConsumerWidget {
 
     note.dispose();
   }
-      Widget _timeWheel({
+
+  Widget _timeWheel({
     required BuildContext context,
     required String label,
     required TimeOfDay? value,
