@@ -41,9 +41,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     ];
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: theme.scaffoldBackgroundColor,
         title: Row(
           children: [
             ClipRRect(
@@ -73,22 +73,29 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           ),
         ],
       ),
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          color: theme.scaffoldBackgroundColor,
-          gradient: RadialGradient(
-            center: const Alignment(0, -1.15),
-            radius: 1.35,
-            colors: [
-              accent.withOpacity(0.28),
-              Colors.transparent,
-            ],
-            stops: const [0.0, 0.65],
-          ),
-        ),
-        child: IndexedStack(
-          index: _index,
-          children: pages,
+      body: Container(
+        color: theme.scaffoldBackgroundColor,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(0, -1.15),
+                  radius: 1.35,
+                  colors: [
+                    accent.withOpacity(0.28),
+                    Colors.transparent,
+                  ],
+                  stops: const [0.0, 0.65],
+                ),
+              ),
+            ),
+            IndexedStack(
+              index: _index,
+              children: pages,
+            ),
+          ],
         ),
       ),
       bottomNavigationBar: NavigationBar(
