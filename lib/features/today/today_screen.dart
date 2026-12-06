@@ -658,7 +658,9 @@ class TodayScreen extends ConsumerWidget {
     TodayTask task,
   ) async {
     final settings = ref.read(settingsProvider).valueOrNull;
+
     final workMinutes = settings?.focusWorkMinutes ?? 25;
+    final breakMinutes = settings?.focusBreakMinutes ?? 5;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -669,6 +671,7 @@ class TodayScreen extends ConsumerWidget {
         return FocusTimerSheet(
           taskTitle: task.title,
           initialWorkMinutes: workMinutes,
+          initialBreakMinutes: breakMinutes,
           onSave: (seconds) =>
               notifier.addFocusSeconds(task.id, seconds),
         );
