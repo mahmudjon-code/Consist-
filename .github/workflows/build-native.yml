@@ -1,5 +1,4 @@
-
-name: Build Consist Native APK
+Name: Build Consist Native APK
 
 on:
   push:
@@ -112,6 +111,51 @@ jobs:
 
           gradle_file.write_text(content)
           print("Core Library Desugaring enabled in", gradle_file)
+          PY
+
+      - name: Set Android compile SDK to 36
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          app_dir = Path("android/app")
+          gradle_kts = app_dir / "build.gradle.kts"
+          gradle_groovy = app_dir / "build.gradle"
+
+          if gradle_kts.exists():
+              gradle_file = gradle_kts
+              content = gradle_file.read_text()
+              updated, count = re.subn(
+                  r"(?m)^(\s*compileSdk\s*=\s*)flutter\.compileSdkVersion\s*$",
+                  r"\g<1>36",
+                  content,
+                  count=1
+              )
+          elif gradle_groovy.exists():
+              gradle_file = gradle_groovy
+              content = gradle_file.read_text()
+              updated, count = re.subn(
+                  r"(?m)^(\s*compileSdkVersion\s+)flutter\.compileSdkVersion\s*$",
+                  r"\g<1>36",
+                  content,
+                  count=1
+              )
+              if count == 0:
+                  updated, count = re.subn(
+                      r"(?m)^(\s*compileSdk\s+)flutter\.compileSdkVersion\s*$",
+                      r"\g<1>36",
+                      content,
+                      count=1
+                  )
+          else:
+              raise SystemExit("Android app Gradle file not found")
+
+          if count != 1:
+              raise SystemExit("Could not safely find compileSdk setting")
+
+          gradle_file.write_text(updated)
+          print("Android compileSdk set to 36")
           PY
 
       - name: Install dependencies
