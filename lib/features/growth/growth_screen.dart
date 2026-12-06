@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/app_database.dart';
+import 'growth_extra_sections.dart';
 
 class GrowthScreen extends StatefulWidget {
   const GrowthScreen({super.key});
@@ -1621,6 +1622,10 @@ class _GrowthScreenState extends State<GrowthScreen> {
           const SizedBox(height: 22),
 
           _categoryAnalytics(),
+          const SizedBox(height: 22),
+          GrowthExtraSections(
+            selectedDate: _selectedDate,
+          ),
           const SizedBox(height: 24),
 
           Text(
