@@ -1,9 +1,9 @@
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
 
 import '../../data/app_database.dart';
 
@@ -715,7 +715,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 borderRadius: BorderRadius.circular(8),
                 child: LinearProgressIndicator(
                   value: (_stats.overallProgress / 100)
-                      .clamp(0.0, 1.0),
+                      .clamp(0.0, 1.0)
+                      .toDouble(),
                   minHeight: 8,
                   backgroundColor: _border,
                   color: _accent,
