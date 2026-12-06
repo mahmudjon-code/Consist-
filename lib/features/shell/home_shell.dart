@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/strings.dart';
+import '../growth/growth_screen.dart';
 import '../habits/habits_screen.dart';
 import '../settings/settings_screen.dart';
 import '../sport/sport_screen.dart';
@@ -28,10 +29,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       const TodayScreen(),
       const HabitsScreen(),
       const SportScreen(),
-      PlaceholderScreen(
-        title: s.growth,
-        icon: Icons.show_chart,
-      ),
+      const GrowthScreen(),
       PlaceholderScreen(
         title: s.profile,
         icon: Icons.person_outline,
