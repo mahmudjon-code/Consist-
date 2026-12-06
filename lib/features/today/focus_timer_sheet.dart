@@ -8,11 +8,13 @@ class FocusTimerSheet extends StatefulWidget {
     super.key,
     required this.taskTitle,
     required this.initialWorkMinutes,
+    required this.initialBreakMinutes,
     required this.onSave,
   });
 
   final String taskTitle;
   final int initialWorkMinutes;
+  final int initialBreakMinutes;
   final Future<void> Function(int seconds) onSave;
 
   @override
@@ -27,6 +29,10 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
   Timer? _timer;
   late int _duration;
   late int _remaining;
+  late int _workDuration;
+  late int _breakDuration;
+
+  bool _isBreak = false;
   int _elapsed = 0;
   bool _running = false;
   bool _saved = false;
@@ -37,8 +43,13 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
   void initState() {
     super.initState();
 
-    final minutes = widget.initialWorkMinutes.clamp(1, 180);
-    _duration = minutes * 60;
+    final work = widget.initialWorkMinutes.clamp(1, 180);
+    final rest = widget.initialBreakMinutes.clamp(1, 60);
+
+    _workDuration = work * 60;
+    _breakDuration = rest * 60;
+
+    _duration = _workDuration;
     _remaining = _duration;
   }
 
@@ -76,18 +87,28 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
 
           setState(() {
             _remaining = 0;
-            _elapsed = _duration;
+
+            if (!_isBreak) {
+              _elapsed = _duration;
+            }
+
             _running = false;
             _finished = true;
           });
 
-          _save();
+          if (!_isBreak) {
+            _save();
+          }
+
           return;
         }
 
         setState(() {
           _remaining--;
-          _elapsed++;
+
+          if (!_isBreak) {
+            _elapsed++;
+          }
         });
       },
     );
@@ -101,6 +122,34 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
 
     setState(() {
       _running = false;
+    });
+  }
+
+  void _startBreak() {
+    _pause();
+
+    setState(() {
+      _isBreak = true;
+      _duration = _breakDuration;
+      _remaining = _breakDuration;
+      _elapsed = 0;
+      _saved = true;
+      _finished = false;
+    });
+
+    _start();
+  }
+
+  void _returnToWork() {
+    _pause();
+
+    setState(() {
+      _isBreak = false;
+      _duration = _workDuration;
+      _remaining = _workDuration;
+      _elapsed = 0;
+      _saved = true;
+      _finished = false;
     });
   }
 
@@ -119,10 +168,11 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
   }
 
   void _selectDuration(int minutes) {
-    if (_running || _elapsed > 0) return;
+    if (_running || _elapsed > 0 || _isBreak) return;
 
     setState(() {
-      _duration = minutes * 60;
+      _workDuration = minutes * 60;
+      _duration = _workDuration;
       _remaining = _duration;
       _finished = false;
       _saved = false;
@@ -130,9 +180,12 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
   }
 
   Future<void> _save() async {
-    if (_saved || _saving || _elapsed <= 0) return;
+    if (_isBreak || _saved || _saving || _elapsed <= 0) {
+      return;
+    }
 
     _saving = true;
+
     try {
       await widget.onSave(_elapsed);
       _saved = true;
@@ -188,9 +241,9 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                 ),
               ),
               const SizedBox(height: 22),
-              const Text(
-                'Фокусировка',
-                style: TextStyle(
+              Text(
+                _isBreak ? 'Перерыв' : 'Фокусировка',
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
@@ -240,13 +293,19 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                         ),
                         const SizedBox(height: 5),
                         Text(
-                          _finished
-                              ? 'Завершено'
-                              : _running
-                                  ? 'Идёт фокусировка'
-                                  : _elapsed > 0
-                                      ? 'Пауза'
-                                      : 'Готов к работе',
+                          _isBreak
+                              ? (_finished
+                                  ? 'Перерыв завершён'
+                                  : _running
+                                      ? 'Время отдыха'
+                                      : 'Перерыв на паузе')
+                              : (_finished
+                                  ? 'Фокусировка завершена'
+                                  : _running
+                                      ? 'Идёт фокусировка'
+                                      : _elapsed > 0
+                                          ? 'Пауза'
+                                          : 'Готов к работе'),
                           style: const TextStyle(
                             color: _muted,
                             fontSize: 13,
@@ -258,24 +317,25 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                 ),
               ),
               const SizedBox(height: 26),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _durationButton(15),
-                  const SizedBox(width: 10),
-                  _durationButton(25),
-                  const SizedBox(width: 10),
-                  _durationButton(50),
-                ],
-              ),
+              if (!_isBreak)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _durationButton(15),
+                    const SizedBox(width: 10),
+                    _durationButton(25),
+                    const SizedBox(width: 10),
+                    _durationButton(50),
+                  ],
+                ),
               const SizedBox(height: 24),
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: _elapsed == 0 && !_running
-                          ? null
-                          : _reset,
+                      onPressed: _isBreak
+                          ? (_remaining == _breakDuration ? null : _reset)
+                          : (_elapsed == 0 && !_running ? null : _reset),
                       icon: const Icon(Icons.refresh),
                       label: const Text('Сбросить'),
                       style: OutlinedButton.styleFrom(
@@ -291,20 +351,20 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                   Expanded(
                     child: FilledButton.icon(
                       onPressed: _finished
-                          ? _close
+                          ? (_isBreak ? _returnToWork : _startBreak)
                           : _running
                               ? _pause
                               : _start,
                       icon: Icon(
                         _finished
-                            ? Icons.check
+                            ? (_isBreak ? Icons.work_outline : Icons.coffee)
                             : _running
                                 ? Icons.pause
                                 : Icons.play_arrow,
                       ),
                       label: Text(
                         _finished
-                            ? 'Готово'
+                            ? (_isBreak ? 'К фокусу' : 'Начать перерыв')
                             : _running
                                 ? 'Пауза'
                                 : 'Начать',
