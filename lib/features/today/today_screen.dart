@@ -6,11 +6,19 @@ import 'today_provider.dart';
 import 'today_repository.dart';
 import 'focus_timer_sheet.dart';
 
-const _card = Color(0xFF211E2B);
-const _border = Color(0xFF302B3B);
 const _green = Color(0xFF34D399);
-const _mainText = Color(0xFFF1EFF6);
-const _muted = Color(0xFF8E8A9C);
+
+Color _card(BuildContext context) =>
+    Theme.of(context).colorScheme.surfaceContainerHighest;
+
+Color _border(BuildContext context) =>
+    Theme.of(context).colorScheme.outlineVariant;
+
+Color _mainText(BuildContext context) =>
+    Theme.of(context).colorScheme.onSurface;
+
+Color _muted(BuildContext context) =>
+    Theme.of(context).colorScheme.onSurfaceVariant;
 
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
