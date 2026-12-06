@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -16,7 +15,6 @@ class SportScreen extends ConsumerStatefulWidget {
 
 class _SportScreenState extends ConsumerState<SportScreen> {
   final Map<String, TextEditingController> _controllers = {};
-
   final TextEditingController _exerciseNameController =
       TextEditingController();
 
@@ -26,7 +24,6 @@ class _SportScreenState extends ConsumerState<SportScreen> {
   Timer? _timer;
   Stopwatch? _stopwatch;
   String? _timerExerciseId;
-
   int _timerSeconds = 0;
 
   Color get _accent => Theme.of(context).colorScheme.primary;
@@ -87,11 +84,13 @@ class _SportScreenState extends ConsumerState<SportScreen> {
           ),
         ),
       ),
-      data: (data) => _buildContent(data),
+      data: _buildContent,
     );
   }
 
   Widget _buildContent(SportData data) {
+    final stats = _weeklyStats(data);
+
     return RefreshIndicator(
       color: _accent,
       onRefresh: () => ref.read(sportProvider.notifier).refresh(),
@@ -99,22 +98,11 @@ class _SportScreenState extends ConsumerState<SportScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
-          Text(
-            'Спорт',
-            style: TextStyle(
-              color: _text,
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.8,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            _formattedDate(DateTime.now()),
-            style: TextStyle(color: _muted, fontSize: 13),
-          ),
-          const SizedBox(height: 24),
+          _header(),
+          const SizedBox(height: 20),
           _todaySummary(data),
+          const SizedBox(height: 20),
+          _weeklyStatistics(stats),
           const SizedBox(height: 26),
           _sectionTitle('Сегодня', 'Твои упражнения'),
           const SizedBox(height: 12),
@@ -128,7 +116,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
               ),
             ),
           const SizedBox(height: 22),
-          _sectionTitle('Новое упражнение', 'Добавь своё'),
+          _sectionTitle('Новое упражнение', 'Добавь своё упражнение'),
           const SizedBox(height: 12),
           _addExerciseCard(),
           const SizedBox(height: 28),
@@ -140,49 +128,140 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     );
   }
 
+  Widget _header() {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Спорт',
+                style: TextStyle(
+                  color: _text,
+                  fontSize: 29,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.9,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                _formattedDate(DateTime.now()),
+                style: TextStyle(
+                  color: _muted,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: _accent.withOpacity(0.13),
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(
+              color: _accent.withOpacity(0.25),
+            ),
+          ),
+          child: Icon(
+            Icons.fitness_center_rounded,
+            color: _accent,
+            size: 22,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _todaySummary(SportData data) {
     final totalExercises = data.exercises.length;
+
     final completedExercises = data.exercises.where((exercise) {
       return data.totalForExerciseToday(exercise.id) > 0;
     }).length;
 
     final totalEntries = data.todayEntries.length;
 
+    final progress = totalExercises == 0
+        ? 0.0
+        : completedExercises / totalExercises;
+
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(19),
       decoration: BoxDecoration(
-        color: _card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _border),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            _accent.withOpacity(0.20),
+            _card,
+            _card,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: _accent.withOpacity(0.25),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Активность сегодня',
-            style: TextStyle(
-              color: _muted,
-              fontSize: 13,
-            ),
+          Row(
+            children: [
+              Icon(
+                Icons.bolt_rounded,
+                color: _accent,
+                size: 19,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                'АКТИВНОСТЬ СЕГОДНЯ',
+                style: TextStyle(
+                  color: _muted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.0,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 17),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
                 '$completedExercises',
                 style: TextStyle(
-                  color: _accent,
-                  fontSize: 42,
-                  height: 1,
+                  color: _text,
+                  fontSize: 46,
+                  height: 0.95,
                   fontWeight: FontWeight.w800,
+                  letterSpacing: -1.5,
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.only(bottom: 4, left: 7),
+                padding: const EdgeInsets.only(
+                  left: 8,
+                  bottom: 5,
+                ),
                 child: Text(
                   'из $totalExercises упражнений',
-                  style: TextStyle(color: _muted, fontSize: 13),
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${(progress * 100).round()}%',
+                style: TextStyle(
+                  color: _accent,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],
@@ -191,18 +270,313 @@ class _SportScreenState extends ConsumerState<SportScreen> {
           ClipRRect(
             borderRadius: BorderRadius.circular(20),
             child: LinearProgressIndicator(
-              minHeight: 7,
-              value: totalExercises == 0
-                  ? 0
-                  : completedExercises / totalExercises,
-              backgroundColor: _border,
+              minHeight: 8,
+              value: progress,
+              backgroundColor: _border.withOpacity(0.6),
               valueColor: AlwaysStoppedAnimation<Color>(_accent),
             ),
           ),
-          const SizedBox(height: 12),
-          Text(
-            'Записей за сегодня: $totalEntries',
-            style: TextStyle(color: _muted, fontSize: 12),
+          const SizedBox(height: 13),
+          Row(
+            children: [
+              Icon(
+                Icons.check_circle_outline_rounded,
+                color: _muted,
+                size: 15,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Записей сегодня: $totalEntries',
+                style: TextStyle(
+                  color: _muted,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  _SportWeekStats _weeklyStats(SportData data) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    final currentStart = today.subtract(
+      Duration(days: today.weekday - 1),
+    );
+
+    final previousStart = currentStart.subtract(
+      const Duration(days: 7),
+    );
+
+    final nextStart = currentStart.add(
+      const Duration(days: 7),
+    );
+
+    final exerciseMap = {
+      for (final exercise in data.exercises) exercise.id: exercise,
+    };
+
+    final currentEntries = data.entries.where((entry) {
+      final date = DateTime.tryParse(entry.date);
+      return date != null &&
+          !date.isBefore(currentStart) &&
+          date.isBefore(nextStart);
+    }).toList();
+
+    final previousEntries = data.entries.where((entry) {
+      final date = DateTime.tryParse(entry.date);
+      return date != null &&
+          !date.isBefore(previousStart) &&
+          date.isBefore(currentStart);
+    }).toList();
+
+    double repetitions(List<SportEntry> entries) {
+      return entries.fold<double>(0, (sum, entry) {
+        final exercise = exerciseMap[entry.exerciseId];
+
+        if (exercise == null || !exercise.usesReps) {
+          return sum;
+        }
+
+        return sum + entry.amount;
+      });
+    }
+
+    double minutes(List<SportEntry> entries) {
+      return entries.fold<double>(0, (sum, entry) {
+        final exercise = exerciseMap[entry.exerciseId];
+
+        if (exercise == null || !exercise.usesMinutes) {
+          return sum;
+        }
+
+        return sum + entry.amount;
+      });
+    }
+
+    final currentDays = currentEntries
+        .map((entry) => entry.date)
+        .toSet()
+        .length;
+
+    final previousDays = previousEntries
+        .map((entry) => entry.date)
+        .toSet()
+        .length;
+
+    return _SportWeekStats(
+      activeDays: currentDays,
+      previousActiveDays: previousDays,
+      repetitions: repetitions(currentEntries),
+      previousRepetitions: repetitions(previousEntries),
+      minutes: minutes(currentEntries),
+      previousMinutes: minutes(previousEntries),
+    );
+  }
+
+  Widget _weeklyStatistics(_SportWeekStats stats) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _sectionTitle(
+                'Эта неделя',
+                'Твой спортивный прогресс',
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 6,
+              ),
+              decoration: BoxDecoration(
+                color: _accent.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                '7 дней',
+                style: TextStyle(
+                  color: _accent,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _statCard(
+                icon: Icons.calendar_month_rounded,
+                label: 'Активные дни',
+                value: '${stats.activeDays}',
+                unit: 'из 7 дней',
+                current: stats.activeDays.toDouble(),
+                previous: stats.previousActiveDays.toDouble(),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _statCard(
+                icon: Icons.repeat_rounded,
+                label: 'Повторения',
+                value: _compactNumber(stats.repetitions),
+                unit: 'за неделю',
+                current: stats.repetitions,
+                previous: stats.previousRepetitions,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        _statCard(
+          icon: Icons.timer_outlined,
+          label: 'Время упражнений',
+          value: _formatMinutes(stats.minutes),
+          unit: 'за неделю',
+          current: stats.minutes,
+          previous: stats.previousMinutes,
+          fullWidth: true,
+        ),
+        const SizedBox(height: 9),
+        Text(
+          'Сравнение показателей — с предыдущей неделей.',
+          style: TextStyle(
+            color: _muted,
+            fontSize: 11,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _statCard({
+    required IconData icon,
+    required String label,
+    required String value,
+    required String unit,
+    required double current,
+    required double previous,
+    bool fullWidth = false,
+  }) {
+    final difference = current - previous;
+
+    final comparison = previous == 0
+        ? (current == 0 ? 'Без изменений' : 'Больше, чем раньше')
+        : difference == 0
+            ? 'Без изменений'
+            : '${difference > 0 ? '+' : ''}${_compactNumber(difference)} к прошлой неделе';
+
+    final comparisonColor = difference > 0
+        ? const Color(0xFF34D399)
+        : difference < 0
+            ? const Color(0xFFF59E0B)
+            : _muted;
+
+    return Container(
+      width: fullWidth ? double.infinity : null,
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 31,
+                height: 31,
+                decoration: BoxDecoration(
+                  color: _accent.withOpacity(0.13),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  icon,
+                  color: _accent,
+                  size: 17,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 13),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Flexible(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _text,
+                    fontSize: fullWidth ? 27 : 25,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.7,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 5),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  unit,
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 10,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(
+                difference > 0
+                    ? Icons.trending_up_rounded
+                    : difference < 0
+                        ? Icons.trending_down_rounded
+                        : Icons.remove_rounded,
+                color: comparisonColor,
+                size: 15,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  comparison,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: comparisonColor,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -219,12 +593,16 @@ class _SportScreenState extends ConsumerState<SportScreen> {
             color: _text,
             fontSize: 19,
             fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
           ),
         ),
         const SizedBox(height: 3),
         Text(
           subtitle,
-          style: TextStyle(color: _muted, fontSize: 12),
+          style: TextStyle(
+            color: _muted,
+            fontSize: 12,
+          ),
         ),
       ],
     );
@@ -236,16 +614,32 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     final isRunning = _timerExerciseId == exercise.id;
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: _card,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(19),
         border: Border.all(color: _border),
       ),
       child: Column(
         children: [
           Row(
             children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: _accent.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(
+                  exercise.usesReps
+                      ? Icons.fitness_center_rounded
+                      : Icons.timer_outlined,
+                  color: _accent,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -263,21 +657,21 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                           ),
                         ),
                         if (exercise.isCustom) ...[
-                          const SizedBox(width: 7),
+                          const SizedBox(width: 6),
                           Icon(
                             Icons.edit_outlined,
-                            size: 14,
+                            size: 13,
                             color: _muted,
                           ),
                         ],
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Text(
                       'Сегодня: ${_formatAmount(exercise, total)}',
                       style: TextStyle(
                         color: _accent,
-                        fontSize: 13,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -286,52 +680,38 @@ class _SportScreenState extends ConsumerState<SportScreen> {
               ),
               IconButton(
                 tooltip: 'Отменить последнюю запись',
-                onPressed: total <= 0
-                    ? null
-                    : () => _undo(exercise),
+                onPressed: total <= 0 ? null : () => _undo(exercise),
                 icon: Icon(
                   Icons.undo_rounded,
-                  color: total <= 0 ? _muted.withOpacity(0.35) : _muted,
+                  color: total <= 0
+                      ? _muted.withOpacity(0.35)
+                      : _muted,
                 ),
               ),
               if (exercise.isCustom)
                 IconButton(
                   tooltip: 'Удалить упражнение',
                   onPressed: () => _deleteExercise(exercise),
-                  icon: Icon(Icons.delete_outline, color: _muted),
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    color: _muted,
+                  ),
                 ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 13),
           if (exercise.usesReps)
             Row(
               children: [
                 Expanded(
                   child: TextField(
                     controller: controller,
-                    keyboardType: const TextInputType.numberWithOptions(
+                    keyboardType:
+                        const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
                     style: TextStyle(color: _text),
-                    decoration: InputDecoration(
-                      hintText: 'Количество',
-                      hintStyle: TextStyle(color: _muted),
-                      isDense: true,
-                      filled: true,
-                      fillColor: _surface,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 13,
-                        vertical: 13,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: _border),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: _border),
-                      ),
-                    ),
+                    decoration: _inputDecoration('Количество'),
                   ),
                 ),
                 const SizedBox(width: 9),
@@ -342,39 +722,83 @@ class _SportScreenState extends ConsumerState<SportScreen> {
               ],
             )
           else
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    isRunning
-                        ? 'Таймер: ${_formatStopwatch(_timerSeconds)}'
-                        : 'Запиши время упражнения',
-                    style: TextStyle(color: _muted, fontSize: 13),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 9,
+              ),
+              decoration: BoxDecoration(
+                color: _surface,
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: _border),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      isRunning
+                          ? 'Таймер: ${_formatStopwatch(_timerSeconds)}'
+                          : 'Запиши время упражнения',
+                      style: TextStyle(
+                        color: isRunning ? _accent : _muted,
+                        fontSize: 12,
+                        fontWeight: isRunning
+                            ? FontWeight.w700
+                            : FontWeight.w400,
+                      ),
+                    ),
                   ),
-                ),
-                FilledButton.icon(
-                  onPressed: () => isRunning
-                      ? _stopTimer()
-                      : _startTimer(exercise),
-                  icon: Icon(
-                    isRunning ? Icons.stop : Icons.play_arrow,
-                    size: 18,
+                  FilledButton.icon(
+                    onPressed: () =>
+                        isRunning ? _stopTimer() : _startTimer(exercise),
+                    icon: Icon(
+                      isRunning
+                          ? Icons.stop_rounded
+                          : Icons.play_arrow_rounded,
+                      size: 18,
+                    ),
+                    label: Text(isRunning ? 'Стоп' : 'Таймер'),
                   ),
-                  label: Text(isRunning ? 'Стоп' : 'Таймер'),
-                ),
-              ],
+                ],
+              ),
             ),
         ],
       ),
     );
   }
 
+  InputDecoration _inputDecoration(String hint) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(color: _muted),
+      isDense: true,
+      filled: true,
+      fillColor: _surface,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 13,
+        vertical: 13,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: _border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: _border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: _accent),
+      ),
+    );
+  }
+
   Widget _addExerciseCard() {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: _card,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: _border),
       ),
       child: Column(
@@ -383,20 +807,8 @@ class _SportScreenState extends ConsumerState<SportScreen> {
             controller: _exerciseNameController,
             maxLength: 40,
             style: TextStyle(color: _text),
-            decoration: InputDecoration(
+            decoration: _inputDecoration('Название упражнения').copyWith(
               counterText: '',
-              hintText: 'Название упражнения',
-              hintStyle: TextStyle(color: _muted),
-              filled: true,
-              fillColor: _surface,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: _border),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: _border),
-              ),
             ),
           ),
           const SizedBox(height: 10),
@@ -406,19 +818,11 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                 child: DropdownButtonFormField<String>(
                   value: _newUnit,
                   dropdownColor: _card,
-                  style: TextStyle(color: _text, fontSize: 14),
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: _surface,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: _border),
-                    ),
+                  style: TextStyle(
+                    color: _text,
+                    fontSize: 13,
                   ),
+                  decoration: _inputDecoration('Единица'),
                   items: const [
                     DropdownMenuItem(
                       value: 'reps',
@@ -458,6 +862,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     ];
 
     final start = _periodStart(_historyPeriod);
+
     final entries = data.entries.where((entry) {
       return entry.date.compareTo(start) >= 0 &&
           entry.date.compareTo(data.today) <= 0;
@@ -493,10 +898,10 @@ class _SportScreenState extends ConsumerState<SportScreen> {
         ),
         const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
             color: _card,
-            borderRadius: BorderRadius.circular(17),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(color: _border),
           ),
           child: totals.isEmpty
@@ -559,10 +964,10 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     };
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: _card,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: _border),
       ),
       child: Column(
@@ -579,7 +984,9 @@ class _SportScreenState extends ConsumerState<SportScreen> {
           ...sorted.take(30).map((entry) {
             final exercise = exercises[entry.exerciseId];
 
-            if (exercise == null) return const SizedBox.shrink();
+            if (exercise == null) {
+              return const SizedBox.shrink();
+            }
 
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 7),
@@ -591,12 +998,18 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                       children: [
                         Text(
                           exercise.name,
-                          style: TextStyle(color: _text, fontSize: 13),
+                          style: TextStyle(
+                            color: _text,
+                            fontSize: 13,
+                          ),
                         ),
                         const SizedBox(height: 3),
                         Text(
                           '${entry.date} · ${_timeOnly(entry.createdAt)}',
-                          style: TextStyle(color: _muted, fontSize: 11),
+                          style: TextStyle(
+                            color: _muted,
+                            fontSize: 11,
+                          ),
                         ),
                       ],
                     ),
@@ -612,7 +1025,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                     tooltip: 'Удалить запись',
                     onPressed: () => _deleteEntry(entry),
                     icon: Icon(
-                      Icons.close,
+                      Icons.close_rounded,
                       color: _muted,
                       size: 18,
                     ),
@@ -631,7 +1044,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: _card,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(17),
         border: Border.all(color: _border),
       ),
       child: Text(
@@ -899,6 +1312,26 @@ class _SportScreenState extends ConsumerState<SportScreen> {
         '${remainingSeconds.toString().padLeft(2, '0')}';
   }
 
+  String _compactNumber(double value) {
+    if (value == value.roundToDouble()) {
+      return value.toInt().toString();
+    }
+
+    return value.toStringAsFixed(1);
+  }
+
+  String _formatMinutes(double value) {
+    final totalMinutes = value.floor();
+    final hours = totalMinutes ~/ 60;
+    final minutes = totalMinutes % 60;
+
+    if (hours > 0) {
+      return '${hours}ч ${minutes}м';
+    }
+
+    return '${_compactNumber(value)} мин';
+  }
+
   String _formattedDate(DateTime date) {
     const months = [
       'января', 'февраля', 'марта', 'апреля',
@@ -954,4 +1387,22 @@ class _SportScreenState extends ConsumerState<SportScreen> {
         ),
       );
   }
+}
+
+class _SportWeekStats {
+  const _SportWeekStats({
+    required this.activeDays,
+    required this.previousActiveDays,
+    required this.repetitions,
+    required this.previousRepetitions,
+    required this.minutes,
+    required this.previousMinutes,
+  });
+
+  final int activeDays;
+  final int previousActiveDays;
+  final double repetitions;
+  final double previousRepetitions;
+  final double minutes;
+  final double previousMinutes;
 }
