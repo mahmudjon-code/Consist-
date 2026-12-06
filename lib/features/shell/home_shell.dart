@@ -1,8 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/strings.dart';
+import '../habits/habits_screen.dart';
 import '../settings/settings_screen.dart';
 import '../today/today_screen.dart';
 import 'placeholder_screen.dart';
@@ -23,7 +23,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
     final pages = <Widget>[
       const TodayScreen(),
-      PlaceholderScreen(title: s.habits, icon: Icons.repeat),
+      const HabitsScreen(),
       PlaceholderScreen(
         title: s.sport,
         icon: Icons.fitness_center_outlined,
