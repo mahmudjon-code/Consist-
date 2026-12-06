@@ -1,4 +1,3 @@
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -128,23 +127,26 @@ class TodayScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              const Row(
+
+              // Реальная серия выполненных дней.
+              Row(
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.local_fire_department_outlined,
                     color: _green,
                     size: 19,
                   ),
-                  SizedBox(width: 7),
+                  const SizedBox(width: 7),
                   Text(
-                    'Серия: —',
-                    style: TextStyle(
+                    'Серия: ${data.streak} ${_streakWord(data.streak)}',
+                    style: const TextStyle(
                       color: _green,
                       fontSize: 15,
                     ),
                   ),
                 ],
               ),
+
               const SizedBox(height: 22),
               ClipRRect(
                 borderRadius: BorderRadius.circular(20),
@@ -157,7 +159,10 @@ class TodayScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              _weekStrip(context, now),
+
+              // Календарь с реальными результатами дней.
+              _weekStrip(context, now, data),
+
               const SizedBox(height: 36),
               const Text(
                 'Задачи',
@@ -252,7 +257,31 @@ class TodayScreen extends ConsumerWidget {
     return '${weekdays[date.weekday - 1]}, ${date.day} ${months[date.month - 1]}';
   }
 
-  Widget _weekStrip(BuildContext context, DateTime now) {
+  // Правильное склонение слова «день».
+  String _streakWord(int count) {
+    final lastTwo = count % 100;
+    final last = count % 10;
+
+    if (lastTwo >= 11 && lastTwo <= 14) return 'дней';
+    if (last == 1) return 'день';
+    if (last >= 2 && last <= 4) return 'дня';
+    return 'дней';
+  }
+
+  // Формат даты должен совпадать с форматом даты в базе данных.
+  String _dateKey(DateTime date) {
+    final year = date.year.toString().padLeft(4, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+
+    return '$year-$month-$day';
+  }
+
+  Widget _weekStrip(
+    BuildContext context,
+    DateTime now,
+    TodayData data,
+  ) {
     const letters = ['П', 'В', 'С', 'Ч', 'П', 'С', 'В'];
     final accent = Theme.of(context).colorScheme.primary;
 
@@ -265,9 +294,25 @@ class TodayScreen extends ConsumerWidget {
     return Row(
       children: List.generate(7, (index) {
         final day = monday.add(Duration(days: index));
-        final selected = day.day == now.day &&
-            day.month == now.month &&
-            day.year == now.year;
+        final key = _dateKey(day);
+
+        final selected = key == _dateKey(now);
+        final completed = data.completedDates.contains(key);
+        final skipped = data.skippedDates.contains(key);
+
+        final circleColor = completed
+            ? _green.withOpacity(0.22)
+            : skipped
+                ? accent.withOpacity(0.22)
+                : selected
+                    ? accent.withOpacity(0.35)
+                    : _card;
+
+        final textColor = completed
+            ? _green
+            : skipped || selected
+                ? accent
+                : _muted;
 
         return Expanded(
           child: Column(
@@ -276,21 +321,33 @@ class TodayScreen extends ConsumerWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: selected
-                      ? accent.withOpacity(0.35)
-                      : _card,
+                  color: circleColor,
                   shape: BoxShape.circle,
                   border: selected
                       ? Border.all(color: accent, width: 2)
-                      : null,
+                      : completed
+                          ? Border.all(
+                              color: _green.withOpacity(0.65),
+                              width: 1,
+                            )
+                          : skipped
+                              ? Border.all(
+                                  color: accent.withOpacity(0.65),
+                                  width: 1,
+                                )
+                              : null,
                 ),
                 alignment: Alignment.center,
                 child: Text(
                   '${day.day}',
                   style: TextStyle(
-                    color: selected ? Colors.white : _muted,
+                    color: completed
+                        ? _green
+                        : selected
+                            ? Colors.white
+                            : textColor,
                     fontSize: 13,
-                    fontWeight: selected
+                    fontWeight: selected || completed
                         ? FontWeight.w700
                         : FontWeight.w400,
                   ),
@@ -299,9 +356,12 @@ class TodayScreen extends ConsumerWidget {
               const SizedBox(height: 7),
               Text(
                 letters[index],
-                style: const TextStyle(
-                  color: _muted,
+                style: TextStyle(
+                  color: textColor,
                   fontSize: 12,
+                  fontWeight: completed || skipped
+                      ? FontWeight.w600
+                      : FontWeight.w400,
                 ),
               ),
             ],
