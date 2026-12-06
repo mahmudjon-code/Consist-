@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,7 +18,9 @@ class SettingsScreen extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
 
     if (settings == null) {
-      return const Scaffold(body: SizedBox());
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
     }
 
     return Scaffold(
@@ -30,7 +33,6 @@ class SettingsScreen extends ConsumerWidget {
             style: Theme.of(context).textTheme.titleSmall,
           ),
           const SizedBox(height: 16),
-
           Wrap(
             spacing: 16,
             runSpacing: 16,
@@ -74,13 +76,11 @@ class SettingsScreen extends ConsumerWidget {
           ),
 
           const SizedBox(height: 28),
-
           Text(
             s.theme,
             style: Theme.of(context).textTheme.titleSmall,
           ),
           const SizedBox(height: 12),
-
           SegmentedButton<String>(
             segments: [
               ButtonSegment(
@@ -103,13 +103,11 @@ class SettingsScreen extends ConsumerWidget {
           ),
 
           const SizedBox(height: 28),
-
           Text(
             s.language,
             style: Theme.of(context).textTheme.titleSmall,
           ),
           const SizedBox(height: 12),
-
           SegmentedButton<String>(
             segments: const [
               ButtonSegment(
@@ -127,8 +125,41 @@ class SettingsScreen extends ConsumerWidget {
             },
           ),
 
-          const SizedBox(height: 36),
+          const SizedBox(height: 32),
+          _sectionTitle(context, 'Фокусировка'),
+          const SizedBox(height: 8),
+          _durationTile(
+            context: context,
+            title: 'Рабочий интервал',
+            subtitle: 'Продолжительность одной сессии',
+            value: settings.focusWorkMinutes,
+            options: const [15, 20, 25, 30, 45, 50, 60, 90],
+            onChanged: notifier.setFocusWorkMinutes,
+          ),
+          const Divider(height: 1),
+          _durationTile(
+            context: context,
+            title: 'Перерыв',
+            subtitle: 'Продолжительность отдыха',
+            value: settings.focusBreakMinutes,
+            options: const [5, 10, 15, 20, 25, 30],
+            onChanged: notifier.setFocusBreakMinutes,
+          ),
 
+          const SizedBox(height: 32),
+          _sectionTitle(context, 'Планирование'),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Автоматический перенос задач'),
+            subtitle: const Text(
+              'Переносить незавершённые задачи на следующий день',
+            ),
+            value: settings.autoCarryTasks,
+            onChanged: notifier.setAutoCarryTasks,
+          ),
+
+          const SizedBox(height: 32),
           Text(
             s.dbReady(AppDatabase.schemaVersion),
             style: TextStyle(
@@ -137,6 +168,48 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _sectionTitle(BuildContext context, String title) {
+    return Text(
+      title,
+      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+    );
+  }
+
+  Widget _durationTile({
+    required BuildContext context,
+    required String title,
+    required String subtitle,
+    required int value,
+    required List<int> options,
+    required ValueChanged<int> onChanged,
+  }) {
+    final selectedValue = options.contains(value)
+        ? value
+        : options.first;
+
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(title),
+      subtitle: Text(subtitle),
+      trailing: DropdownButton<int>(
+        value: selectedValue,
+        underline: const SizedBox.shrink(),
+        items: [
+          for (final minutes in options)
+            DropdownMenuItem(
+              value: minutes,
+              child: Text('$minutes мин'),
+            ),
+        ],
+        onChanged: (minutes) {
+          if (minutes != null) onChanged(minutes);
+        },
       ),
     );
   }
