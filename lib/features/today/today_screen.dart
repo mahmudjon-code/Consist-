@@ -61,15 +61,15 @@ class TodayScreen extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
+            Text(
               'Не удалось загрузить данные',
-              style: TextStyle(color: _mainText),
+              style: TextStyle(color: _mainText(context)),
             ),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: () =>
                   ref.read(todayProvider.notifier).refresh(),
-              child: const Text('Повторить'),
+              child: Text('Повторить'),
             ),
           ],
         ),
@@ -91,17 +91,17 @@ class TodayScreen extends ConsumerWidget {
       children: [
         RefreshIndicator(
           color: accent,
-          backgroundColor: _card,
+          backgroundColor: _card(context),
           onRefresh: notifier.refresh,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
             children: [
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Сегодня',
                 style: TextStyle(
-                  color: _mainText,
+                  color: _mainText(context),
                   fontSize: 28,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -1,
@@ -110,8 +110,8 @@ class TodayScreen extends ConsumerWidget {
               const SizedBox(height: 4),
               Text(
                 _dateText(now),
-                style: const TextStyle(
-                  color: _muted,
+                style: TextStyle(
+                  color: _muted(context),
                   fontSize: 13,
                 ),
               ),
@@ -129,8 +129,8 @@ class TodayScreen extends ConsumerWidget {
               const SizedBox(height: 12),
               Text(
                 '${data.doneCount} выполнено · осталось ${data.remainingCount}',
-                style: const TextStyle(
-                  color: _muted,
+                style: TextStyle(
+                  color: _muted(context),
                   fontSize: 13,
                 ),
               ),
@@ -139,7 +139,7 @@ class TodayScreen extends ConsumerWidget {
               // Реальная серия выполненных дней.
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.local_fire_department_outlined,
                     color: _green,
                     size: 19,
@@ -147,7 +147,7 @@ class TodayScreen extends ConsumerWidget {
                   const SizedBox(width: 7),
                   Text(
                     'Серия: ${data.streak} ${_streakWord(data.streak)}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _green,
                       fontSize: 15,
                     ),
@@ -161,7 +161,7 @@ class TodayScreen extends ConsumerWidget {
                 child: LinearProgressIndicator(
                   value: data.percent / 100,
                   minHeight: 6,
-                  backgroundColor: const Color(0xFF302C38),
+                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                   valueColor:
                       const AlwaysStoppedAnimation<Color>(_green),
                 ),
@@ -172,32 +172,32 @@ class TodayScreen extends ConsumerWidget {
               _weekStrip(context, now, data),
 
               const SizedBox(height: 36),
-              const Text(
+              Text(
                 'Задачи',
                 style: TextStyle(
-                  color: _mainText,
+                  color: _mainText(context),
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 'Свайп влево удаляет, вправо переносит на завтра.',
                 style: TextStyle(
-                  color: _muted,
+                  color: _muted(context),
                   fontSize: 13,
                 ),
               ),
               const SizedBox(height: 14),
               if (data.tasks.isEmpty)
-                _emptyTasks()
+                _emptyTasks(context)
               else
                 _taskList(context, notifier, data),
               const SizedBox(height: 36),
-              const Text(
+              Text(
                 'Итоги дня',
                 style: TextStyle(
-                  color: _mainText,
+                  color: _mainText(context),
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                 ),
@@ -313,14 +313,14 @@ class TodayScreen extends ConsumerWidget {
             : skipped
                 ? accent.withOpacity(0.22)
                 : selected
-                    ? accent.withOpacity(0.35)
-                    : _card;
+                    ? accent
+                    : _card(context);
 
         final textColor = completed
             ? _green
             : skipped || selected
                 ? accent
-                : _muted;
+                : _muted(context);
 
         return Expanded(
           child: Column(
@@ -352,7 +352,7 @@ class TodayScreen extends ConsumerWidget {
                     color: completed
                         ? _green
                         : selected
-                            ? Colors.white
+                            ? Theme.of(context).colorScheme.onPrimary
                             : textColor,
                     fontSize: 13,
                     fontWeight: selected || completed
@@ -386,9 +386,9 @@ class TodayScreen extends ConsumerWidget {
   ) {
     return Container(
       decoration: BoxDecoration(
-        color: _card,
+        color: _card(context),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _border),
+        border: Border.all(color: _border(context)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -397,12 +397,11 @@ class TodayScreen extends ConsumerWidget {
             _taskRow(
               context,
               notifier,
-              data.orderedTasks[i],
-            ),
+              data.orderedTasks[i],            ),
             if (i != data.orderedTasks.length - 1)
-              const Divider(
+              Divider(
                 height: 1,
-                color: _border,
+                color: _border(context),
                 indent: 14,
                 endIndent: 14,
               ),
@@ -436,7 +435,7 @@ class TodayScreen extends ConsumerWidget {
         color: _green.withOpacity(0.18),
         alignment: Alignment.centerLeft,
         padding: const EdgeInsets.only(left: 18),
-        child: const Row(
+        child: Row(
           children: [
             Icon(Icons.event, color: _green),
             SizedBox(width: 8),
@@ -451,7 +450,7 @@ class TodayScreen extends ConsumerWidget {
         color: Colors.red.withOpacity(0.18),
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 18),
-        child: const Row(
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             Text(
@@ -492,25 +491,25 @@ class TodayScreen extends ConsumerWidget {
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            backgroundColor: _card,
-            title: const Text(
+            backgroundColor: _card(context),
+            title: Text(
               'Удалить задачу?',
-              style: TextStyle(color: _mainText),
+              style: TextStyle(color: _mainText(context)),
             ),
             content: Text(
               '«${task.title}» будет удалена.',
-              style: const TextStyle(color: _muted),
+              style: TextStyle(color: _muted(context)),
             ),
             actions: [
               TextButton(
                 onPressed: () =>
                     Navigator.pop(dialogContext, false),
-                child: const Text('Отмена'),
+                child: Text('Отмена'),
               ),
               FilledButton(
                 onPressed: () =>
                     Navigator.pop(dialogContext, true),
-                child: const Text('Удалить'),
+                child: Text('Удалить'),
               ),
             ],
           ),
@@ -542,12 +541,12 @@ class TodayScreen extends ConsumerWidget {
                   shape: BoxShape.circle,
                   color: task.done ? _green : Colors.transparent,
                   border: Border.all(
-                    color: task.done ? _green : _muted,
+                    color: task.done ? _green : _muted(context),
                     width: 1.7,
                   ),
                 ),
                 child: task.done
-                    ? const Icon(
+                    ? Icon(
                         Icons.check,
                         color: Colors.white,
                         size: 17,
@@ -563,7 +562,7 @@ class TodayScreen extends ConsumerWidget {
                   Text(
                     task.title,
                     style: TextStyle(
-                      color: task.done ? _muted : _mainText,
+                      color: task.done ? _muted(context) : _mainText(context),
                       fontSize: 15,
                       height: 1.3,
                       decoration: task.done
@@ -582,21 +581,21 @@ class TodayScreen extends ConsumerWidget {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          border: Border.all(color: _border),
+                          border: Border.all(color: _border(context)),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
                           difficulty,
-                          style: const TextStyle(
-                            color: _muted,
+                          style: TextStyle(
+                            color: _muted(context),
                             fontSize: 11,
                           ),
                         ),
                       ),
                       Text(
                         category,
-                        style: const TextStyle(
-                          color: _muted,
+                        style: TextStyle(
+                          color: _muted(context),
                           fontSize: 12,
                         ),
                       ),
@@ -614,9 +613,9 @@ class TodayScreen extends ConsumerWidget {
               onPressed: task.done
                   ? null
                   : () => _openFocusTimer(context, notifier, task),
-              icon: const Icon(
+              icon: Icon(
                 Icons.play_arrow_outlined,
-                color: _muted,
+                color: _muted(context),
                 size: 20,
               ),
             ),
@@ -632,7 +631,7 @@ class TodayScreen extends ConsumerWidget {
               ),
               icon: Icon(
                 task.starred ? Icons.star : Icons.star_border,
-                color: task.starred ? accent : _muted,
+                color: task.starred ? accent : _muted(context),
                 size: 20,
               ),
             ),
@@ -643,9 +642,9 @@ class TodayScreen extends ConsumerWidget {
               ),
               padding: EdgeInsets.zero,
               onPressed: () => _confirmDelete(context, notifier, task),
-              icon: const Icon(
+              icon: Icon(
                 Icons.close,
-                color: _muted,
+                color: _muted(context),
                 size: 19,
               ),
             ),
@@ -675,18 +674,18 @@ class TodayScreen extends ConsumerWidget {
     );
   }
 
-  Widget _emptyTasks() {
+  Widget _emptyTasks(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: _card,
+        color: _card(context),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _border),
+        border: Border.all(color: _border(context)),
       ),
-      child: const Text(
+      child: Text(
         'Задач пока нет. Нажми +, чтобы добавить первую.',
         textAlign: TextAlign.center,
-        style: TextStyle(color: _muted, fontSize: 14),
+        style: TextStyle(color: _muted(context), fontSize: 14),
       ),
     );
   }
@@ -703,28 +702,28 @@ class TodayScreen extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _card,
+        color: _card(context),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _border),
+        border: Border.all(color: _border(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Сон',
-            style: TextStyle(color: _muted, fontSize: 14),
+            style: TextStyle(color: _muted(context), fontSize: 14),
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(child: _smallValue('Продолжительность', hours)),
+              Expanded(child: _smallValue(context, 'Продолжительность', hours)),
               const SizedBox(width: 8),
               Expanded(
-                child: _smallValue('Отбой', data.bedtime ?? '—'),
+                child: _smallValue(context, 'Отбой', data.bedtime ?? '—'),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _smallValue('Подъём', data.wakeTime ?? '—'),
+                child: _smallValue(context, 'Подъём', data.wakeTime ?? '—'),
               ),
             ],
           ),
@@ -732,14 +731,14 @@ class TodayScreen extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: _smallValue(
+                child: _smallValue(context,
                   'Настроение',
                   data.mood?.toString() ?? '—',
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: _smallValue(
+                child: _smallValue(context,
                   'Энергия',
                   data.energy?.toString() ?? '—',
                 ),
@@ -749,8 +748,8 @@ class TodayScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           Text(
             data.note.isEmpty ? 'Как прошёл день?' : data.note,
-            style: const TextStyle(
-              color: _muted,
+            style: TextStyle(
+              color: _muted(context),
               fontSize: 14,
             ),
           ),
@@ -760,14 +759,14 @@ class TodayScreen extends ConsumerWidget {
             child: TextButton(
               onPressed: () => _showWrapUp(context, notifier, data),
               style: TextButton.styleFrom(
-                backgroundColor: const Color(0xFF292432),
-                foregroundColor: _mainText,
+                backgroundColor: _card(context),
+                foregroundColor: _mainText(context),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: const Text(
+              child: Text(
                 'Изменить итоги дня',
                 style: TextStyle(
                   fontSize: 14,
@@ -781,14 +780,14 @@ class TodayScreen extends ConsumerWidget {
     );
   }
 
-  Widget _smallValue(String label, String value) {
+  Widget _smallValue(BuildContext context, String label, String value) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
-            color: _muted,
+          style: TextStyle(
+            color: _muted(context),
             fontSize: 12,
           ),
         ),
@@ -800,15 +799,15 @@ class TodayScreen extends ConsumerWidget {
             vertical: 11,
           ),
           decoration: BoxDecoration(
-            color: _card,
-            border: Border.all(color: _border),
+            color: _card(context),
+            border: Border.all(color: _border(context)),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
             value,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: _mainText,
+            style: TextStyle(
+              color: _mainText(context),
               fontSize: 13,
             ),
           ),
@@ -827,15 +826,15 @@ class TodayScreen extends ConsumerWidget {
       child: TextButton(
         onPressed: () => _run(context, notifier.toggleSkip),
         style: TextButton.styleFrom(
-          backgroundColor: const Color(0xFF211E2B),
-          foregroundColor: _mainText,
+          backgroundColor: _card(context),
+          foregroundColor: _mainText(context),
           padding: const EdgeInsets.symmetric(
             horizontal: 14,
             vertical: 10,
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: _border),
+            side: BorderSide(color: _border(context)),
           ),
         ),
         child: Text(
@@ -843,7 +842,7 @@ class TodayScreen extends ConsumerWidget {
               ? 'День пропущен. Отменить'
               : 'Пропустить сегодня (серия сохранится)',
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
@@ -851,8 +850,7 @@ class TodayScreen extends ConsumerWidget {
       ),
     );
   }
-
-  Future<void> _addTask(
+    Future<void> _addTask(
     BuildContext context,
     TodayNotifier notifier,
   ) async {
@@ -866,7 +864,7 @@ class TodayScreen extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF17151D),
+      backgroundColor: Theme.of(context).colorScheme.surface,
       barrierColor: Colors.black.withOpacity(0.72),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -897,11 +895,11 @@ class TodayScreen extends ConsumerWidget {
                     children: [
                       Row(
                         children: [
-                          const Expanded(
+                          Expanded(
                             child: Text(
                               'Новая задача',
                               style: TextStyle(
-                                color: _mainText,
+                                color: _mainText(context),
                                 fontSize: 22,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -910,18 +908,18 @@ class TodayScreen extends ConsumerWidget {
                           IconButton(
                             onPressed: () =>
                                 Navigator.pop(sheetContext),
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.close,
-                              color: _muted,
+                              color: _muted(context),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'Быстро добавить',
                         style: TextStyle(
-                          color: _muted,
+                          color: _muted(context),
                           fontSize: 14,
                         ),
                       ),
@@ -934,14 +932,14 @@ class TodayScreen extends ConsumerWidget {
                             ActionChip(
                               label: Text(
                                 '+ $quickTask',
-                                style: const TextStyle(
-                                  color: _mainText,
+                                style: TextStyle(
+                                  color: _mainText(context),
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              backgroundColor: _card,
-                              side: const BorderSide(color: _border),
+                              backgroundColor: _card(context),
+                              side: BorderSide(color: _border(context)),
                               shape: const StadiumBorder(),
                               onPressed: () async {
                                 await _run(
@@ -965,15 +963,15 @@ class TodayScreen extends ConsumerWidget {
                       TextFormField(
                         controller: titleController,
                         autofocus: true,
-                        style: const TextStyle(
-                          color: _mainText,
+                        style: TextStyle(
+                          color: _mainText(context),
                           fontSize: 17,
                         ),
                         decoration: InputDecoration(
                           hintText: 'Название задачи',
-                          hintStyle: const TextStyle(color: _muted),
+                          hintStyle: TextStyle(color: _muted(context)),
                           filled: true,
-                          fillColor: _card,
+                          fillColor: _card(context),
                           contentPadding:
                               const EdgeInsets.symmetric(
                             horizontal: 16,
@@ -982,7 +980,7 @@ class TodayScreen extends ConsumerWidget {
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(18),
                             borderSide:
-                                const BorderSide(color: _border),
+                                BorderSide(color: _border(context)),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(18),
@@ -1006,12 +1004,12 @@ class TodayScreen extends ConsumerWidget {
                             child: DropdownButtonFormField<int>(
                               value: category,
                               isExpanded: true,
-                              dropdownColor: _card,
-                              style: const TextStyle(
-                                color: _mainText,
+                              dropdownColor: _card(context),
+                              style: TextStyle(
+                                color: _mainText(context),
                                 fontSize: 14,
                               ),
-                              decoration: _dropdownDecoration(accent),
+                              decoration: _dropdownDecoration(sheetContext, accent),
                               items: List.generate(
                                 _categories.length,
                                 (i) => DropdownMenuItem(
@@ -1036,12 +1034,12 @@ class TodayScreen extends ConsumerWidget {
                             child: DropdownButtonFormField<int>(
                               value: difficulty,
                               isExpanded: true,
-                              dropdownColor: _card,
-                              style: const TextStyle(
-                                color: _mainText,
+                              dropdownColor: _card(context),
+                              style: TextStyle(
+                                color: _mainText(context),
                                 fontSize: 14,
                               ),
-                              decoration: _dropdownDecoration(accent),
+                              decoration: _dropdownDecoration(sheetContext, accent),
                               items: List.generate(
                                 _difficulties.length,
                                 (i) => DropdownMenuItem(
@@ -1092,7 +1090,7 @@ class TodayScreen extends ConsumerWidget {
                               ),
                             );
                           },
-                          child: const Text(
+                          child: Text(
                             'Добавить задачу',
                             style: TextStyle(
                               fontSize: 17,
@@ -1121,17 +1119,17 @@ class TodayScreen extends ConsumerWidget {
     return 30;
   }
 
-  InputDecoration _dropdownDecoration(Color accent) {
+  InputDecoration _dropdownDecoration(BuildContext context, Color accent) {
     return InputDecoration(
       filled: true,
-      fillColor: _card,
+      fillColor: _card(context),
       contentPadding: const EdgeInsets.symmetric(
         horizontal: 12,
         vertical: 14,
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: _border),
+        borderSide: BorderSide(color: _border(context)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
@@ -1175,13 +1173,13 @@ class TodayScreen extends ConsumerWidget {
             final sleepMinutes = calculateSleep();
 
             return AlertDialog(
-              backgroundColor: _card,
+              backgroundColor: _card(context),
               insetPadding:
                   const EdgeInsets.symmetric(horizontal: 18),
-              title: const Text(
+              title: Text(
                 'Итоги дня',
                 style: TextStyle(
-                  color: _mainText,
+                  color: _mainText(context),
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1193,19 +1191,19 @@ class TodayScreen extends ConsumerWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Время сна',
                         style: TextStyle(
-                          color: _mainText,
+                          color: _mainText(context),
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      Text(
                         'Выбери время отбоя и подъёма.',
                         style: TextStyle(
-                          color: _muted,
+                          color: _muted(context),
                           fontSize: 13,
                         ),
                       ),
@@ -1214,6 +1212,7 @@ class TodayScreen extends ConsumerWidget {
                         children: [
                           Expanded(
                             child: _timeWheel(
+                              context: dialogContext,
                               label: 'Отбой',
                               value: bedtime,
                               accent: accent,
@@ -1227,6 +1226,7 @@ class TodayScreen extends ConsumerWidget {
                           const SizedBox(width: 10),
                           Expanded(
                             child: _timeWheel(
+                              context: dialogContext,
                               label: 'Подъём',
                               value: wakeTime,
                               accent: accent,
@@ -1244,16 +1244,16 @@ class TodayScreen extends ConsumerWidget {
                         width: double.infinity,
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF17151D),
+                          color: Theme.of(context).colorScheme.surface,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: _border),
+                          border: Border.all(color: _border(context)),
                         ),
                         child: Column(
                           children: [
-                            const Text(
+                            Text(
                               'Продолжительность сна',
                               style: TextStyle(
-                                color: _muted,
+                                color: _muted(context),
                                 fontSize: 13,
                               ),
                             ),
@@ -1273,6 +1273,7 @@ class TodayScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 22),
                       _ratingSelector(
+                        context: dialogContext,
                         title: 'Настроение',
                         value: mood,
                         onChanged: (value) {
@@ -1282,6 +1283,7 @@ class TodayScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 16),
                       _ratingSelector(
+                        context: dialogContext,
                         title: 'Энергия',
                         value: energy,
                         onChanged: (value) {
@@ -1290,10 +1292,10 @@ class TodayScreen extends ConsumerWidget {
                         accent: accent,
                       ),
                       const SizedBox(height: 16),
-                      const Text(
+                      Text(
                         'Как прошёл день?',
                         style: TextStyle(
-                          color: _mainText,
+                          color: _mainText(context),
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1302,21 +1304,21 @@ class TodayScreen extends ConsumerWidget {
                       TextField(
                         controller: note,
                         maxLines: 3,
-                        style: const TextStyle(color: _mainText),
+                        style: TextStyle(color: _mainText(context)),
                         decoration: InputDecoration(
                           hintText: 'Краткие заметки о дне...',
-                          hintStyle: const TextStyle(color: _muted),
+                          hintStyle: TextStyle(color: _muted(context)),
                           filled: true,
-                          fillColor: const Color(0xFF17151D),
+                          fillColor: Theme.of(context).colorScheme.surface,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                             borderSide:
-                                const BorderSide(color: _border),
+                                BorderSide(color: _border(context)),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                             borderSide:
-                                const BorderSide(color: _border),
+                                BorderSide(color: _border(context)),
                           ),
                         ),
                       ),
@@ -1328,12 +1330,12 @@ class TodayScreen extends ConsumerWidget {
                 TextButton(
                   onPressed: () =>
                       Navigator.pop(dialogContext, false),
-                  child: const Text('Отмена'),
+                  child: Text('Отмена'),
                 ),
                 FilledButton(
                   onPressed: () =>
                       Navigator.pop(dialogContext, true),
-                  child: const Text('Сохранить'),
+                  child: Text('Сохранить'),
                 ),
               ],
             );
@@ -1360,8 +1362,8 @@ class TodayScreen extends ConsumerWidget {
 
     note.dispose();
   }
-
-  Widget _timeWheel({
+      Widget _timeWheel({
+    required BuildContext context,
     required String label,
     required TimeOfDay? value,
     required Color accent,
@@ -1372,16 +1374,16 @@ class TodayScreen extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF17151D),
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _border),
+        border: Border.all(color: _border(context)),
       ),
       child: Column(
         children: [
           Text(
             label,
-            style: const TextStyle(
-              color: _muted,
+            style: TextStyle(
+              color: _muted(context),
               fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
@@ -1391,7 +1393,7 @@ class TodayScreen extends ConsumerWidget {
             height: 132,
             child: CupertinoTheme(
               data: CupertinoThemeData(
-                brightness: Brightness.dark,
+                brightness: Theme.of(context).brightness,
                 primaryColor: accent,
               ),
               child: CupertinoDatePicker(
@@ -1421,6 +1423,7 @@ class TodayScreen extends ConsumerWidget {
   }
 
   Widget _ratingSelector({
+    required BuildContext context,
     required String title,
     required int? value,
     required ValueChanged<int?> onChanged,
@@ -1431,8 +1434,8 @@ class TodayScreen extends ConsumerWidget {
       children: [
         Text(
           title,
-          style: const TextStyle(
-            color: _mainText,
+          style: TextStyle(
+            color: _mainText(context),
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
@@ -1457,16 +1460,16 @@ class TodayScreen extends ConsumerWidget {
                     decoration: BoxDecoration(
                       color: selected
                           ? accent.withOpacity(0.22)
-                          : const Color(0xFF17151D),
+                          : Theme.of(context).colorScheme.surface,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: selected ? accent : _border,
+                        color: selected ? accent : _border(context),
                       ),
                     ),
                     child: Text(
                       '$number',
                       style: TextStyle(
-                        color: selected ? accent : _muted,
+                        color: selected ? accent : _muted(context),
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1515,25 +1518,25 @@ class TodayScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: _card,
-        title: const Text(
+        backgroundColor: _card(context),
+        title: Text(
           'Удалить задачу?',
-          style: TextStyle(color: _mainText),
+          style: TextStyle(color: _mainText(context)),
         ),
         content: Text(
           '«${task.title}» будет удалена.',
-          style: const TextStyle(color: _muted),
+          style: TextStyle(color: _muted(context)),
         ),
         actions: [
           TextButton(
             onPressed: () =>
                 Navigator.pop(dialogContext, false),
-            child: const Text('Отмена'),
+            child: Text('Отмена'),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.pop(dialogContext, true),
-            child: const Text('Удалить'),
+            child: Text('Удалить'),
           ),
         ],
       ),
@@ -1568,7 +1571,7 @@ class TodayScreen extends ConsumerWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: _card,
+        backgroundColor: _card(context),
       ),
     );
   }
