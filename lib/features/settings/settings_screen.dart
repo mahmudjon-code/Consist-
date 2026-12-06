@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../data/app_database.dart';
+import 'quick_tasks_screen.dart';
 import 'settings_provider.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -126,6 +127,26 @@ class SettingsScreen extends ConsumerWidget {
           ),
 
           const SizedBox(height: 32),
+          _sectionTitle(context, 'Быстрые задачи'),
+          const SizedBox(height: 8),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.bolt_outlined),
+            title: const Text('Управление быстрыми задачами'),
+            subtitle: const Text(
+              'Добавление, редактирование и сортировка',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const QuickTasksScreen(),
+                ),
+              );
+            },
+          ),
+
+          const SizedBox(height: 24),
           _sectionTitle(context, 'Фокусировка'),
           const SizedBox(height: 8),
           _durationTile(
