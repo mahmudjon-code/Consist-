@@ -1,13 +1,14 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/strings.dart';
 import '../growth/growth_screen.dart';
 import '../habits/habits_screen.dart';
+import '../profile/profile_screen.dart';
 import '../settings/settings_screen.dart';
 import '../sport/sport_screen.dart';
 import '../today/today_screen.dart';
-import 'placeholder_screen.dart';
 
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
@@ -30,10 +31,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       const HabitsScreen(),
       const SportScreen(),
       const GrowthScreen(),
-      PlaceholderScreen(
-        title: s.profile,
-        icon: Icons.person_outline,
-      ),
+      const ProfileScreen(),
     ];
 
     return Scaffold(
