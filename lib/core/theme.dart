@@ -28,9 +28,19 @@ const progressGreen = Color(0xFF34D399);
 
 ThemeData buildTheme(Accent accent, Brightness brightness) {
   final dark = brightness == Brightness.dark;
-  final bg = dark
+
+  // Базовый фон
+  final baseBackground = dark
       ? const Color(0xFF0E0D12)
       : const Color(0xFFF5F4F9);
+
+  // Лёгкий оттенок фона от выбранного акцента
+  final bg = Color.alphaBlend(
+    accent.color.withOpacity(dark ? 0.055 : 0.0),
+    baseBackground,
+  );
+
+  // Основные поверхности
   final base = dark
       ? const Color(0xFF17151D)
       : Colors.white;
@@ -55,13 +65,16 @@ ThemeData buildTheme(Accent accent, Brightness brightness) {
     useMaterial3: true,
     brightness: brightness,
     colorScheme: scheme,
+
     scaffoldBackgroundColor: bg,
+
     appBarTheme: AppBarTheme(
       backgroundColor: bg,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
     ),
+
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: surface,
       indicatorColor: accent.color.withOpacity(0.18),
@@ -72,10 +85,12 @@ ThemeData buildTheme(Accent accent, Brightness brightness) {
         ),
       ),
     ),
+
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: accent.color,
       foregroundColor: accent.onColor,
     ),
+
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: accent.color,
