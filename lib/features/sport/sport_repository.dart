@@ -1,4 +1,3 @@
-
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/app_database.dart';
@@ -19,6 +18,7 @@ class SportExercise {
   final int position;
 
   bool get usesReps => unit == 'reps';
+
   bool get usesMinutes => unit == 'min';
 
   String get unitLabel => usesReps ? 'повторений' : 'минут';
@@ -68,10 +68,7 @@ class SportData {
   });
 
   final List<SportExercise> exercises;
-
-  /// Records from the last year, including today.
   final List<SportEntry> entries;
-
   final String today;
 
   List<SportEntry> get todayEntries {
@@ -103,11 +100,17 @@ class SportData {
 
   List<SportEntry> get recentEntries {
     final result = [...entries];
+
     result.sort((a, b) {
       final dateComparison = b.date.compareTo(a.date);
-      if (dateComparison != 0) return dateComparison;
+
+      if (dateComparison != 0) {
+        return dateComparison;
+      }
+
       return b.createdAt.compareTo(a.createdAt);
     });
+
     return result;
   }
 }
@@ -154,7 +157,11 @@ class SportRepository {
     required double amount,
   }) async {
     if (!amount.isFinite || amount <= 0) {
-      throw ArgumentError.value(amount, 'amount', 'Must be greater than zero.');
+      throw ArgumentError.value(
+        amount,
+        'amount',
+        'Amount must be greater than zero.',
+      );
     }
 
     final db = await AppDatabase.instance.database;
@@ -190,7 +197,11 @@ class SportRepository {
     }
 
     if (unit != 'reps' && unit != 'min') {
-      throw ArgumentError.value(unit, 'unit', 'Unsupported unit.');
+      throw ArgumentError.value(
+        unit,
+        'unit',
+        'Unsupported unit.',
+      );
     }
 
     final db = await AppDatabase.instance.database;
@@ -227,36 +238,43 @@ class SportRepository {
   Future<void> deleteExercise(String exerciseId) async {
     final db = await AppDatabase.instance.database;
 
-    final rows = await db.query(
-      'sport_exercises',
-      columns: ['custom'],
-      where: 'id = ?',
-      whereArgs: [exerciseId],
-      limit: 1,
-    );
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'sport_exercises',
+        columns: ['custom'],
+        where: 'id = ?',
+        whereArgs: [exerciseId],
+        limit: 1,
+      );
 
-    if (rows.isEmpty) {
-      throw StateError('sport_exercise_not_found');
-    }
+      if (rows.isEmpty) {
+        throw StateError('sport_exercise_not_found');
+      }
 
-    final isCustom = (rows.first['custom'] as int? ?? 0) == 1;
+      final isCustom = (rows.first['custom'] as int? ?? 0) == 1;
 
-    if (!isCustom) {
-      throw StateError('default_exercise_cannot_be_deleted');
-    }
+      if (!isCustom) {
+        throw StateError('default_exercise_cannot_be_deleted');
+      }
 
-    await db.delete(
-      'sport_exercises',
-      where: 'id = ?',
-      whereArgs: [exerciseId],
-    );
+      await txn.delete(
+        'sport_exercises',
+        where: 'id = ?',
+        whereArgs: [exerciseId],
+      );
+    });
   }
 
-  Future<void> undoLastEntry() async {
+  /// Removes the latest entry for this exercise today only.
+  ///
+  /// Other exercises and previous days are not affected.
+  Future<void> undoLastEntry(String exerciseId) async {
     final db = await AppDatabase.instance.database;
 
     final rows = await db.query(
       'sport_entries',
+      where: 'exercise_id = ? AND date = ?',
+      whereArgs: [exerciseId, todayKey()],
       orderBy: 'id DESC',
       limit: 1,
     );
