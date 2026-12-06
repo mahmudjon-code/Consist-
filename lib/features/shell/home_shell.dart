@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/strings.dart';
 import '../habits/habits_screen.dart';
 import '../settings/settings_screen.dart';
+import '../sport/sport_screen.dart';
 import '../today/today_screen.dart';
 import 'placeholder_screen.dart';
 
@@ -26,10 +27,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final pages = <Widget>[
       const TodayScreen(),
       const HabitsScreen(),
-      PlaceholderScreen(
-        title: s.sport,
-        icon: Icons.fitness_center_outlined,
-      ),
+      const SportScreen(),
       PlaceholderScreen(
         title: s.growth,
         icon: Icons.show_chart,
@@ -57,7 +55,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             const SizedBox(width: 10),
             const Text(
               'Consist',
-              style: TextStyle(fontWeight: FontWeight.w700),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
         ),
