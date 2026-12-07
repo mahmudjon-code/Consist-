@@ -1,4 +1,4 @@
-name: Build Consist Native APK
+Name: Build Consist Native APK
 
 on:
   push:
@@ -52,6 +52,132 @@ jobs:
 
           rm -rf assets
           cp -a /tmp/consist_assets_backup assets
+
+      - name: Configure app icon switching
+        run: |
+          python3 - <<'PY'
+          import shutil
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          android = "{http://schemas.android.com/apk/res/android}"
+
+          source = Path("android-template/MainActivity.kt")
+          target = Path(
+              "android/app/src/main/kotlin/com/mahmudjon/consist/MainActivity.kt"
+          )
+
+          if not source.exists():
+              raise SystemExit("MainActivity.kt template not found")
+
+          target.parent.mkdir(parents=True, exist_ok=True)
+          shutil.copy2(source, target)
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          ET.register_namespace("android", android[1:-1])
+
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+          application = root.find("application")
+
+          if application is None:
+              raise SystemExit("Application element not found")
+
+          main_activity = None
+
+          for activity in application.findall("activity"):
+              if activity.get(android + "name") == ".MainActivity":
+                  main_activity = activity
+                  break
+
+          if main_activity is None:
+              raise SystemExit("MainActivity not found")
+
+          for intent_filter in list(main_activity.findall("intent-filter")):
+              actions = [
+                  item.get(android + "name")
+                  for item in intent_filter.findall("action")
+              ]
+              categories = [
+                  item.get(android + "name")
+                  for item in intent_filter.findall("category")
+              ]
+
+              if (
+                  "android.intent.action.MAIN" in actions
+                  and "android.intent.category.LAUNCHER" in categories
+              ):
+                  main_activity.remove(intent_filter)
+
+          icons = {
+              "Default": ("ic_consist_default", "#7657E8"),
+              "Orbit": ("ic_consist_orbit", "#2878D0"),
+              "Focus": ("ic_consist_focus", "#16A085"),
+              "Wave": ("ic_consist_wave", "#E58B35"),
+              "Spark": ("ic_consist_spark", "#D6538A"),
+              "Mono": ("ic_consist_mono", "#555555"),
+          }
+
+          drawable = Path("android/app/src/main/res/drawable")
+          drawable.mkdir(parents=True, exist_ok=True)
+
+          shapes = {
+              "Default": "M54 12 L91 54 L54 96 L17 54 Z",
+              "Orbit": "M54 14 A40 40 0 1 0 54 94 A40 40 0 1 0 54 14 M54 30 A24 24 0 1 1 54 78 A24 24 0 1 1 54 30",
+              "Focus": "M54 12 L54 96 M12 54 L96 54 M28 28 L80 80 M80 28 L28 80",
+              "Wave": "M12 40 Q33 12 54 40 T96 40 L96 58 Q75 30 54 58 T12 58 Z",
+              "Spark": "M54 8 L65 43 L100 54 L65 65 L54 100 L43 65 L8 54 L43 43 Z",
+              "Mono": "M54 14 A40 40 0 1 0 54 94 A40 40 0 1 0 54 14",
+          }
+
+          for name, (resource, color) in icons.items():
+              path_data = shapes[name]
+
+              vector = f'''<vector xmlns="http://schemas.android.com/apk/res/android"
+                  android:width="108dp"
+                  android:height="108dp"
+                  android:viewportWidth="108"
+                  android:viewportHeight="108">
+                  <path
+                      android:fillColor="{color}"
+                      android:pathData="M54,4 A50,50 0 1,0 54,104 A50,50 0 1,0 54,4"/>
+                  <path
+                      android:fillColor="#FFFFFF"
+                      android:pathData="{path_data}"/>
+              </vector>'''
+
+              (drawable / f"{resource}.xml").write_text(vector)
+
+          for name, (resource, _) in icons.items():
+              alias = ET.SubElement(
+                  application,
+                  "activity-alias",
+                  {
+                      android + "name": f".MainActivity{name}",
+                      android + "targetActivity": ".MainActivity",
+                      android + "enabled": "true" if name == "Default" else "false",
+                      android + "exported": "true",
+                      android + "icon": f"@drawable/{resource}",
+                      android + "label": "Consist",
+                  },
+              )
+
+              intent_filter = ET.SubElement(alias, "intent-filter")
+              ET.SubElement(
+                  intent_filter,
+                  "action",
+                  {android + "name": "android.intent.action.MAIN"},
+              )
+              ET.SubElement(
+                  intent_filter,
+                  "category",
+                  {android + "name": "android.intent.category.LAUNCHER"},
+              )
+
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+
+          print("App icon switching configured.")
+          PY
 
       - name: Configure Android notifications
         run: |
