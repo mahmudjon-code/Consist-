@@ -183,6 +183,71 @@ class SettingsScreen extends ConsumerWidget {
           ),
 
           const SizedBox(height: 32),
+          _sectionTitle(context, 'Уведомления'),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Ежедневное напоминание'),
+            subtitle: const Text(
+              'Напоминать проверить планы и задачи',
+            ),
+            value: settings.notificationsEnabled,
+            onChanged: (enabled) async {
+              final success =
+                  await notifier.setNotificationsEnabled(enabled);
+
+              if (!context.mounted || success) return;
+
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Разреши уведомления для Consist в настройках Android.',
+                  ),
+                ),
+              );
+            },
+          ),
+          const Divider(height: 1),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.access_time),
+            title: const Text('Время напоминания'),
+            subtitle: Text(
+              TimeOfDay(
+                hour: settings.notificationHour,
+                minute: settings.notificationMinute,
+              ).format(context),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              final picked = await showTimePicker(
+                context: context,
+                initialTime: TimeOfDay(
+                  hour: settings.notificationHour,
+                  minute: settings.notificationMinute,
+                ),
+              );
+
+              if (picked == null || !context.mounted) return;
+
+              final success = await notifier.setNotificationTime(
+                hour: picked.hour,
+                minute: picked.minute,
+              );
+
+              if (!context.mounted || success) return;
+
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Не удалось включить напоминание. Проверь разрешения Android.',
+                  ),
+                ),
+              );
+            },
+          ),
+
+          const SizedBox(height: 32),
           _sectionTitle(context, 'Данные'),
           const SizedBox(height: 8),
           ListTile(
