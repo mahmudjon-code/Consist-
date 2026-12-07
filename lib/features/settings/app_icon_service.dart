@@ -24,18 +24,22 @@ class AppIconService {
     }
   }
 
-  static Future<bool> setAppIcon(String iconId) async {
-    if (!iconIds.contains(iconId)) return false;
+  static Future<String> setAppIcon(String iconId) async {
+    if (!iconIds.contains(iconId)) {
+      return 'Invalid icon ID: $iconId';
+    }
 
     try {
-      final result = await _channel.invokeMethod<bool>(
+      final result = await _channel.invokeMethod<String>(
         'setAppIcon',
         {'iconId': iconId},
       );
 
-      return result ?? false;
-    } on PlatformException {
-      return false;
+      return result ?? 'Unknown Android error';
+    } on PlatformException catch (e) {
+      return '${e.code}: ${e.message}';
+    } catch (e) {
+      return e.toString();
     }
   }
 }
