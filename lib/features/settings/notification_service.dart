@@ -84,6 +84,8 @@ class NotificationService {
       'Проверь свои задачи и планы на день.',
       scheduledDate,
       details,
+      uiLocalNotificationDateInterpretation:
+          UILocalNotificationDateInterpretation.absoluteTime,
       androidScheduleMode:
           AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.time,
