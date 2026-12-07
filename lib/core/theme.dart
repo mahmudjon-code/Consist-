@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+Import 'package:flutter/material.dart';
 
 class Accent {
   const Accent(this.id, this.color, this.onColor);
@@ -19,6 +19,16 @@ const accents = <Accent>[
   Accent('orange', Color(0xFFFF914D), Color(0xFF351605)),
   Accent('rose', Color(0xFFF267A5), Colors.white),
   Accent('coral', Color(0xFFFF756B), Color(0xFF35100D)),
+  Accent('malachite', Color(0xFF008F6B), Colors.white),
+  Accent('carmine', Color(0xFF960018), Colors.white),
+  Accent('periwinkle', Color(0xFF8E9BFF), Color(0xFF171A3A)),
+  Accent('emerald', Color(0xFF046B45), Colors.white),
+  Accent('indigo', Color(0xFF4B0082), Colors.white),
+  Accent('saffron', Color(0xFFF4C430), Color(0xFF302300)),
+  Accent('magenta', Color(0xFFD000A8), Colors.white),
+  Accent('terracotta', Color(0xFFC65D3A), Colors.white),
+  Accent('burgundy', Color(0xFF800020), Colors.white),
+  Accent('slate', Color(0xFF52677F), Colors.white),
 ];
 
 Accent accentById(String id) =>
