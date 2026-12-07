@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import 'app_icon_service.dart';
@@ -17,7 +16,7 @@ class _AppIconSettingsScreenState
   bool _loading = true;
   bool _changing = false;
 
-  final List<Map<String, dynamic>> _icons = [
+  final List> _icons = [
     {'id': 'default', 'name': 'Original', 'icon': Icons.auto_awesome},
     {'id': 'orbit', 'name': 'Orbit', 'icon': Icons.blur_circular},
     {'id': 'focus', 'name': 'Focus', 'icon': Icons.center_focus_strong},
@@ -48,24 +47,38 @@ class _AppIconSettingsScreenState
 
     setState(() => _changing = true);
 
-    final success = await AppIconService.setAppIcon(id);
+    final result = await AppIconService.setAppIcon(id);
 
     if (!mounted) return;
 
     setState(() {
-      if (success) _selectedIcon = id;
+      if (result == 'OK') {
+        _selectedIcon = id;
+      }
       _changing = false;
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          success
-              ? 'Иконка приложения изменена.'
-              : 'Не удалось изменить иконку.',
+    if (result == 'OK') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Иконка приложения изменена.'),
         ),
-      ),
-    );
+      );
+    } else {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Ошибка смены иконки'),
+          content: SelectableText(result),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Закрыть'),
+            ),
+          ],
+        ),
+      );
+    }
   }
 
   @override
