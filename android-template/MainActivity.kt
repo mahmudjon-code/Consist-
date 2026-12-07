@@ -2,6 +2,8 @@ package com.mahmudjon.consist
 
 import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.util.Log
+import android.widget.Toast
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -83,6 +85,14 @@ class MainActivity : FlutterActivity() {
 
             true
         } catch (e: Exception) {
+            Log.e("ConsistAppIcon", "Icon switching failed", e)
+
+            Toast.makeText(
+                this,
+                "Ошибка смены иконки: ${e.message}",
+                Toast.LENGTH_LONG
+            ).show()
+
             false
         }
     }
