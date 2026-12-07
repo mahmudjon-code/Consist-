@@ -9,7 +9,6 @@ import 'package:sqflite/sqflite.dart';
 import '../../core/theme.dart';
 import '../../data/app_database.dart';
 import '../../data/settings_repository.dart';
-import '../settings/settings_provider.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -651,20 +650,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Не удалось сохранить настройку: $e'),
-        ),
-      );
-    }
-  }
-
-  Future<void> _selectAccent(String id) async {
-    try {
-      await ref.read(settingsProvider.notifier).setAccent(id);
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Не удалось изменить цвет: $e'),
         ),
       );
     }
