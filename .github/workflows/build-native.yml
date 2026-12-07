@@ -153,8 +153,8 @@ jobs:
                   application,
                   "activity-alias",
                   {
-                      android + "name": f".MainActivity{name}",
-                      android + "targetActivity": ".MainActivity",
+                      android + "name": f"com.mahmudjon.consist.MainActivity{name}",
+                      android + "targetActivity": "com.mahmudjon.consist.MainActivity",
                       android + "enabled": "true" if name == "Default" else "false",
                       android + "exported": "true",
                       android + "icon": f"@drawable/{resource}",
