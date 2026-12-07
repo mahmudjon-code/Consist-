@@ -7,6 +7,7 @@ import '../settings/settings_provider.dart';
 import 'today_provider.dart';
 import 'today_repository.dart';
 import 'focus_timer_sheet.dart';
+import 'tomorrow_plan_screen.dart';
 
 const _green = Color(0xFF34D399);
 
@@ -108,7 +109,28 @@ class TodayScreen extends ConsumerWidget {
                   fontSize: 13,
                 ),
               ),
-              const SizedBox(height: 28),
+                            const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const TomorrowPlanScreen(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.event_available_outlined),
+                  label: const Text('План на завтра'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
               Text(
                 '${data.percent}%',
                 style: TextStyle(
