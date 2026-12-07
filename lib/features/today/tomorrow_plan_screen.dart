@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../settings/quick_tasks_repository.dart';
 import 'today_repository.dart';
 import 'tomorrow_plan_repository.dart';
 
@@ -13,6 +14,7 @@ class TomorrowPlanScreen extends StatefulWidget {
 
 class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
   final _repository = TomorrowPlanRepository();
+  final _quickTasksRepository = QuickTasksRepository();
 
   List<TodayTask> _tasks = [];
   bool _loading = true;
@@ -105,6 +107,15 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: _addQuickTask,
+                    icon: const Icon(Icons.flash_on_outlined),
+                    label: const Text('Добавить быструю задачу'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 48),
+                    ),
+                  ),
                   const SizedBox(height: 24),
                   if (_tasks.isEmpty)
                     Container(
@@ -194,6 +205,69 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _addQuickTask() async {
+    try {
+      final quickTasks = await _quickTasksRepository.loadAll();
+
+      if (!mounted) return;
+
+      if (quickTasks.isEmpty) {
+        _message('Список быстрых задач пуст.');
+        return;
+      }
+
+      final selected = await showModalBottomSheet<QuickTask>(
+        context: context,
+        builder: (context) {
+          return SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.all(16),
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text(
+                    'Выбери быструю задачу',
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                ...quickTasks.map(
+                  (task) => ListTile(
+                    leading: const Icon(Icons.flash_on_outlined),
+                    title: Text(task.title),
+                    subtitle: Text('${task.minutes} минут'),
+                    onTap: () => Navigator.pop(context, task),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+
+      if (selected == null || !mounted) return;
+
+      await _repository.addTask(
+        date: _date,
+        title: selected.title,
+        category: selected.category,
+        difficulty: selected.difficulty,
+        minutes: selected.minutes,
+      );
+
+      await _load();
+
+      if (mounted) {
+        _message('Задача добавлена в план на завтра.');
+      }
+    } catch (error) {
+      _message('Не удалось добавить задачу: $error');
+    }
   }
 
   Future<void> _editTask({TodayTask? task}) async {
