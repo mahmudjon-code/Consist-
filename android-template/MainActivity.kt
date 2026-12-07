@@ -38,7 +38,7 @@ class MainActivity : FlutterActivity() {
                     val iconId = call.argument<String>("iconId")
 
                     if (iconId == null || !aliases.containsKey(iconId)) {
-                        result.success(false)
+                        result.success("Invalid iconId")
                     } else {
                         result.success(setAppIcon(iconId))
                     }
@@ -65,7 +65,7 @@ class MainActivity : FlutterActivity() {
         return "default"
     }
 
-    private fun setAppIcon(iconId: String): Boolean {
+    private fun setAppIcon(iconId: String): String {
         return try {
             val manager = packageManager
 
@@ -83,17 +83,11 @@ class MainActivity : FlutterActivity() {
                 )
             }
 
-            true
+            "OK"
         } catch (e: Exception) {
             Log.e("ConsistAppIcon", "Icon switching failed", e)
 
-            Toast.makeText(
-                this,
-                "Ошибка смены иконки: ${e.message}",
-                Toast.LENGTH_LONG
-            ).show()
-
-            false
+            "${e.javaClass.simpleName}: ${e.message}"
         }
     }
 }
