@@ -133,7 +133,7 @@ jobs:
           for name, (resource, color) in icons.items():
               path_data = shapes[name]
 
-              vector = f'''<vector xmlns="http://schemas.android.com/apk/res/android"
+              vector = f'''<vector xmlns:android="http://schemas.android.com/apk/res/android"
                   android:width="108dp"
                   android:height="108dp"
                   android:viewportWidth="108"
