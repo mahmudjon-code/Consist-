@@ -1,4 +1,4 @@
-Name: Build Consist Native APK
+name: Build Consist Native APK
 
 on:
   push:
