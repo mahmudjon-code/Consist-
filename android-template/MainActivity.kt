@@ -68,36 +68,38 @@ class MainActivity : FlutterActivity() {
     private fun setAppIcon(iconId: String): String {
         return try {
             val manager = packageManager
+            val selectedClass = aliases[iconId]
+                ?: return "Invalid icon ID: $iconId"
 
-            if (!aliases.containsKey(iconId)) {
-                return "Invalid icon ID: $iconId"
-            }
+            // 1. Сначала включаем новую иконку.
+            manager.setComponentEnabledSetting(
+                ComponentName(this, selectedClass),
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP
+            )
 
+            // 2. Затем отключаем остальные иконки.
             for ((id, className) in aliases) {
-                val component = ComponentName(this, className)
+                if (id == iconId) continue
 
                 manager.setComponentEnabledSetting(
-                    component,
-                    if (id == iconId) {
-                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                    } else {
-                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                    },
+                    ComponentName(this, className),
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                     PackageManager.DONT_KILL_APP
                 )
             }
 
+            // 3. Проверяем результат.
             val enabledIcons = aliases.filter { (_, className) ->
-                val component = ComponentName(this, className)
-
-                manager.getComponentEnabledSetting(component) ==
-                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                manager.getComponentEnabledSetting(
+                    ComponentName(this, className)
+                ) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
             }.keys
 
             if (enabledIcons.size == 1 && enabledIcons.contains(iconId)) {
                 "OK"
             } else {
-                "VERIFY_FAILED: requested=$iconId, enabled=${enabledIcons.joinToString()}"
+                "VERIFY_FAILED: ${enabledIcons.joinToString()}"
             }
 
         } catch (e: Exception) {
