@@ -1,4 +1,4 @@
-name: Build Consist Native APK
+Name: Build Consist Native APK
 
 on:
   push:
@@ -160,6 +160,52 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Set plugin Android compile SDK to 36
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          roots = [
+              Path("android"),
+              Path.home() / ".pub-cache" / "hosted" / "pub.dev",
+          ]
+
+          patterns = [
+              r"(?m)^(\s*compileSdkVersion\s*=?\s*)(?:\d+|flutter\.compileSdkVersion)\s*$",
+              r"(?m)^(\s*compileSdk\s*=\s*)(?:\d+|flutter\.compileSdkVersion)\s*$",
+              r"(?m)^(\s*compileSdk\s+)(?:\d+|flutter\.compileSdkVersion)\s*$",
+          ]
+
+          changed = []
+
+          for root in roots:
+              if not root.exists():
+                  continue
+
+              for gradle_file in root.rglob("build.gradle*"):
+                  content = gradle_file.read_text(errors="ignore")
+                  updated = content
+
+                  for pattern in patterns:
+                      updated = re.sub(
+                          pattern,
+                          lambda match: match.group(1) + "36",
+                          updated
+                      )
+
+                  if updated != content:
+                      gradle_file.write_text(updated)
+                      changed.append(str(gradle_file))
+
+          if not changed:
+              raise SystemExit("No Android Gradle compileSdk settings were changed")
+
+          print("Updated Android compileSdk to 36:")
+          for path in changed:
+              print(path)
+          PY
 
       - name: Generate app icons
         run: dart run flutter_launcher_icons
