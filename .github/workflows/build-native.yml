@@ -53,6 +53,107 @@ jobs:
           rm -rf assets
           cp -a /tmp/consist_assets_backup assets
 
+      - name: Configure Android notifications
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+
+          if not manifest.exists():
+              raise SystemExit("AndroidManifest.xml not found")
+
+          ET.register_namespace(
+              "android",
+              "http://schemas.android.com/apk/res/android"
+          )
+
+          android = "{http://schemas.android.com/apk/res/android}"
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+
+          permissions = [
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.RECEIVE_BOOT_COMPLETED",
+          ]
+
+          existing = {
+              item.get(android + "name")
+              for item in root.findall("uses-permission")
+          }
+
+          for permission in permissions:
+              if permission not in existing:
+                  ET.SubElement(
+                      root,
+                      "uses-permission",
+                      {android + "name": permission}
+                  )
+
+          application = root.find("application")
+
+          if application is None:
+              raise SystemExit("Application element not found")
+
+          receivers = {
+              item.get(android + "name")
+              for item in application.findall("receiver")
+          }
+
+          receiver = (
+              "com.dexterous.flutterlocalnotifications."
+              "ScheduledNotificationReceiver"
+          )
+
+          if receiver not in receivers:
+              ET.SubElement(
+                  application,
+                  "receiver",
+                  {
+                      android + "name": receiver,
+                      android + "exported": "false",
+                  }
+              )
+
+          boot_receiver = (
+              "com.dexterous.flutterlocalnotifications."
+              "ScheduledNotificationBootReceiver"
+          )
+
+          if boot_receiver not in receivers:
+              item = ET.SubElement(
+                  application,
+                  "receiver",
+                  {
+                      android + "name": boot_receiver,
+                      android + "exported": "false",
+                  }
+              )
+
+              intent_filter = ET.SubElement(item, "intent-filter")
+
+              for action in [
+                  "android.intent.action.BOOT_COMPLETED",
+                  "android.intent.action.MY_PACKAGE_REPLACED",
+                  "android.intent.action.QUICKBOOT_POWERON",
+                  "com.htc.intent.action.QUICKBOOT_POWERON",
+              ]:
+                  ET.SubElement(
+                      intent_filter,
+                      "action",
+                      {android + "name": action}
+                  )
+
+          tree.write(
+              manifest,
+              encoding="utf-8",
+              xml_declaration=True
+          )
+
+          print("Android notification configuration completed.")
+          PY
+
       - name: Enable Android Core Library Desugaring
         run: |
           python3 - <<'PY'
