@@ -19,6 +19,16 @@ class AccentSettingsScreen extends ConsumerWidget {
     'orange': 'Оранжевый',
     'rose': 'Розовый',
     'coral': 'Коралловый',
+        'malachite': 'Малахитовый',
+    'carmine': 'Кармин',
+    'periwinkle': 'Барвинок',
+    'emerald': 'Изумрудный',
+    'indigo': 'Индиго',
+    'saffron': 'Шафрановый',
+    'magenta': 'Маджента',
+    'terracotta': 'Терракотовый',
+    'burgundy': 'Бургундия',
+    'slate': 'Сланцевый',
   };
 
   @override
