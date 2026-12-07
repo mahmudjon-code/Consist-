@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import 'today_repository.dart';
@@ -166,8 +165,8 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(
-            '${_categories[task.category.clamp(0, 5)]} · '
-            '${_difficulties[task.difficulty.clamp(0, 3)]} · '
+            '${_categories[task.category.clamp(0, 5).toInt()]} · '
+            '${_difficulties[task.difficulty.clamp(0, 3).toInt()]} · '
             '${task.minutes} мин',
             style: TextStyle(
               color: theme.colorScheme.onSurfaceVariant,
