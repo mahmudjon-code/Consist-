@@ -1,4 +1,4 @@
-import 'dart:io';
+Import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1338,9 +1338,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Widget _profileSettings() {
-    final settings = ref.watch(settingsProvider).valueOrNull;
-    final selectedAccent = settings?.accent ?? 'violet';
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1349,92 +1346,26 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           subtitle: 'Персонализация и отображение данных',
         ),
         _panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Цвет оформления',
-                style: TextStyle(
-                  color: _text,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
-                ),
+          child: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _showStatistics,
+            activeColor: _accent,
+            title: Text(
+              'Показывать статистику',
+              style: TextStyle(
+                color: _text,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
               ),
-              const SizedBox(height: 5),
-              Text(
-                'Цвет применяется ко всему приложению.',
-                style: TextStyle(
-                  color: _muted,
-                  fontSize: 10,
-                ),
+            ),
+            subtitle: Text(
+              'Скрывает или показывает блок общей статистики.',
+              style: TextStyle(
+                color: _muted,
+                fontSize: 10,
               ),
-              const SizedBox(height: 15),
-              Wrap(
-                spacing: 13,
-                runSpacing: 13,
-                children: [
-                  for (final item in accents)
-                    GestureDetector(
-                      onTap: () => _selectAccent(item.id),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
-                        width: 37,
-                        height: 37,
-                        decoration: BoxDecoration(
-                          color: item.color,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: selectedAccent == item.id
-                                ? _text
-                                : Colors.transparent,
-                            width: 3,
-                          ),
-                          boxShadow: selectedAccent == item.id
-                              ? [
-                                  BoxShadow(
-                                    color: item.color.withOpacity(0.35),
-                                    blurRadius: 8,
-                                    spreadRadius: 1,
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: selectedAccent == item.id
-                            ? Icon(
-                                Icons.check,
-                                color: item.onColor,
-                                size: 19,
-                              )
-                            : null,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Divider(color: _border, height: 1),
-              const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _showStatistics,
-                activeColor: _accent,
-                title: Text(
-                  'Показывать статистику',
-                  style: TextStyle(
-                    color: _text,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                subtitle: Text(
-                  'Скрывает или показывает блок общей статистики.',
-                  style: TextStyle(
-                    color: _muted,
-                    fontSize: 10,
-                  ),
-                ),
-                onChanged: _toggleStatistics,
-              ),
-            ],
+            ),
+            onChanged: _toggleStatistics,
           ),
         ),
       ],
@@ -1610,4 +1541,3 @@ class _ProfileStats {
   final String bestPercentDate;
   final int perfectDays;
 }
-
