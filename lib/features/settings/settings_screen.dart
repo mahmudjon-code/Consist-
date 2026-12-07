@@ -6,7 +6,7 @@ import '../../core/theme.dart';
 import '../../data/app_database.dart';
 import '../today/today_provider.dart';
 import 'accent_settings_screen.dart';
-import 'app_icon_settings.dart';
+import 'app_icon_settings_screen.dart';
 import 'backup_service.dart';
 import 'quick_tasks_provider.dart';
 import 'quick_tasks_screen.dart';
@@ -67,9 +67,20 @@ class SettingsScreen extends ConsumerWidget {
           ),
 
           const SizedBox(height: 28),
-          _sectionTitle(context, 'Иконка приложения'),
-          const SizedBox(height: 8),
-          const AppIconSettings(),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.apps),
+            title: const Text('Иконка приложения'),
+            subtitle: const Text('Выбрать внешний вид приложения'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AppIconSettingsScreen(),
+                ),
+              );
+            },
+          ),
 
           const SizedBox(height: 28),
           Text(
