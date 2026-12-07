@@ -13,12 +13,12 @@ class MainActivity : FlutterActivity() {
     private val channelName = "com.mahmudjon.consist/app_icon"
 
     private val aliases = mapOf(
-        "default" to "$packageName.MainActivityDefault",
-        "orbit" to "$packageName.MainActivityOrbit",
-        "focus" to "$packageName.MainActivityFocus",
-        "wave" to "$packageName.MainActivityWave",
-        "spark" to "$packageName.MainActivitySpark",
-        "mono" to "$packageName.MainActivityMono"
+        "default" to "com.mahmudjon.consist.MainActivityDefault",
+        "orbit" to "com.mahmudjon.consist.MainActivityOrbit",
+        "focus" to "com.mahmudjon.consist.MainActivityFocus",
+        "wave" to "com.mahmudjon.consist.MainActivityWave",
+        "spark" to "com.mahmudjon.consist.MainActivitySpark",
+        "mono" to "com.mahmudjon.consist.MainActivityMono"
     )
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
