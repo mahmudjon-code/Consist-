@@ -69,6 +69,10 @@ class MainActivity : FlutterActivity() {
         return try {
             val manager = packageManager
 
+            if (!aliases.containsKey(iconId)) {
+                return "Invalid icon ID: $iconId"
+            }
+
             for ((id, className) in aliases) {
                 val component = ComponentName(this, className)
 
@@ -83,10 +87,21 @@ class MainActivity : FlutterActivity() {
                 )
             }
 
-            "OK"
+            val enabledIcons = aliases.filter { (_, className) ->
+                val component = ComponentName(this, className)
+
+                manager.getComponentEnabledSetting(component) ==
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            }.keys
+
+            if (enabledIcons.size == 1 && enabledIcons.contains(iconId)) {
+                "OK"
+            } else {
+                "VERIFY_FAILED: requested=$iconId, enabled=${enabledIcons.joinToString()}"
+            }
+
         } catch (e: Exception) {
             Log.e("ConsistAppIcon", "Icon switching failed", e)
-
             "${e.javaClass.simpleName}: ${e.message}"
         }
     }
