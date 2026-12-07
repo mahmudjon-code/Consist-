@@ -1,6 +1,8 @@
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/settings_repository.dart';
+import 'notification_service.dart';
 
 class SettingsState {
   const SettingsState({
@@ -10,6 +12,9 @@ class SettingsState {
     required this.focusWorkMinutes,
     required this.focusBreakMinutes,
     required this.autoCarryTasks,
+    required this.notificationsEnabled,
+    required this.notificationHour,
+    required this.notificationMinute,
   });
 
   final String accent;
@@ -20,6 +25,10 @@ class SettingsState {
   final int focusBreakMinutes;
   final bool autoCarryTasks;
 
+  final bool notificationsEnabled;
+  final int notificationHour;
+  final int notificationMinute;
+
   SettingsState copyWith({
     String? accent,
     String? theme,
@@ -27,6 +36,9 @@ class SettingsState {
     int? focusWorkMinutes,
     int? focusBreakMinutes,
     bool? autoCarryTasks,
+    bool? notificationsEnabled,
+    int? notificationHour,
+    int? notificationMinute,
   }) {
     return SettingsState(
       accent: accent ?? this.accent,
@@ -37,6 +49,12 @@ class SettingsState {
       focusBreakMinutes:
           focusBreakMinutes ?? this.focusBreakMinutes,
       autoCarryTasks: autoCarryTasks ?? this.autoCarryTasks,
+      notificationsEnabled:
+          notificationsEnabled ?? this.notificationsEnabled,
+      notificationHour:
+          notificationHour ?? this.notificationHour,
+      notificationMinute:
+          notificationMinute ?? this.notificationMinute,
     );
   }
 }
@@ -57,6 +75,12 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
       focusBreakMinutes:
           _readInt(m['focus_break_minutes'], 5, 1, 60),
       autoCarryTasks: m['auto_carry_tasks'] == 'true',
+      notificationsEnabled:
+          m['notifications_enabled'] == 'true',
+      notificationHour:
+          _readInt(m['notification_hour'], 8, 0, 23),
+      notificationMinute:
+          _readInt(m['notification_minute'], 0, 0, 59),
     );
   }
 
@@ -135,6 +159,81 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
       enabled.toString(),
       (s) => s.copyWith(autoCarryTasks: enabled),
     );
+  }
+
+  Future<bool> setNotificationsEnabled(bool enabled) async {
+    if (enabled) {
+      final current = state.valueOrNull;
+      if (current == null) return false;
+
+      final scheduled =
+          await NotificationService.scheduleDailyReminder(
+        hour: current.notificationHour,
+        minute: current.notificationMinute,
+      );
+
+      if (!scheduled) return false;
+
+      await _save(
+        'notifications_enabled',
+        'true',
+        (s) => s.copyWith(notificationsEnabled: true),
+      );
+
+      return true;
+    }
+
+    await NotificationService.cancelDailyReminder();
+
+    await _save(
+      'notifications_enabled',
+      'false',
+      (s) => s.copyWith(notificationsEnabled: false),
+    );
+
+    return true;
+  }
+
+  Future<bool> setNotificationTime({
+    required int hour,
+    required int minute,
+  }) async {
+    final safeHour = hour.clamp(0, 23);
+    final safeMinute = minute.clamp(0, 59);
+
+    await _repo.set('notification_hour', safeHour.toString());
+    await _repo.set('notification_minute', safeMinute.toString());
+
+    final current = state.valueOrNull;
+
+    if (current != null) {
+      state = AsyncData(
+        current.copyWith(
+          notificationHour: safeHour,
+          notificationMinute: safeMinute,
+        ),
+      );
+
+      if (current.notificationsEnabled) {
+        final scheduled =
+            await NotificationService.scheduleDailyReminder(
+          hour: safeHour,
+          minute: safeMinute,
+        );
+
+        if (!scheduled) {
+          await _repo.set('notifications_enabled', 'false');
+          state = AsyncData(
+            state.valueOrNull!.copyWith(
+              notificationsEnabled: false,
+            ),
+          );
+          return false;
+        }
+      }
+    }
+
+    return true;
   }
 }
 
