@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+Import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../data/app_database.dart';
 import '../today/today_provider.dart';
+import 'accent_settings_screen.dart';
 import 'app_icon_settings.dart';
 import 'backup_service.dart';
 import 'quick_tasks_provider.dart';
@@ -32,51 +33,37 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            s.accent,
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 16,
-            runSpacing: 16,
-            children: [
-              for (final a in accents)
-                GestureDetector(
-                  onTap: () => notifier.setAccent(a.id),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: a.color,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: settings.accent == a.id
-                            ? scheme.onSurface
-                            : Colors.transparent,
-                        width: 3,
-                      ),
-                      boxShadow: settings.accent == a.id
-                          ? [
-                              BoxShadow(
-                                color: a.color.withOpacity(0.35),
-                                blurRadius: 10,
-                                spreadRadius: 2,
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: settings.accent == a.id
-                        ? Icon(
-                            Icons.check,
-                            color: a.onColor,
-                            size: 22,
-                          )
-                        : null,
-                  ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: accentById(settings.accent).color,
+                shape: BoxShape.circle,
+              ),
+            ),
+            title: Text(s.accent),
+            subtitle: Text({
+              'violet': 'Фиолетовый',
+              'blue': 'Синий',
+              'teal': 'Бирюзовый',
+              'mint': 'Мятный',
+              'lime': 'Лаймовый',
+              'cyan': 'Голубой',
+              'gold': 'Золотой',
+              'orange': 'Оранжевый',
+              'rose': 'Розовый',
+              'coral': 'Коралловый',
+            }[settings.accent] ?? 'Фиолетовый'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AccentSettingsScreen(),
                 ),
-            ],
+              );
+            },
           ),
 
           const SizedBox(height: 28),
