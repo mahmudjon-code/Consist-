@@ -1,0 +1,221 @@
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:sqflite/sqflite.dart';
+
+import '../../data/app_database.dart';
+
+class BackupService {
+  static const String _format = 'consist_backup';
+  static const int _formatVersion = 1;
+
+  // All application data tables.
+  static const List<String> _tables = [
+    'settings',
+    'profile',
+    'days',
+    'day_tasks',
+    'task_templates',
+    'quick_tasks',
+    'carry_queue',
+    'habits',
+    'habit_log',
+    'sport_exercises',
+    'sport_entries',
+    'focus_sessions',
+    'runtime_state',
+    'weekly_goals',
+    'achievements',
+    'app_meta',
+  ];
+
+  // Delete child records before their parent records.
+  static const List<String> _deleteOrder = [
+    'day_tasks',
+    'habit_log',
+    'sport_entries',
+    'days',
+    'habits',
+    'sport_exercises',
+    'settings',
+    'profile',
+    'task_templates',
+    'quick_tasks',
+    'carry_queue',
+    'focus_sessions',
+    'runtime_state',
+    'weekly_goals',
+    'achievements',
+    'app_meta',
+  ];
+
+  // Insert parent records before child records.
+  static const List<String> _insertOrder = [
+    'settings',
+    'profile',
+    'days',
+    'task_templates',
+    'quick_tasks',
+    'carry_queue',
+    'habits',
+    'sport_exercises',
+    'focus_sessions',
+    'runtime_state',
+    'weekly_goals',
+    'achievements',
+    'app_meta',
+    'day_tasks',
+    'habit_log',
+    'sport_entries',
+  ];
+
+  /// Creates a JSON backup containing all application tables.
+  ///
+  /// Returns the saved file path, or null if the user cancels.
+  static Future<String?> createBackup() async {
+    final db = await AppDatabase.instance.database;
+
+    final Map<String, dynamic> data = {};
+
+    for (final table in _tables) {
+      data[table] = await db.query(table);
+    }
+
+    final backup = <String, dynamic>{
+      'format': _format,
+      'formatVersion': _formatVersion,
+      'schemaVersion': AppDatabase.schemaVersion,
+      'exportedAt': DateTime.now().toUtc().toIso8601String(),
+      'data': data,
+    };
+
+    final jsonString = const JsonEncoder.withIndent('  ')
+        .convert(backup);
+
+    final bytes = Uint8List.fromList(
+      utf8.encode(jsonString),
+    );
+
+    return FilePicker.platform.saveFile(
+      dialogTitle: 'Сохранить резервную копию Consist',
+      fileName:
+          'consist_backup_${DateTime.now().toIso8601String().replaceAll(':', '-')}.json',
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+      bytes: bytes,
+    );
+  }
+
+  /// Restores data from a previously created JSON backup.
+  ///
+  /// Returns false if the user cancels file selection.
+  /// All database changes happen inside one transaction.
+  static Future<bool> restoreBackup() async {
+    final result = await FilePicker.platform.pickFiles(
+      dialogTitle: 'Выбрать резервную копию Consist',
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+      withData: true,
+      allowMultiple: false,
+    );
+
+    if (result == null || result.files.isEmpty) {
+      return false;
+    }
+
+    final bytes = result.files.single.bytes;
+
+    if (bytes == null || bytes.isEmpty) {
+      throw Exception('Не удалось прочитать файл резервной копии.');
+    }
+
+    final dynamic decoded;
+
+    try {
+      decoded = jsonDecode(utf8.decode(bytes));
+    } catch (_) {
+      throw Exception('Файл не является корректным JSON.');
+    }
+
+    if (decoded is! Map) {
+      throw Exception('Неверный формат резервной копии.');
+    }
+
+    final backup = Map<String, dynamic>.from(decoded);
+
+    if (backup['format'] != _format) {
+      throw Exception('Это не резервная копия Consist.');
+    }
+
+    if (backup['formatVersion'] != _formatVersion) {
+      throw Exception('Версия формата резервной копии не поддерживается.');
+    }
+
+    if (backup['schemaVersion'] != AppDatabase.schemaVersion) {
+      throw Exception(
+        'Версия базы данных в копии не совпадает '
+        'с текущей версией приложения.',
+      );
+    }
+
+    final rawData = backup['data'];
+
+    if (rawData is! Map) {
+      throw Exception('В резервной копии отсутствуют данные.');
+    }
+
+    final data = Map<String, dynamic>.from(rawData);
+
+    // Validate every table and every row before changing the database.
+    final Map<String, List<Map<String, dynamic>>> validatedData = {};
+
+    for (final table in _tables) {
+      final rawRows = data[table];
+
+      if (rawRows is! List) {
+        throw Exception(
+          'В резервной копии отсутствует таблица: $table',
+        );
+      }
+
+      final rows = <Map<String, dynamic>>[];
+
+      for (final rawRow in rawRows) {
+        if (rawRow is! Map) {
+          throw Exception(
+            'Некорректная запись в таблице $table.',
+          );
+        }
+
+        rows.add(Map<String, dynamic>.from(rawRow));
+      }
+
+      validatedData[table] = rows;
+    }
+
+    final db = await AppDatabase.instance.database;
+
+    // If any insert fails, SQLite rolls back the entire restore.
+    await db.transaction((txn) async {
+      for (final table in _deleteOrder) {
+        await txn.delete(table);
+      }
+
+      for (final table in _insertOrder) {
+        final rows = validatedData[table]!;
+
+        for (final row in rows) {
+          await txn.insert(
+            table,
+            row,
+            conflictAlgorithm: ConflictAlgorithm.abort,
+          );
+        }
+      }
+    });
+
+    return true;
+  }
+}
