@@ -1,10 +1,12 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../data/app_database.dart';
+import '../today/today_provider.dart';
+import 'backup_service.dart';
+import 'quick_tasks_provider.dart';
 import 'quick_tasks_screen.dart';
 import 'settings_provider.dart';
 
@@ -181,6 +183,26 @@ class SettingsScreen extends ConsumerWidget {
           ),
 
           const SizedBox(height: 32),
+          _sectionTitle(context, 'Данные'),
+          const SizedBox(height: 8),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.backup_outlined),
+            title: const Text('Создать резервную копию'),
+            subtitle: const Text('Сохранить все данные Consist в JSON-файл'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _createBackup(context),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.restore_outlined),
+            title: const Text('Восстановить данные'),
+            subtitle: const Text('Загрузить данные из резервной копии'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _restoreBackup(context, ref),
+          ),
+
+          const SizedBox(height: 32),
           Text(
             s.dbReady(AppDatabase.schemaVersion),
             style: TextStyle(
@@ -191,6 +213,85 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _createBackup(BuildContext context) async {
+    try {
+      final path = await BackupService.createBackup();
+
+      if (!context.mounted || path == null) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Резервная копия успешно сохранена.'),
+        ),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Ошибка создания копии: $error'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _restoreBackup(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Восстановить данные?'),
+        content: const Text(
+          'Текущие данные приложения будут заменены '
+          'данными из выбранной резервной копии. '
+          'Перед продолжением убедись, что у тебя есть '
+          'актуальная резервная копия.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Продолжить'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      final restored = await BackupService.restoreBackup();
+
+      if (!context.mounted || !restored) return;
+
+      ref.invalidate(settingsProvider);
+      ref.invalidate(todayProvider);
+      ref.invalidate(quickTasksProvider);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Данные восстановлены. Перезапусти приложение '
+            'для обновления всех экранов.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Ошибка восстановления: $error'),
+        ),
+      );
+    }
   }
 
   Widget _sectionTitle(BuildContext context, String title) {
