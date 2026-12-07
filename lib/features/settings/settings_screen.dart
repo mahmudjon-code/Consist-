@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+Import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../data/app_database.dart';
 import '../today/today_provider.dart';
+import 'app_icon_settings.dart';
 import 'backup_service.dart';
 import 'quick_tasks_provider.dart';
 import 'quick_tasks_screen.dart';
@@ -77,6 +78,11 @@ class SettingsScreen extends ConsumerWidget {
                 ),
             ],
           ),
+
+          const SizedBox(height: 28),
+          _sectionTitle(context, 'Иконка приложения'),
+          const SizedBox(height: 8),
+          const AppIconSettings(),
 
           const SizedBox(height: 28),
           Text(
