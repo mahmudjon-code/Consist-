@@ -16,7 +16,7 @@ class _AppIconSettingsScreenState
   bool _loading = true;
   bool _changing = false;
 
-  final List> _icons = [
+  final List<Map<String, Object>> _icons = [
     {'id': 'default', 'name': 'Original', 'icon': Icons.auto_awesome},
     {'id': 'orbit', 'name': 'Orbit', 'icon': Icons.blur_circular},
     {'id': 'focus', 'name': 'Focus', 'icon': Icons.center_focus_strong},
