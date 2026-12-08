@@ -1,4 +1,4 @@
-Import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 class Accent {
   const Accent(this.id, this.color, this.onColor);
