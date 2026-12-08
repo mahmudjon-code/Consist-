@@ -30,6 +30,13 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+    - assets/icon_aura.png
+    - assets/icon_cube.png
+    - assets/icon_lunar.png
+    - assets/icon_helix.png
+    - assets/icon_nova.png
+    - assets/icon_eclipse.png
+    - assets/icon_flow.png
 
 flutter_launcher_icons:
   android: true
