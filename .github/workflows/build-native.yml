@@ -147,8 +147,33 @@ jobs:
               </vector>'''
 
               (drawable / f"{resource}.xml").write_text(vector)
+          png_icons = {
+              "Aura": ("ic_consist_aura", "assets/icon_aura.png"),
+              "Cube": ("ic_consist_cube", "assets/icon_cube.png"),
+              "Lunar": ("ic_consist_lunar", "assets/icon_lunar.png"),
+              "Helix": ("ic_consist_helix", "assets/icon_helix.png"),
+              "Nova": ("ic_consist_nova", "assets/icon_nova.png"),
+              "Eclipse": ("ic_consist_eclipse", "assets/icon_eclipse.png"),
+              "Flow": ("ic_consist_flow", "assets/icon_flow.png"),
+          }
 
-          for name, (resource, _) in icons.items():
+          drawable_nodpi = Path("android/app/src/main/res/drawable-nodpi")
+          drawable_nodpi.mkdir(parents=True, exist_ok=True)
+
+          all_icons = {
+              name: resource
+              for name, (resource, _) in icons.items()
+          }
+
+          for name, (resource, asset_path) in png_icons.items():
+              source_image = Path(asset_path)
+              if not source_image.exists():
+                  raise SystemExit(f"Icon asset not found: {asset_path}")
+
+              shutil.copy2(source_image, drawable_nodpi / f"{resource}.png")
+              all_icons[name] = resource
+
+          for name, resource in all_icons.items():
               alias = ET.SubElement(
                   application,
                   "activity-alias",
