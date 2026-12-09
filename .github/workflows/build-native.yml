@@ -170,7 +170,16 @@ jobs:
               if not source_image.exists():
                   raise SystemExit(f"Icon asset not found: {asset_path}")
 
-              shutil.copy2(source_image, drawable_nodpi / f"{resource}.png")
+              image_extension = (
+                  "jpg"
+                  if source_image.read_bytes().startswith(b"\xff\xd8\xff")
+                  else "png"
+              )
+
+              shutil.copy2(
+                  source_image,
+                  drawable_nodpi / f"{resource}.{image_extension}"
+              )
               all_icons[name] = resource
 
           for name, resource in all_icons.items():
