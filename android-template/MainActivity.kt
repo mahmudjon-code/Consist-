@@ -88,12 +88,27 @@ class MainActivity : FlutterActivity() {
                 ?: return "Invalid icon ID: $iconId"
             val selectedComponent = ComponentName(this, selectedClass)
 
-            // Confirm that Android knows the requested launcher alias and its icon.
-            manager.getActivityInfo(
-                selectedComponent,
-                PackageManager.MATCH_DISABLED_COMPONENTS
+            // Read the installed package's activity declarations, including disabled aliases.
+            // This is more diagnostic than getActivityInfo(): it tells us whether the
+            // alias is actually present in the installed APK's PackageManager view.
+            val packageInfo = manager.getPackageInfo(
+                packageName,
+                PackageManager.PackageInfoFlags.of(
+                    (PackageManager.GET_ACTIVITIES or
+                        PackageManager.MATCH_DISABLED_COMPONENTS).toLong()
+                )
             )
-            manager.getActivityIcon(selectedComponent)
+
+            val declaredActivities = packageInfo.activities
+                ?.mapNotNull { it.name }
+                ?.toSet()
+                ?: emptySet()
+
+            if (!declaredActivities.contains(selectedClass)) {
+                return "ALIAS_NOT_FOUND_IN_INSTALLED_PACKAGE: $selectedClass. " +
+                    "Package: $packageName. " +
+                    "Declared activities: ${declaredActivities.sorted().joinToString()}"
+            }
 
             // Enable the new entry first, then disable every other entry.
             // This avoids a moment when the package has no launcher activity.
