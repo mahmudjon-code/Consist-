@@ -110,22 +110,40 @@ class MainActivity : FlutterActivity() {
                     "Declared activities: ${declaredActivities.sorted().joinToString()}"
             }
 
-            // Enable the new entry first, then disable every other entry.
-            // This avoids a moment when the package has no launcher activity.
-            manager.setComponentEnabledSetting(
-                selectedComponent,
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                PackageManager.DONT_KILL_APP
-            )
+            // Android 13+ can update all launcher aliases atomically.
+            // This avoids an intermediate package state with multiple or zero
+            // launcher entries, which can confuse some OEM launchers.
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                val changes = aliases.map { (id, className) ->
+                    PackageManager.ComponentEnabledSetting(
+                        ComponentName(this, className),
+                        if (id == iconId) {
+                            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                        } else {
+                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                        },
+                        PackageManager.DONT_KILL_APP
+                    )
+                }
 
-            for ((id, className) in aliases) {
-                if (id == iconId) continue
-
+                manager.setComponentEnabledSettings(changes)
+            } else {
+                // Compatibility path for Android 12 and older.
                 manager.setComponentEnabledSetting(
-                    ComponentName(this, className),
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    selectedComponent,
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
                     PackageManager.DONT_KILL_APP
                 )
+
+                for ((id, className) in aliases) {
+                    if (id == iconId) continue
+
+                    manager.setComponentEnabledSetting(
+                        ComponentName(this, className),
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP
+                    )
+                }
             }
 
             // Verify the persisted component states.
