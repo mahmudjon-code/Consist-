@@ -6,7 +6,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
-import '../../core/theme.dart';
 import '../../data/app_database.dart';
 import '../../data/settings_repository.dart';
 
