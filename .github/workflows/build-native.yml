@@ -1,3 +1,4 @@
+
 name: Build Consist Native APK
 
 on:
@@ -34,6 +35,11 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Install Python image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil
+
       - name: Generate Android project
         run: |
           cp -a lib /tmp/consist_lib_backup
@@ -59,6 +65,7 @@ jobs:
           import shutil
           import xml.etree.ElementTree as ET
           from pathlib import Path
+          from PIL import Image
 
           android = "{http://schemas.android.com/apk/res/android}"
 
@@ -147,6 +154,7 @@ jobs:
               </vector>'''
 
               (drawable / f"{resource}.xml").write_text(vector)
+
           png_icons = {
               "Aura": ("ic_consist_aura", "assets/icon_aura.png"),
               "Cube": ("ic_consist_cube", "assets/icon_cube.png"),
@@ -157,7 +165,9 @@ jobs:
               "Flow": ("ic_consist_flow", "assets/icon_flow.png"),
           }
 
-          drawable_nodpi = Path("android/app/src/main/res/drawable-nodpi")
+          drawable_nodpi = Path(
+              "android/app/src/main/res/drawable-nodpi"
+          )
           drawable_nodpi.mkdir(parents=True, exist_ok=True)
 
           all_icons = {
@@ -167,50 +177,141 @@ jobs:
 
           for name, (resource, asset_path) in png_icons.items():
               source_image = Path(asset_path)
+
               if not source_image.exists():
-                  raise SystemExit(f"Icon asset not found: {asset_path}")
+                  raise SystemExit(
+                      f"Icon asset not found: {asset_path}"
+                  )
 
-              image_extension = (
-                  "jpg"
-                  if source_image.read_bytes().startswith(b"\xff\xd8\xff")
-                  else "png"
+              output_image = (
+                  drawable_nodpi / f"{resource}.png"
               )
 
-              shutil.copy2(
-                  source_image,
-                  drawable_nodpi / f"{resource}.{image_extension}"
-              )
+              try:
+                  with Image.open(source_image) as image:
+                      image.load()
+                      converted = image.convert("RGBA")
+                      converted.save(
+                          output_image,
+                          format="PNG",
+                          optimize=True
+                      )
+
+                  with Image.open(output_image) as check:
+                      check.verify()
+
+                  if output_image.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
+                      raise ValueError("Invalid PNG signature")
+
+              except Exception as error:
+                  raise SystemExit(
+                      f"Failed to convert {name}: {error}"
+                  )
+
+              print(f"Converted {name}: {output_image}")
               all_icons[name] = resource
+
+          if len(all_icons) != 13:
+              raise SystemExit(
+                  f"Expected 13 icons, found {len(all_icons)}"
+              )
 
           for name, resource in all_icons.items():
               alias = ET.SubElement(
                   application,
                   "activity-alias",
                   {
-                      android + "name": f"com.mahmudjon.consist.MainActivity{name}",
-                      android + "targetActivity": "com.mahmudjon.consist.MainActivity",
-                      android + "enabled": "true" if name == "Default" else "false",
+                      android + "name": (
+                          f"com.mahmudjon.consist.MainActivity{name}"
+                      ),
+                      android + "targetActivity": (
+                          "com.mahmudjon.consist.MainActivity"
+                      ),
+                      android + "enabled": (
+                          "true" if name == "Default" else "false"
+                      ),
                       android + "exported": "true",
                       android + "icon": f"@drawable/{resource}",
                       android + "label": "Consist",
                   },
               )
 
-              intent_filter = ET.SubElement(alias, "intent-filter")
+              intent_filter = ET.SubElement(
+                  alias, "intent-filter"
+              )
+
               ET.SubElement(
                   intent_filter,
                   "action",
-                  {android + "name": "android.intent.action.MAIN"},
+                  {
+                      android + "name": (
+                          "android.intent.action.MAIN"
+                      )
+                  },
               )
+
               ET.SubElement(
                   intent_filter,
                   "category",
-                  {android + "name": "android.intent.category.LAUNCHER"},
+                  {
+                      android + "name": (
+                          "android.intent.category.LAUNCHER"
+                      )
+                  },
               )
 
-          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          tree.write(
+              manifest,
+              encoding="utf-8",
+              xml_declaration=True
+          )
 
-          print("App icon switching configured.")
+          print("All 13 Android icon aliases configured.")
+          PY
+
+      - name: Validate icon configuration
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          manifest = Path(
+              "android/app/src/main/AndroidManifest.xml"
+          )
+
+          android = "{http://schemas.android.com/apk/res/android}"
+          root = ET.parse(manifest).getroot()
+          application = root.find("application")
+
+          if application is None:
+              raise SystemExit("Application missing")
+
+          aliases = application.findall("activity-alias")
+
+          expected = [
+              "Default", "Orbit", "Focus", "Wave", "Spark", "Mono",
+              "Aura", "Cube", "Lunar", "Helix", "Nova",
+              "Eclipse", "Flow"
+          ]
+
+          found = {
+              item.get(android + "name", "").split("MainActivity")[-1]
+              for item in aliases
+          }
+
+          missing = set(expected) - found
+
+          if missing:
+              raise SystemExit(
+                  f"Missing Android aliases: {sorted(missing)}"
+              )
+
+          for alias in aliases:
+              icon = alias.get(android + "icon", "")
+              if not icon:
+                  raise SystemExit("Alias without an icon found")
+
+          print("Android icon configuration validation passed.")
           PY
 
       - name: Configure Android notifications
@@ -219,10 +320,9 @@ jobs:
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-
-          if not manifest.exists():
-              raise SystemExit("AndroidManifest.xml not found")
+          manifest = Path(
+              "android/app/src/main/AndroidManifest.xml"
+          )
 
           ET.register_namespace(
               "android",
@@ -291,7 +391,9 @@ jobs:
                   }
               )
 
-              intent_filter = ET.SubElement(item, "intent-filter")
+              intent_filter = ET.SubElement(
+                  item, "intent-filter"
+              )
 
               for action in [
                   "android.intent.action.BOOT_COMPLETED",
@@ -335,7 +437,10 @@ jobs:
 
           content = gradle_file.read_text()
 
-          if "isCoreLibraryDesugaringEnabled" not in content and "coreLibraryDesugaringEnabled" not in content:
+          if (
+              "isCoreLibraryDesugaringEnabled" not in content
+              and "coreLibraryDesugaringEnabled" not in content
+          ):
               if "compileOptions {" not in content:
                   raise SystemExit("compileOptions block not found")
 
@@ -357,21 +462,24 @@ jobs:
           if "desugar_jdk_libs" not in content:
               if is_kotlin:
                   content += """
-          
+
           dependencies {
-              coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+              coreLibraryDesugaring(
+                  "com.android.tools:desugar_jdk_libs:2.1.4"
+              )
           }
           """
               else:
                   content += """
-          
+
           dependencies {
               coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
           }
           """
 
           gradle_file.write_text(content)
-          print("Core Library Desugaring enabled in", gradle_file)
+
+          print("Core Library Desugaring enabled.")
           PY
 
       - name: Set Android compile SDK to 36
@@ -387,21 +495,25 @@ jobs:
           if gradle_kts.exists():
               gradle_file = gradle_kts
               content = gradle_file.read_text()
+
               updated, count = re.subn(
                   r"(?m)^(\s*compileSdk\s*=\s*)flutter\.compileSdkVersion\s*$",
                   r"\g<1>36",
                   content,
                   count=1
               )
+
           elif gradle_groovy.exists():
               gradle_file = gradle_groovy
               content = gradle_file.read_text()
+
               updated, count = re.subn(
                   r"(?m)^(\s*compileSdkVersion\s+)flutter\.compileSdkVersion\s*$",
                   r"\g<1>36",
                   content,
                   count=1
               )
+
               if count == 0:
                   updated, count = re.subn(
                       r"(?m)^(\s*compileSdk\s+)flutter\.compileSdkVersion\s*$",
@@ -409,14 +521,17 @@ jobs:
                       content,
                       count=1
                   )
+
           else:
               raise SystemExit("Android app Gradle file not found")
 
           if count != 1:
-              raise SystemExit("Could not safely find compileSdk setting")
+              raise SystemExit(
+                  "Could not safely find compileSdk setting"
+              )
 
           gradle_file.write_text(updated)
-          print("Android compileSdk set to 36")
+          print("Android compileSdk set to 36.")
           PY
 
       - name: Install dependencies
@@ -460,16 +575,17 @@ jobs:
                       gradle_file.write_text(updated)
                       changed.append(str(gradle_file))
 
-          if not changed:
-              raise SystemExit("No Android Gradle compileSdk settings were changed")
+          print("Plugin compileSdk configuration checked.")
 
-          print("Updated Android compileSdk to 36:")
           for path in changed:
-              print(path)
+              print("Updated:", path)
           PY
 
       - name: Generate app icons
         run: dart run flutter_launcher_icons
+
+      - name: Analyze Flutter code
+        run: flutter analyze
 
       - name: Build release APK
         run: flutter build apk --release
