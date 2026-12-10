@@ -23,6 +23,13 @@ class _AppIconSettingsScreenState
     {'id': 'wave', 'name': 'Wave', 'icon': Icons.waves},
     {'id': 'spark', 'name': 'Spark', 'icon': Icons.flare},
     {'id': 'mono', 'name': 'Mono', 'icon': Icons.circle_outlined},
+    {'id': 'aura', 'name': 'Aura', 'icon': Icons.brightness_7},
+    {'id': 'cube', 'name': 'Cube', 'icon': Icons.view_in_ar},
+    {'id': 'lunar', 'name': 'Lunar', 'icon': Icons.nightlight_round},
+    {'id': 'helix', 'name': 'Helix', 'icon': Icons.all_inclusive},
+    {'id': 'nova', 'name': 'Nova', 'icon': Icons.stars},
+    {'id': 'eclipse', 'name': 'Eclipse', 'icon': Icons.brightness_2},
+    {'id': 'flow', 'name': 'Flow', 'icon': Icons.water_drop},
   ];
 
   @override
