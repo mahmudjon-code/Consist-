@@ -54,6 +54,7 @@ jobs:
           # flutter create generates a starter test that does not match this app.
           rm -f test/widget_test.dart
           rmdir test 2>/dev/null || true
+          rm -f analysis_options.yaml
 
           rm -rf lib
           cp -a /tmp/consist_lib_backup lib
