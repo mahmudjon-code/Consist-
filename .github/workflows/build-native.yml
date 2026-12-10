@@ -595,6 +595,40 @@ jobs:
       - name: Build release APK
         run: flutter build apk --release
 
+      - name: Verify launcher aliases inside final APK
+        run: |
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -f "$APK"
+          test -n "$AAPT"
+          "$AAPT" dump badging "$APK" > /tmp/consist-apk-badging.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          output = Path("/tmp/consist-apk-badging.txt").read_text()
+          found = set(re.findall(
+              r"launchable-activity: name='([^']+)'",
+              output
+          ))
+          expected = {
+              "com.mahmudjon.consist.MainActivity" + name
+              for name in [
+                  "Default", "Orbit", "Focus", "Wave", "Spark", "Mono",
+                  "Aura", "Cube", "Lunar", "Helix", "Nova",
+                  "Eclipse", "Flow"
+              ]
+          }
+
+          missing = expected - found
+          if missing:
+              raise SystemExit(
+                  "APK is missing launcher aliases: " + ", ".join(sorted(missing))
+              )
+
+          print("Verified all 13 launcher aliases are packaged in the APK.")
+          PY
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
