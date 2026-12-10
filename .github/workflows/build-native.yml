@@ -608,7 +608,7 @@ jobs:
 
           output = Path("/tmp/consist-apk-manifest.txt").read_text()
           found = set(re.findall(
-              r'android:name[^\\n]*?"(com\\.mahmudjon\\.consist\\.MainActivity(?:Default|Orbit|Focus|Wave|Spark|Mono|Aura|Cube|Lunar|Helix|Nova|Eclipse|Flow))"',
+              r'android:name[^\n]*?"(com\.mahmudjon\.consist\.MainActivity(?:Default|Orbit|Focus|Wave|Spark|Mono|Aura|Cube|Lunar|Helix|Nova|Eclipse|Flow))',
               output
           ))
           expected = {
