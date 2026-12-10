@@ -1,9 +1,9 @@
+
 package com.mahmudjon.consist
 
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.util.Log
-import android.widget.Toast
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -12,13 +12,20 @@ class MainActivity : FlutterActivity() {
 
     private val channelName = "com.mahmudjon.consist/app_icon"
 
-    private val aliases = mapOf(
+    private val aliases = linkedMapOf(
         "default" to "com.mahmudjon.consist.MainActivityDefault",
         "orbit" to "com.mahmudjon.consist.MainActivityOrbit",
         "focus" to "com.mahmudjon.consist.MainActivityFocus",
         "wave" to "com.mahmudjon.consist.MainActivityWave",
         "spark" to "com.mahmudjon.consist.MainActivitySpark",
-        "mono" to "com.mahmudjon.consist.MainActivityMono"
+        "mono" to "com.mahmudjon.consist.MainActivityMono",
+        "aura" to "com.mahmudjon.consist.MainActivityAura",
+        "cube" to "com.mahmudjon.consist.MainActivityCube",
+        "lunar" to "com.mahmudjon.consist.MainActivityLunar",
+        "helix" to "com.mahmudjon.consist.MainActivityHelix",
+        "nova" to "com.mahmudjon.consist.MainActivityNova",
+        "eclipse" to "com.mahmudjon.consist.MainActivityEclipse",
+        "flow" to "com.mahmudjon.consist.MainActivityFlow"
     )
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -55,30 +62,33 @@ class MainActivity : FlutterActivity() {
         for ((id, className) in aliases) {
             val component = ComponentName(this, className)
 
-            if (manager.getComponentEnabledSetting(component) ==
+            if (
+                manager.getComponentEnabledSetting(component) ==
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED
             ) {
                 return id
             }
         }
 
+        // Default icon is enabled in AndroidManifest.xml.
         return "default"
     }
 
     private fun setAppIcon(iconId: String): String {
         return try {
             val manager = packageManager
+
             val selectedClass = aliases[iconId]
                 ?: return "Invalid icon ID: $iconId"
 
-            // 1. Сначала включаем новую иконку.
+            // Enable the selected icon.
             manager.setComponentEnabledSetting(
                 ComponentName(this, selectedClass),
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
                 PackageManager.DONT_KILL_APP
             )
 
-            // 2. Затем отключаем остальные иконки.
+            // Disable every other icon.
             for ((id, className) in aliases) {
                 if (id == iconId) continue
 
@@ -89,14 +99,17 @@ class MainActivity : FlutterActivity() {
                 )
             }
 
-            // 3. Проверяем результат.
+            // Verify that exactly one launcher alias is enabled.
             val enabledIcons = aliases.filter { (_, className) ->
                 manager.getComponentEnabledSetting(
                     ComponentName(this, className)
                 ) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
             }.keys
 
-            if (enabledIcons.size == 1 && enabledIcons.contains(iconId)) {
+            if (
+                enabledIcons.size == 1 &&
+                enabledIcons.contains(iconId)
+            ) {
                 "OK"
             } else {
                 "VERIFY_FAILED: ${enabledIcons.joinToString()}"
