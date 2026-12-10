@@ -601,14 +601,14 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -f "$APK"
           test -n "$AAPT"
-          "$AAPT" dump badging "$APK" > /tmp/consist-apk-badging.txt
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > /tmp/consist-apk-manifest.txt
           python3 - <<'PY'
           import re
           from pathlib import Path
 
-          output = Path("/tmp/consist-apk-badging.txt").read_text()
+          output = Path("/tmp/consist-apk-manifest.txt").read_text()
           found = set(re.findall(
-              r"launchable-activity: name='([^']+)'",
+              r'android:name[^\\n]*?"(com\\.mahmudjon\\.consist\\.MainActivity(?:Default|Orbit|Focus|Wave|Spark|Mono|Aura|Cube|Lunar|Helix|Nova|Eclipse|Flow))"',
               output
           ))
           expected = {
