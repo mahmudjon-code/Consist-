@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 import 'app_icon_service.dart';
@@ -21,6 +22,13 @@ class _AppIconSettingsState extends State<AppIconSettings> {
     {'id': 'wave', 'name': 'Wave', 'icon': Icons.waves},
     {'id': 'spark', 'name': 'Spark', 'icon': Icons.flare},
     {'id': 'mono', 'name': 'Mono', 'icon': Icons.circle_outlined},
+    {'id': 'aura', 'name': 'Aura', 'icon': Icons.brightness_7},
+    {'id': 'cube', 'name': 'Cube', 'icon': Icons.view_in_ar},
+    {'id': 'lunar', 'name': 'Lunar', 'icon': Icons.nightlight_round},
+    {'id': 'helix', 'name': 'Helix', 'icon': Icons.all_inclusive},
+    {'id': 'nova', 'name': 'Nova', 'icon': Icons.stars},
+    {'id': 'eclipse', 'name': 'Eclipse', 'icon': Icons.brightness_2},
+    {'id': 'flow', 'name': 'Flow', 'icon': Icons.water_drop},
   ];
 
   @override
@@ -45,12 +53,15 @@ class _AppIconSettingsState extends State<AppIconSettings> {
 
     setState(() => _changing = true);
 
-    final success = await AppIconService.setAppIcon(id);
+    final result = await AppIconService.setAppIcon(id);
+    final success = result == 'OK';
 
     if (!mounted) return;
 
     setState(() {
-      if (success) _selectedIcon = id;
+      if (success) {
+        _selectedIcon = id;
+      }
       _changing = false;
     });
 
@@ -59,7 +70,7 @@ class _AppIconSettingsState extends State<AppIconSettings> {
         content: Text(
           success
               ? 'Иконка приложения изменена.'
-              : 'Не удалось изменить иконку.',
+              : 'Не удалось изменить иконку: $result',
         ),
       ),
     );
@@ -68,7 +79,9 @@ class _AppIconSettingsState extends State<AppIconSettings> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
     }
 
     return Column(
@@ -81,7 +94,10 @@ class _AppIconSettingsState extends State<AppIconSettings> {
             ),
             title: Text(item['name'] as String),
             trailing: _selectedIcon == item['id']
-                ? const Icon(Icons.check_circle, color: Colors.green)
+                ? const Icon(
+                    Icons.check_circle,
+                    color: Colors.green,
+                  )
                 : const Icon(Icons.chevron_right),
             enabled: !_changing,
             onTap: () => _changeIcon(item['id'] as String),
