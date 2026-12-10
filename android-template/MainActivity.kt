@@ -60,17 +60,15 @@ class MainActivity : FlutterActivity() {
         val manager = packageManager
 
         for ((id, className) in aliases) {
-            val component = ComponentName(this, className)
+            val state = manager.getComponentEnabledSetting(
+                ComponentName(this, className)
+            )
 
-            if (
-                manager.getComponentEnabledSetting(component) ==
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            ) {
+            if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
                 return id
             }
         }
 
-        // Default icon is enabled in AndroidManifest.xml.
         return "default"
     }
 
@@ -78,46 +76,71 @@ class MainActivity : FlutterActivity() {
         return try {
             val manager = packageManager
 
-            val selectedClass = aliases[iconId]
-                ?: return "Invalid icon ID: $iconId"
-
-            // Enable the selected icon.
-            manager.setComponentEnabledSetting(
-                ComponentName(this, selectedClass),
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                PackageManager.DONT_KILL_APP
-            )
-
-            // Disable every other icon.
-            for ((id, className) in aliases) {
-                if (id == iconId) continue
-
-                manager.setComponentEnabledSetting(
-                    ComponentName(this, className),
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                    PackageManager.DONT_KILL_APP
-                )
+            if (!aliases.containsKey(iconId)) {
+                return "Invalid icon ID: $iconId"
             }
 
-            // Verify that exactly one launcher alias is enabled.
-            val enabledIcons = aliases.filter { (_, className) ->
-                manager.getComponentEnabledSetting(
-                    ComponentName(this, className)
-                ) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            }.keys
+            // Apply all launcher-alias states together on Android 13+.
+            // This avoids a moment where the package has zero or two launchers.
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                val settings = aliases.map { (id, className) ->
+                    PackageManager.ComponentEnabledSetting(
+                        ComponentName(this, className),
+                        if (id == iconId) {
+                            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                        } else {
+                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                        },
+                        PackageManager.DONT_KILL_APP
+                    )
+                }
+
+                manager.setComponentEnabledSettings(settings)
+            } else {
+                // Older Android versions do not support the atomic batch API.
+                // Keep the app process alive while switching launcher aliases.
+                for ((id, className) in aliases) {
+                    manager.setComponentEnabledSetting(
+                        ComponentName(this, className),
+                        if (id == iconId) {
+                            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                        } else {
+                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                        },
+                        PackageManager.DONT_KILL_APP
+                    )
+                }
+            }
+
+            // Verify the actual enabled launcher activity, not just the
+            // stored component setting.
+            val launchIntent = android.content.Intent(
+                android.content.Intent.ACTION_MAIN
+            ).apply {
+                addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+                setPackage(packageName)
+            }
+
+            val launcherActivities = manager
+                .queryIntentActivities(launchIntent, 0)
+                .mapNotNull { it.activityInfo?.name }
+                .toSet()
+
+            val expectedClass = aliases[iconId]
+                ?: return "Invalid icon ID: $iconId"
 
             if (
-                enabledIcons.size == 1 &&
-                enabledIcons.contains(iconId)
+                launcherActivities.size == 1 &&
+                launcherActivities.contains(expectedClass)
             ) {
                 "OK"
             } else {
-                "VERIFY_FAILED: ${enabledIcons.joinToString()}"
+                "LAUNCHER_VERIFY_FAILED: ${launcherActivities.joinToString()}"
             }
-
         } catch (e: Exception) {
             Log.e("ConsistAppIcon", "Icon switching failed", e)
             "${e.javaClass.simpleName}: ${e.message}"
         }
     }
+}
 }
