@@ -1,8 +1,11 @@
-
 package com.mahmudjon.consist
 
 import android.content.ComponentName
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
 import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -35,19 +38,26 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             channelName
         ).setMethodCallHandler { call, result ->
-
             when (call.method) {
-                "getCurrentIcon" -> {
-                    result.success(getCurrentIcon())
-                }
+                "getCurrentIcon" -> result.success(getCurrentIcon())
 
                 "setAppIcon" -> {
                     val iconId = call.argument<String>("iconId")
-
                     if (iconId == null || !aliases.containsKey(iconId)) {
                         result.success("Invalid iconId")
                     } else {
-                        result.success(setAppIcon(iconId))
+                        val switchResult = setAppIcon(iconId)
+                        result.success(switchResult)
+
+                        // Let Flutter receive the result and show its confirmation
+                        // before closing the app. Returning to the launcher prompts
+                        // it to reload the package's launcher activity and icon.
+                        if (switchResult == "OK") {
+                            Handler(Looper.getMainLooper()).postDelayed({
+                                finish()
+                                Process.killProcess(Process.myPid())
+                            }, 700)
+                        }
                     }
                 }
 
@@ -63,7 +73,6 @@ class MainActivity : FlutterActivity() {
             val state = manager.getComponentEnabledSetting(
                 ComponentName(this, className)
             )
-
             if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
                 return id
             }
@@ -75,15 +84,28 @@ class MainActivity : FlutterActivity() {
     private fun setAppIcon(iconId: String): String {
         return try {
             val manager = packageManager
+            val selectedClass = aliases[iconId]
+                ?: return "Invalid icon ID: $iconId"
+            val selectedComponent = ComponentName(this, selectedClass)
 
-            if (!aliases.containsKey(iconId)) {
-                return "Invalid icon ID: $iconId"
-            }
+            // Confirm that Android knows the requested launcher alias and its icon.
+            manager.getActivityInfo(
+                selectedComponent,
+                PackageManager.MATCH_DISABLED_COMPONENTS
+            )
+            manager.getActivityIcon(selectedComponent)
 
-            // Disable every alias first, then enable exactly one selected alias.
-            // Use the same API on every supported Android version; this avoids
-            // API-specific batch behavior and keeps the Flutter process alive.
-            for ((_, className) in aliases) {
+            // Enable the new entry first, then disable every other entry.
+            // This avoids a moment when the package has no launcher activity.
+            manager.setComponentEnabledSetting(
+                selectedComponent,
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP
+            )
+
+            for ((id, className) in aliases) {
+                if (id == iconId) continue
+
                 manager.setComponentEnabledSetting(
                     ComponentName(this, className),
                     PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
@@ -91,48 +113,39 @@ class MainActivity : FlutterActivity() {
                 )
             }
 
-            val selectedComponent = ComponentName(
-                this,
-                aliases.getValue(iconId)
-            )
+            // Verify the persisted component states.
+            val enabledAliases = aliases.filter { (_, className) ->
+                manager.getComponentEnabledSetting(
+                    ComponentName(this, className)
+                ) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            }.keys
 
-            manager.setComponentEnabledSetting(
-                selectedComponent,
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                PackageManager.DONT_KILL_APP
-            )
+            if (enabledAliases != setOf(iconId)) {
+                return "COMPONENT_STATE_VERIFY_FAILED: ${enabledAliases.joinToString()}"
+            }
 
-            // Confirm Android can resolve the selected alias icon itself.
-            manager.getActivityIcon(selectedComponent)
-
-            // Verify the actual enabled launcher activity, not just the
-            // stored component setting.
-            val launchIntent = android.content.Intent(
-                android.content.Intent.ACTION_MAIN
-            ).apply {
-                addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+            // Verify the Android launcher resolves exactly the chosen alias.
+            val launchIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
                 setPackage(packageName)
             }
 
-            val launcherActivities = manager
-                .queryIntentActivities(launchIntent, 0)
-                .mapNotNull { it.activityInfo?.name }
-                .toSet()
-
-            val expectedClass = aliases[iconId]
-                ?: return "Invalid icon ID: $iconId"
+            val launcherActivities = manager.queryIntentActivities(
+                launchIntent,
+                0
+            ).mapNotNull { it.activityInfo?.name }.toSet()
 
             if (
                 launcherActivities.size == 1 &&
-                launcherActivities.contains(expectedClass)
+                launcherActivities.contains(selectedClass)
             ) {
                 "OK"
             } else {
                 "LAUNCHER_VERIFY_FAILED: ${launcherActivities.joinToString()}"
             }
-        } catch (e: Exception) {
-            Log.e("ConsistAppIcon", "Icon switching failed", e)
-            "${e.javaClass.simpleName}: ${e.message}"
+        } catch (error: Exception) {
+            Log.e("ConsistAppIcon", "Icon switching failed", error)
+            "${error.javaClass.simpleName}: ${error.message}"
         }
     }
 }
