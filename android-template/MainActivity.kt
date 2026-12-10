@@ -80,37 +80,30 @@ class MainActivity : FlutterActivity() {
                 return "Invalid icon ID: $iconId"
             }
 
-            // Apply all launcher-alias states together on Android 13+.
-            // This avoids a moment where the package has zero or two launchers.
-            if (android.os.Build.VERSION.SDK_INT >= 33) {
-                val settings = aliases.map { (id, className) ->
-                    PackageManager.ComponentEnabledSetting(
-                        ComponentName(this, className),
-                        if (id == iconId) {
-                            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                        } else {
-                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                        },
-                        PackageManager.DONT_KILL_APP
-                    )
-                }
-
-                manager.setComponentEnabledSettings(settings)
-            } else {
-                // Older Android versions do not support the atomic batch API.
-                // Keep the app process alive while switching launcher aliases.
-                for ((id, className) in aliases) {
-                    manager.setComponentEnabledSetting(
-                        ComponentName(this, className),
-                        if (id == iconId) {
-                            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                        } else {
-                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                        },
-                        PackageManager.DONT_KILL_APP
-                    )
-                }
+            // Disable every alias first, then enable exactly one selected alias.
+            // Use the same API on every supported Android version; this avoids
+            // API-specific batch behavior and keeps the Flutter process alive.
+            for ((_, className) in aliases) {
+                manager.setComponentEnabledSetting(
+                    ComponentName(this, className),
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP
+                )
             }
+
+            val selectedComponent = ComponentName(
+                this,
+                aliases.getValue(iconId)
+            )
+
+            manager.setComponentEnabledSetting(
+                selectedComponent,
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP
+            )
+
+            // Confirm Android can resolve the selected alias icon itself.
+            manager.getActivityIcon(selectedComponent)
 
             // Verify the actual enabled launcher activity, not just the
             // stored component setting.
