@@ -1,3 +1,4 @@
+
 import 'package:flutter/services.dart';
 
 class AppIconService {
@@ -11,6 +12,13 @@ class AppIconService {
     'wave',
     'spark',
     'mono',
+    'aura',
+    'cube',
+    'lunar',
+    'helix',
+    'nova',
+    'eclipse',
+    'flow',
   ];
 
   static Future<String> getCurrentIcon() async {
