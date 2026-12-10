@@ -64,261 +64,6 @@ jobs:
           rm -rf assets
           cp -a /tmp/consist_assets_backup assets
 
-      - name: Configure app icon switching
-        run: |
-          python3 - <<'PY'
-          import shutil
-          import xml.etree.ElementTree as ET
-          from pathlib import Path
-          from PIL import Image
-
-          android = "{http://schemas.android.com/apk/res/android}"
-
-          source = Path("android-template/MainActivity.kt")
-          target = Path(
-              "android/app/src/main/kotlin/com/mahmudjon/consist/MainActivity.kt"
-          )
-
-          if not source.exists():
-              raise SystemExit("MainActivity.kt template not found")
-
-          target.parent.mkdir(parents=True, exist_ok=True)
-          shutil.copy2(source, target)
-
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          ET.register_namespace("android", android[1:-1])
-
-          tree = ET.parse(manifest)
-          root = tree.getroot()
-          application = root.find("application")
-
-          if application is None:
-              raise SystemExit("Application element not found")
-
-          main_activity = None
-
-          for activity in application.findall("activity"):
-              if activity.get(android + "name") == ".MainActivity":
-                  main_activity = activity
-                  break
-
-          if main_activity is None:
-              raise SystemExit("MainActivity not found")
-
-          for intent_filter in list(main_activity.findall("intent-filter")):
-              actions = [
-                  item.get(android + "name")
-                  for item in intent_filter.findall("action")
-              ]
-              categories = [
-                  item.get(android + "name")
-                  for item in intent_filter.findall("category")
-              ]
-
-              if (
-                  "android.intent.action.MAIN" in actions
-                  and "android.intent.category.LAUNCHER" in categories
-              ):
-                  main_activity.remove(intent_filter)
-
-          icons = {
-              "Default": ("ic_consist_default", "#7657E8"),
-              "Orbit": ("ic_consist_orbit", "#2878D0"),
-              "Focus": ("ic_consist_focus", "#16A085"),
-              "Wave": ("ic_consist_wave", "#E58B35"),
-              "Spark": ("ic_consist_spark", "#D6538A"),
-              "Mono": ("ic_consist_mono", "#555555"),
-          }
-
-          drawable = Path("android/app/src/main/res/drawable")
-          drawable.mkdir(parents=True, exist_ok=True)
-
-          shapes = {
-              "Default": "M54 12 L91 54 L54 96 L17 54 Z",
-              "Orbit": "M54 14 A40 40 0 1 0 54 94 A40 40 0 1 0 54 14 M54 30 A24 24 0 1 1 54 78 A24 24 0 1 1 54 30",
-              "Focus": "M54 12 L54 96 M12 54 L96 54 M28 28 L80 80 M80 28 L28 80",
-              "Wave": "M12 40 Q33 12 54 40 T96 40 L96 58 Q75 30 54 58 T12 58 Z",
-              "Spark": "M54 8 L65 43 L100 54 L65 65 L54 100 L43 65 L8 54 L43 43 Z",
-              "Mono": "M54 14 A40 40 0 1 0 54 94 A40 40 0 1 0 54 14",
-          }
-
-          for name, (resource, color) in icons.items():
-              path_data = shapes[name]
-
-              vector = f'''<vector xmlns:android="http://schemas.android.com/apk/res/android"
-                  android:width="108dp"
-                  android:height="108dp"
-                  android:viewportWidth="108"
-                  android:viewportHeight="108">
-                  <path
-                      android:fillColor="{color}"
-                      android:pathData="M54,4 A50,50 0 1,0 54,104 A50,50 0 1,0 54,4"/>
-                  <path
-                      android:fillColor="#FFFFFF"
-                      android:pathData="{path_data}"/>
-              </vector>'''
-
-              (drawable / f"{resource}.xml").write_text(vector)
-
-          png_icons = {
-              "Aura": ("ic_consist_aura", "assets/icon_aura.png"),
-              "Cube": ("ic_consist_cube", "assets/icon_cube.png"),
-              "Lunar": ("ic_consist_lunar", "assets/icon_lunar.png"),
-              "Helix": ("ic_consist_helix", "assets/icon_helix.png"),
-              "Nova": ("ic_consist_nova", "assets/icon_nova.png"),
-              "Eclipse": ("ic_consist_eclipse", "assets/icon_eclipse.png"),
-              "Flow": ("ic_consist_flow", "assets/icon_flow.png"),
-          }
-
-          drawable_nodpi = Path(
-              "android/app/src/main/res/drawable-nodpi"
-          )
-          drawable_nodpi.mkdir(parents=True, exist_ok=True)
-
-          all_icons = {
-              name: resource
-              for name, (resource, _) in icons.items()
-          }
-
-          for name, (resource, asset_path) in png_icons.items():
-              source_image = Path(asset_path)
-
-              if not source_image.exists():
-                  raise SystemExit(
-                      f"Icon asset not found: {asset_path}"
-                  )
-
-              output_image = (
-                  drawable_nodpi / f"{resource}.png"
-              )
-
-              try:
-                  with Image.open(source_image) as image:
-                      image.load()
-                      converted = image.convert("RGBA")
-                      converted.save(
-                          output_image,
-                          format="PNG",
-                          optimize=True
-                      )
-
-                  with Image.open(output_image) as check:
-                      check.verify()
-
-                  if output_image.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
-                      raise ValueError("Invalid PNG signature")
-
-              except Exception as error:
-                  raise SystemExit(
-                      f"Failed to convert {name}: {error}"
-                  )
-
-              print(f"Converted {name}: {output_image}")
-              all_icons[name] = resource
-
-          if len(all_icons) != 13:
-              raise SystemExit(
-                  f"Expected 13 icons, found {len(all_icons)}"
-              )
-
-          for name, resource in all_icons.items():
-              alias = ET.SubElement(
-                  application,
-                  "activity-alias",
-                  {
-                      android + "name": (
-                          f"com.mahmudjon.consist.MainActivity{name}"
-                      ),
-                      android + "targetActivity": (
-                          "com.mahmudjon.consist.MainActivity"
-                      ),
-                      android + "enabled": (
-                          "true" if name == "Default" else "false"
-                      ),
-                      android + "exported": "true",
-                      android + "icon": f"@drawable/{resource}",
-                      android + "label": "Consist",
-                  },
-              )
-
-              intent_filter = ET.SubElement(
-                  alias, "intent-filter"
-              )
-
-              ET.SubElement(
-                  intent_filter,
-                  "action",
-                  {
-                      android + "name": (
-                          "android.intent.action.MAIN"
-                      )
-                  },
-              )
-
-              ET.SubElement(
-                  intent_filter,
-                  "category",
-                  {
-                      android + "name": (
-                          "android.intent.category.LAUNCHER"
-                      )
-                  },
-              )
-
-          tree.write(
-              manifest,
-              encoding="utf-8",
-              xml_declaration=True
-          )
-
-          print("All 13 Android icon aliases configured.")
-          PY
-
-      - name: Validate icon configuration
-        run: |
-          python3 - <<'PY'
-          import xml.etree.ElementTree as ET
-          from pathlib import Path
-
-          manifest = Path(
-              "android/app/src/main/AndroidManifest.xml"
-          )
-
-          android = "{http://schemas.android.com/apk/res/android}"
-          root = ET.parse(manifest).getroot()
-          application = root.find("application")
-
-          if application is None:
-              raise SystemExit("Application missing")
-
-          aliases = application.findall("activity-alias")
-
-          expected = [
-              "Default", "Orbit", "Focus", "Wave", "Spark", "Mono",
-              "Aura", "Cube", "Lunar", "Helix", "Nova",
-              "Eclipse", "Flow"
-          ]
-
-          found = {
-              item.get(android + "name", "").split("MainActivity")[-1]
-              for item in aliases
-          }
-
-          missing = set(expected) - found
-
-          if missing:
-              raise SystemExit(
-                  f"Missing Android aliases: {sorted(missing)}"
-              )
-
-          for alias in aliases:
-              icon = alias.get(android + "icon", "")
-              if not icon:
-                  raise SystemExit("Alias without an icon found")
-
-          print("Android icon configuration validation passed.")
-          PY
-
       - name: Configure Android notifications
         run: |
           python3 - <<'PY'
@@ -589,6 +334,275 @@ jobs:
       - name: Generate app icons
         run: dart run flutter_launcher_icons
 
+      - name: Configure app icon switching
+        run: |
+          python3 - <<'PY'
+          import shutil
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          from PIL import Image
+
+          android = "{http://schemas.android.com/apk/res/android}"
+
+          source = Path("android-template/MainActivity.kt")
+          target = Path(
+              "android/app/src/main/kotlin/com/mahmudjon/consist/MainActivity.kt"
+          )
+
+          if not source.exists():
+              raise SystemExit("MainActivity.kt template not found")
+
+          target.parent.mkdir(parents=True, exist_ok=True)
+          shutil.copy2(source, target)
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          ET.register_namespace("android", android[1:-1])
+
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+          application = root.find("application")
+
+          if application is None:
+              raise SystemExit("Application element not found")
+
+          main_activity = None
+
+          for activity in application.findall("activity"):
+              if activity.get(android + "name") == ".MainActivity":
+                  main_activity = activity
+                  break
+
+          if main_activity is None:
+              raise SystemExit("MainActivity not found")
+
+          for intent_filter in list(main_activity.findall("intent-filter")):
+              actions = [
+                  item.get(android + "name")
+                  for item in intent_filter.findall("action")
+              ]
+              categories = [
+                  item.get(android + "name")
+                  for item in intent_filter.findall("category")
+              ]
+
+              if (
+                  "android.intent.action.MAIN" in actions
+                  and "android.intent.category.LAUNCHER" in categories
+              ):
+                  main_activity.remove(intent_filter)
+
+          icons = {
+              "Default": ("ic_consist_default", "#7657E8"),
+              "Orbit": ("ic_consist_orbit", "#2878D0"),
+              "Focus": ("ic_consist_focus", "#16A085"),
+              "Wave": ("ic_consist_wave", "#E58B35"),
+              "Spark": ("ic_consist_spark", "#D6538A"),
+              "Mono": ("ic_consist_mono", "#555555"),
+          }
+
+          drawable = Path("android/app/src/main/res/drawable")
+          drawable.mkdir(parents=True, exist_ok=True)
+
+          shapes = {
+              "Default": "M54 12 L91 54 L54 96 L17 54 Z",
+              "Orbit": "M54 14 A40 40 0 1 0 54 94 A40 40 0 1 0 54 14 M54 30 A24 24 0 1 1 54 78 A24 24 0 1 1 54 30",
+              "Focus": "M54 12 L54 96 M12 54 L96 54 M28 28 L80 80 M80 28 L28 80",
+              "Wave": "M12 40 Q33 12 54 40 T96 40 L96 58 Q75 30 54 58 T12 58 Z",
+              "Spark": "M54 8 L65 43 L100 54 L65 65 L54 100 L43 65 L8 54 L43 43 Z",
+              "Mono": "M54 14 A40 40 0 1 0 54 94 A40 40 0 1 0 54 14",
+          }
+
+          for name, (resource, color) in icons.items():
+              path_data = shapes[name]
+
+              vector = f'''<vector xmlns:android="http://schemas.android.com/apk/res/android"
+                  android:width="108dp"
+                  android:height="108dp"
+                  android:viewportWidth="108"
+                  android:viewportHeight="108">
+                  <path
+                      android:fillColor="{color}"
+                      android:pathData="M54,4 A50,50 0 1,0 54,104 A50,50 0 1,0 54,4"/>
+                  <path
+                      android:fillColor="#FFFFFF"
+                      android:pathData="{path_data}"/>
+              </vector>'''
+
+              (drawable / f"{resource}.xml").write_text(vector)
+
+          png_icons = {
+              "Aura": ("ic_consist_aura", "assets/icon_aura.png"),
+              "Cube": ("ic_consist_cube", "assets/icon_cube.png"),
+              "Lunar": ("ic_consist_lunar", "assets/icon_lunar.png"),
+              "Helix": ("ic_consist_helix", "assets/icon_helix.png"),
+              "Nova": ("ic_consist_nova", "assets/icon_nova.png"),
+              "Eclipse": ("ic_consist_eclipse", "assets/icon_eclipse.png"),
+              "Flow": ("ic_consist_flow", "assets/icon_flow.png"),
+          }
+
+          drawable_nodpi = Path(
+              "android/app/src/main/res/drawable-nodpi"
+          )
+          drawable_nodpi.mkdir(parents=True, exist_ok=True)
+
+          all_icons = {
+              name: resource
+              for name, (resource, _) in icons.items()
+          }
+
+          for name, (resource, asset_path) in png_icons.items():
+              source_image = Path(asset_path)
+
+              if not source_image.exists():
+                  raise SystemExit(
+                      f"Icon asset not found: {asset_path}"
+                  )
+
+              output_image = (
+                  drawable_nodpi / f"{resource}.png"
+              )
+
+              try:
+                  with Image.open(source_image) as image:
+                      image.load()
+                      converted = image.convert("RGBA")
+                      converted.save(
+                          output_image,
+                          format="PNG",
+                          optimize=True
+                      )
+
+                  with Image.open(output_image) as check:
+                      check.verify()
+
+                  if output_image.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
+                      raise ValueError("Invalid PNG signature")
+
+              except Exception as error:
+                  raise SystemExit(
+                      f"Failed to convert {name}: {error}"
+                  )
+
+              print(f"Converted {name}: {output_image}")
+              all_icons[name] = resource
+
+          if len(all_icons) != 13:
+              raise SystemExit(
+                  f"Expected 13 icons, found {len(all_icons)}"
+              )
+
+          for name, resource in all_icons.items():
+              alias = ET.SubElement(
+                  application,
+                  "activity-alias",
+                  {
+                      android + "name": (
+                          f"com.mahmudjon.consist.MainActivity{name}"
+                      ),
+                      android + "targetActivity": (
+                          "com.mahmudjon.consist.MainActivity"
+                      ),
+                      android + "enabled": (
+                          "true" if name == "Default" else "false"
+                      ),
+                      android + "exported": "true",
+                      android + "icon": f"@drawable/{resource}",
+                      android + "label": "Consist",
+                  },
+              )
+
+              intent_filter = ET.SubElement(
+                  alias, "intent-filter"
+              )
+
+              ET.SubElement(
+                  intent_filter,
+                  "action",
+                  {
+                      android + "name": (
+                          "android.intent.action.MAIN"
+                      )
+                  },
+              )
+
+              ET.SubElement(
+                  intent_filter,
+                  "category",
+                  {
+                      android + "name": (
+                          "android.intent.category.LAUNCHER"
+                      )
+                  },
+              )
+
+          tree.write(
+              manifest,
+              encoding="utf-8",
+              xml_declaration=True
+          )
+
+          print("All 13 Android icon aliases configured.")
+          PY
+
+      - name: Validate icon configuration
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          manifest = Path(
+              "android/app/src/main/AndroidManifest.xml"
+          )
+
+          android = "{http://schemas.android.com/apk/res/android}"
+          root = ET.parse(manifest).getroot()
+          application = root.find("application")
+
+          if application is None:
+              raise SystemExit("Application missing")
+
+          aliases = application.findall("activity-alias")
+
+          expected = [
+              "Default", "Orbit", "Focus", "Wave", "Spark", "Mono",
+              "Aura", "Cube", "Lunar", "Helix", "Nova",
+              "Eclipse", "Flow"
+          ]
+
+          found = {
+              item.get(android + "name", "").split("MainActivity")[-1]
+              for item in aliases
+          }
+
+          missing = set(expected) - found
+
+          if missing:
+              raise SystemExit(
+                  f"Missing Android aliases: {sorted(missing)}"
+              )
+
+          icon_refs = []
+          for alias in aliases:
+              icon = alias.get(android + "icon", "")
+              if not icon:
+                  raise SystemExit("Alias without an icon found")
+              icon_refs.append(icon)
+
+          if len(aliases) != len(expected):
+              raise SystemExit(
+                  f"Expected {len(expected)} aliases, found {len(aliases)}"
+              )
+
+          if len(set(icon_refs)) != len(expected):
+              raise SystemExit(
+                  "Launcher aliases do not have 13 distinct icon resources: "
+                  + ", ".join(icon_refs)
+              )
+
+          print("All 13 aliases have distinct icon resources.")
+          PY
+
+
       - name: Analyze Flutter code
         run: flutter analyze --no-fatal-infos
 
@@ -602,31 +616,75 @@ jobs:
           test -f "$APK"
           test -n "$AAPT"
           "$AAPT" dump xmltree "$APK" AndroidManifest.xml > /tmp/consist-apk-manifest.txt
+          "$AAPT" dump resources "$APK" > /tmp/consist-apk-resources.txt
           python3 - <<'PY'
           import re
           from pathlib import Path
 
-          output = Path("/tmp/consist-apk-manifest.txt").read_text()
-          found = set(re.findall(
-              r'android:name[^\n]*?"(com\.mahmudjon\.consist\.MainActivity(?:Default|Orbit|Focus|Wave|Spark|Mono|Aura|Cube|Lunar|Helix|Nova|Eclipse|Flow))',
-              output
-          ))
+          manifest = Path("/tmp/consist-apk-manifest.txt").read_text()
+          resources = Path("/tmp/consist-apk-resources.txt").read_text()
+
+          names = [
+              "Default", "Orbit", "Focus", "Wave", "Spark", "Mono",
+              "Aura", "Cube", "Lunar", "Helix", "Nova", "Eclipse", "Flow"
+          ]
           expected = {
               "com.mahmudjon.consist.MainActivity" + name
-              for name in [
-                  "Default", "Orbit", "Focus", "Wave", "Spark", "Mono",
-                  "Aura", "Cube", "Lunar", "Helix", "Nova",
-                  "Eclipse", "Flow"
-              ]
+              for name in names
           }
 
-          missing = expected - found
+          aliases = {}
+          current = None
+
+          for line in manifest.splitlines():
+              if re.match(r"\s*E: activity-alias\b", line):
+                  if current and current.get("name"):
+                      aliases[current["name"]] = current.get("icon")
+                  current = {}
+                  continue
+
+              if current is None:
+                  continue
+
+              name_match = re.search(
+                  r'android:name[^\n]*?"(com\.mahmudjon\.consist\.MainActivity(?:Default|Orbit|Focus|Wave|Spark|Mono|Aura|Cube|Lunar|Helix|Nova|Eclipse|Flow))',
+                  line
+              )
+              if name_match:
+                  current["name"] = name_match.group(1)
+
+              if "android:icon" in line:
+                  icon_match = re.search(r"=@(0x[0-9a-fA-F]+)", line)
+                  if icon_match:
+                      current["icon"] = icon_match.group(1)
+
+          if current and current.get("name"):
+              aliases[current["name"]] = current.get("icon")
+
+          missing = expected - set(aliases)
           if missing:
               raise SystemExit(
                   "APK is missing launcher aliases: " + ", ".join(sorted(missing))
               )
 
-          print("Verified all 13 launcher aliases are packaged in the APK.")
+          missing_icons = [name for name in names if f"ic_consist_{name.lower()}" not in resources]
+          if missing_icons:
+              raise SystemExit(
+                  "APK is missing custom icon resources: " + ", ".join(missing_icons)
+              )
+
+          icon_ids = [aliases.get(name) for name in expected]
+          if None in icon_ids or len(set(icon_ids)) != len(expected):
+              details = "\\n".join(
+                  f"{name}: {aliases.get(name)}"
+                  for name in sorted(expected)
+              )
+              raise SystemExit(
+                  "APK launcher aliases do not resolve to 13 distinct icon resources:\\n"
+                  + details
+              )
+
+          print("Verified 13 launcher aliases and 13 distinct packaged icon resources.")
           PY
 
       - name: Upload APK
