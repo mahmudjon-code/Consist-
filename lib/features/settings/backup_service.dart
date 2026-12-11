@@ -132,28 +132,24 @@ class BackupService {
   /// Returns false if the user cancels file selection.
   /// All database changes happen inside one transaction.
   static Future<bool> restoreBackup() async {
-    final result = await FilePicker.platform.pickFiles(
-      dialogTitle: 'Выбрать резервную копию Consist',
-      type: FileType.custom,
-      allowedExtensions: ['json'],
-      withData: true,
-      allowMultiple: false,
+    // Use Android's native ACTION_OPEN_DOCUMENT picker with the
+    // application/json MIME type so unrelated files are not listed.
+    final selected = await _backupChannel.invokeMethod<Map<dynamic, dynamic>>(
+      'pickJsonBackup',
     );
 
-    if (result == null || result.files.isEmpty) {
-      return false;
-    }
+    if (selected == null) return false;
 
-    final selectedFile = result.files.single;
-    if (!selectedFile.name.toLowerCase().endsWith('.json')) {
+    final fileName = selected['name'] as String? ?? '';
+    if (!fileName.toLowerCase().endsWith('.json')) {
       throw Exception('Выбери файл с расширением .json.');
     }
 
-    final bytes = selectedFile.bytes;
-
-    if (bytes == null || bytes.isEmpty) {
+    final rawBytes = selected['bytes'];
+    if (rawBytes is! Uint8List || rawBytes.isEmpty) {
       throw Exception('Не удалось прочитать файл резервной копии.');
     }
+    final bytes = rawBytes;
 
     final dynamic decoded;
 
