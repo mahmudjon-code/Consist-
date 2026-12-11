@@ -44,6 +44,7 @@ class TodayScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(stringsProvider);
     final today = ref.watch(todayProvider);
     final accent = Theme.of(context).colorScheme.primary;
 
