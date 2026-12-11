@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../../core/data_refresh.dart';
 import '../../data/app_database.dart';
 import '../../data/settings_repository.dart';
 
@@ -126,7 +127,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+    appDataRevision.addListener(_onAppDataChanged);
     _load();
+  }
+
+  @override
+  void dispose() {
+    appDataRevision.removeListener(_onAppDataChanged);
+    super.dispose();
+  }
+
+  void _onAppDataChanged() {
+    if (mounted) _load();
   }
 
   String _dateKey(DateTime date) {
