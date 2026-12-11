@@ -30,3 +30,9 @@ final stringsProvider = Provider<Str>((ref) {
   final lang = ref.watch(settingsProvider).valueOrNull?.lang ?? 'ru';
   return Str(lang != 'en');
 });
+
+/// Returns the localized UI string for the currently selected app language.
+String tr( dynamic context, String russian, String english) {
+  final container = ProviderScope.containerOf(context as dynamic, listen: false);
+  return container.read(stringsProvider).ru ? russian : english;
+}
