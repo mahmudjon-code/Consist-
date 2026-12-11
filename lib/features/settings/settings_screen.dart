@@ -300,10 +300,11 @@ class SettingsScreen extends ConsumerWidget {
       builder: (dialogContext) => AlertDialog(
         title: Text(tr(context, 'Восстановить данные?', 'Restore data?')),
         content: Text(
-          tr(context, 'Текущие данные приложения будут заменены ', 'Current app data will be replaced ')
-          tr(context, 'данными из выбранной резервной копии. ', 'with data from the selected backup. ')
-          tr(context, 'Перед продолжением убедись, что у тебя есть ', 'Before continuing, make sure you have ')
-          tr(context, 'актуальная резервная копия.', 'a recent backup.'),
+          tr(
+            context,
+            'Текущие данные приложения будут заменены данными из выбранной резервной копии. Перед продолжением убедись, что у тебя есть актуальная резервная копия.',
+            'Current app data will be replaced with data from the selected backup. Before continuing, make sure you have a recent backup.',
+          ),
         ),
         actions: [
           TextButton(
@@ -321,7 +322,7 @@ class SettingsScreen extends ConsumerWidget {
     if (confirmed != true || !context.mounted) return;
 
     try {
-      final restored = await BackupService.restoreBackup();
+      final restored = await BackupService.restoreBackup(english: !ref.read(settingsProvider).valueOrNull!.lang.startsWith('ru'));
 
       if (!context.mounted || !restored) return;
 
