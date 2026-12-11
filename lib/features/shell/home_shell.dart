@@ -90,7 +90,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: Image.asset(
-                'assets/logo.png',
+                'assets/icon.jpg',
                 width: 30,
                 height: 30,
               ),
