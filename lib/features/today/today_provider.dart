@@ -74,18 +74,22 @@ class TodayNotifier extends AsyncNotifier<TodayData> {
     await refresh();
   }
 
+  Future<void> saveBedtimeForTomorrow(String bedtime) async {
+    await _repository.saveBedtimeForTomorrow(bedtime);
+    await refresh();
+  }
+
+  Future<void> saveWakeTime(String wakeTime) async {
+    await _repository.saveWakeTime(wakeTime);
+    await refresh();
+  }
+
   Future<void> saveWrapUp({
-    required int? sleepMinutes,
-    required String? bedtime,
-    required String? wakeTime,
     required int? mood,
     required int? energy,
     required String note,
   }) async {
     await _repository.saveWrapUp(
-      sleepMinutes: sleepMinutes,
-      bedtime: bedtime,
-      wakeTime: wakeTime,
       mood: mood,
       energy: energy,
       note: note,
