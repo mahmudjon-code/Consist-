@@ -54,8 +54,10 @@ class MainActivity : FlutterActivity() {
                     } else {
                         pendingJsonPickerResult = result
                         try {
+                            val english = call.argument<Boolean>("english") ?: false
                             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                                 addCategory(Intent.CATEGORY_OPENABLE)
+                                putExtra(Intent.EXTRA_TITLE, if (english) "Select Consist backup" else "Выбрать резервную копию Consist")
                                 type = "application/json"
                                 putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/json"))
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
