@@ -87,13 +87,13 @@ class QuickTasksScreen extends ConsumerWidget {
 
               final category = task.category >= 0 &&
                       task.category < _categories.length
-                  ? _categories[task.category]
-                  : _categories[0];
+                  ? categoryLabel(context, task.category)
+                  : categoryLabel(context, 0);
 
               final difficulty = task.difficulty >= 0 &&
                       task.difficulty < _difficulties.length
-                  ? _difficulties[task.difficulty]
-                  : _difficulties[1];
+                  ? difficultyLabel(context, task.difficulty)
+                  : difficultyLabel(context, 1);
 
               return Card(
                 key: ValueKey(task.id),
@@ -196,7 +196,7 @@ class QuickTasksScreen extends ConsumerWidget {
                           _categories.length,
                           (index) => DropdownMenuItem(
                             value: index,
-                            child: Text(_categories[index]),
+                            child: Text(categoryLabel(context, index)),
                           ),
                         ),
                         onChanged: (value) {
@@ -218,7 +218,7 @@ class QuickTasksScreen extends ConsumerWidget {
                           _difficulties.length,
                           (index) => DropdownMenuItem(
                             value: index,
-                            child: Text(_difficulties[index]),
+                            child: Text(difficultyLabel(context, index)),
                           ),
                         ),
                         onChanged: (value) {
