@@ -162,7 +162,7 @@ class TodayScreen extends ConsumerWidget {
                   ),
                   const SizedBox(width: 7),
                   Text(
-                    tr(context, 'Серия: ${data.streak} ${_streakWord(data.streak)}', 'Streak: ${data.streak} ${_streakWord(data.streak)}'),
+                    tr(context, 'Серия: ${data.streak} ${_streakWord(context, data.streak)}', 'Streak: ${data.streak} ${_streakWord(data.streak)}'),
                     style: TextStyle(
                       color: _green,
                       fontSize: 15,
@@ -268,7 +268,9 @@ class TodayScreen extends ConsumerWidget {
   }
 
   // Правильное склонение слова «день».
-  String _streakWord(int count) {
+  String _streakWord(BuildContext context, int count) {
+    final isRu = tr(context, 'ru', 'en') == 'ru';
+    if (!isRu) return count == 1 ? 'day' : 'days';
     final lastTwo = count % 100;
     final last = count % 10;
 
@@ -292,7 +294,7 @@ class TodayScreen extends ConsumerWidget {
     DateTime now,
     TodayData data,
   ) {
-    const letters = ['П', 'В', 'С', 'Ч', 'П', 'С', 'В'];
+    final letters = List.generate(7, (index) => localizedWeekday(context, index + 1, short: true));
     final accent = Theme.of(context).colorScheme.primary;
 
     final monday = DateTime(
@@ -711,7 +713,7 @@ class TodayScreen extends ConsumerWidget {
   ) {
     final sleepText = data.sleepMinutes == null
         ? tr(context, 'Ожидает записи подъёма', 'Waiting for wake-up time')
-        : '${data.sleepMinutes! ~/ 60} ч ${data.sleepMinutes! % 60} мин';
+        : tr(context, '${data.sleepMinutes! ~/ 60} ч ${data.sleepMinutes! % 60} мин', '${data.sleepMinutes! ~/ 60} h ${data.sleepMinutes! % 60} min');
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1281,7 +1283,7 @@ class TodayScreen extends ConsumerWidget {
                     style: TextStyle(color: _mainText(context)),
                     decoration: InputDecoration(
                       labelText: tr(context, 'Как прошёл день?', 'How was your day?'),
-                      hintText: 'Краткие заметки о дне...',
+                      hintText: tr(context, 'Краткие заметки о дне...', 'Brief notes about the day...'),
                     ),
                   ),
                 ],
@@ -1432,8 +1434,8 @@ class TodayScreen extends ConsumerWidget {
       if (!context.mounted) return;
 
       final message = error.toString().contains('priority_limit')
-          ? 'Можно выбрать не более трёх приоритетов.'
-          : 'Ошибка: $error';
+          ? tr(context, 'Можно выбрать не более трёх приоритетов.', 'You can select up to three priorities.')
+          : tr(context, 'Ошибка: $error', 'Error: $error');
 
       _message(context, message);
     }
