@@ -22,9 +22,9 @@ class _SportScreenState extends ConsumerState<SportScreen> {
   String _newUnit = 'reps';
   String _historyPeriod = 'week';
 
-  Timer  _timer;
-  Stopwatch  _stopwatch;
-  String  _timerExerciseId;
+  Timer? _timer;
+  Stopwatch? _stopwatch;
+  String? _timerExerciseId;
   int _timerSeconds = 0;
 
   Color get _accent => Theme.of(context).colorScheme.primary;
@@ -36,8 +36,8 @@ class _SportScreenState extends ConsumerState<SportScreen> {
 
   @override
   void dispose() {
-    _timer .cancel();
-    _stopwatch .stop();
+    _timer?.cancel();
+    _stopwatch?.stop();
 
     for (final controller in _controllers.values) {
       controller.dispose();
@@ -205,7 +205,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     final totalEntries = data.todayEntries.length;
 
     final progress = totalExercises == 0
-          0.0
+        ? 0.0
         : completedExercises / totalExercises;
 
     return Container(
@@ -488,19 +488,19 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     final difference = current - previous;
 
     final comparison = previous == 0
-          (current == 0 ? _tr('Без изменений', 'No change') : _tr('Больше, чем раньше', 'More than before'))
+        ? (current == 0 ? _tr('Без изменений', 'No change') : _tr('Больше, чем раньше', 'More than before'))
         : difference == 0
-              _tr('Без изменений', 'No change')
+            ? _tr('Без изменений', 'No change')
             : '${difference > 0 ? '+' : ''}${_compactNumber(difference)} ${_tr('к прошлой неделе', 'vs. last week')}';
 
     final comparisonColor = difference > 0
-          const Color(0xFF34D399)
+        ? const Color(0xFF34D399)
         : difference < 0
-              const Color(0xFFF59E0B)
+            ? const Color(0xFFF59E0B)
             : _muted;
 
     return Container(
-      width: fullWidth   double.infinity : null,
+      width: fullWidth ? double.infinity : null,
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: _card,
@@ -551,7 +551,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: _text,
-                    fontSize: fullWidth   27 : 25,
+                    fontSize: fullWidth ? 27 : 25,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.7,
                   ),
@@ -575,9 +575,9 @@ class _SportScreenState extends ConsumerState<SportScreen> {
             children: [
               Icon(
                 difference > 0
-                      Icons.trending_up_rounded
+                    ? Icons.trending_up_rounded
                     : difference < 0
-                          Icons.trending_down_rounded
+                        ? Icons.trending_down_rounded
                         : Icons.remove_rounded,
                 color: comparisonColor,
                 size: 15,
@@ -652,7 +652,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                 ),
                 child: Icon(
                   exercise.usesReps
-                        Icons.fitness_center_rounded
+                      ? Icons.fitness_center_rounded
                       : Icons.timer_outlined,
                   color: _accent,
                   size: 20,
@@ -699,11 +699,11 @@ class _SportScreenState extends ConsumerState<SportScreen> {
               ),
               IconButton(
                 tooltip: _tr('Отменить последнюю запись', 'Undo last entry'),
-                onPressed: total <= 0   null : () => _undo(exercise),
+                onPressed: total <= 0 ? null : () => _undo(exercise),
                 icon: Icon(
                   Icons.undo_rounded,
                   color: total <= 0
-                        _muted.withOpacity(0.35)
+                      ? _muted.withOpacity(0.35)
                       : _muted,
                 ),
               ),
@@ -756,13 +756,13 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                   Expanded(
                     child: Text(
                       isRunning
-                            '${_tr('Таймер', 'Timer')}: ${_formatStopwatch(_timerSeconds)}'
+                          ? '${_tr('Таймер', 'Timer')}: ${_formatStopwatch(_timerSeconds)}'
                           : _tr('Запиши время упражнения', 'Record exercise time'),
                       style: TextStyle(
-                        color: isRunning   _accent : _muted,
+                        color: isRunning ? _accent : _muted,
                         fontSize: 12,
                         fontWeight: isRunning
-                              FontWeight.w700
+                            ? FontWeight.w700
                             : FontWeight.w400,
                       ),
                     ),
@@ -772,7 +772,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                         isRunning ? _stopTimer() : _startTimer(exercise),
                     icon: Icon(
                       isRunning
-                            Icons.stop_rounded
+                          ? Icons.stop_rounded
                           : Icons.play_arrow_rounded,
                       size: 18,
                     ),
@@ -891,7 +891,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
 
     for (final entry in entries) {
       totals[entry.exerciseId] =
-          (totals[entry.exerciseId]    0) + entry.amount;
+          (totals[entry.exerciseId] ?? 0) + entry.amount;
     }
 
     return Column(
@@ -924,16 +924,16 @@ class _SportScreenState extends ConsumerState<SportScreen> {
             border: Border.all(color: _border),
           ),
           child: totals.isEmpty
-                Text(
+              ? Text(
                   _tr('За этот период записей пока нет.', 'No entries for this period yet.'),
                   style: TextStyle(color: _muted),
                 )
               : Column(
                   children: data.exercises
                       .where((exercise) =>
-                          (totals[exercise.id]    0) > 0)
+                          (totals[exercise.id] ?? 0) > 0)
                       .map((exercise) {
-                    final total = totals[exercise.id]    0;
+                    final total = totals[exercise.id] ?? 0;
 
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 9),
@@ -1016,7 +1016,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _exerciseName(exercise),
+                          exercise.name,
                           style: TextStyle(
                             color: _text,
                             fontSize: 13,
@@ -1201,8 +1201,8 @@ class _SportScreenState extends ConsumerState<SportScreen> {
   }
 
   void _startTimer(SportExercise exercise) {
-    _timer .cancel();
-    _stopwatch .stop();
+    _timer?.cancel();
+    _stopwatch?.stop();
 
     setState(() {
       _timerExerciseId = exercise.id;
@@ -1223,11 +1223,11 @@ class _SportScreenState extends ConsumerState<SportScreen> {
   }
 
   Future<void> _stopTimer() async {
-    _timer .cancel();
-    _stopwatch .stop();
+    _timer?.cancel();
+    _stopwatch?.stop();
 
     final exerciseId = _timerExerciseId;
-    final seconds = _stopwatch .elapsed.inSeconds    0;
+    final seconds = _stopwatch?.elapsed.inSeconds ?? 0;
 
     setState(() {
       _timerExerciseId = null;
@@ -1287,9 +1287,9 @@ class _SportScreenState extends ConsumerState<SportScreen> {
       final message = error.toString().contains(
         'sport_exercise_already_exists',
       )
-            _tr('Такое упражнение уже существует.', 'This exercise already exists.')
+          ? _tr('Такое упражнение уже существует.', 'This exercise already exists.')
           : error.toString().contains('sport_exercise_not_found')
-                _tr('Упражнение не найдено.', 'Exercise not found.')
+              ? _tr('Упражнение не найдено.', 'Exercise not found.')
               : '${_tr('Не удалось выполнить действие', 'Action failed')}: $error';
 
       _message(message);
@@ -1299,7 +1299,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
   String _formatAmount(SportExercise exercise, double amount) {
     if (exercise.usesReps) {
       final value = amount == amount.roundToDouble()
-            amount.toInt().toString()
+          ? amount.toInt().toString()
           : amount.toStringAsFixed(1);
 
       return '$value ${_tr('повт.', 'reps')}';
@@ -1350,11 +1350,9 @@ class _SportScreenState extends ConsumerState<SportScreen> {
   }
 
   String _formattedDate(DateTime date) {
-    const months = [
-      ...(_ru
-          ? ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
-          : ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']),
-    ];
+    final months = _ru
+        ? ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
+        : ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
