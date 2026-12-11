@@ -177,7 +177,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       );
 
       if (profileRows.isEmpty) {
-        throw StateError('Профиль не найден.');
+        throw StateError(tr(context, 'Профиль не найден.', 'Profile not found.'));
       }
 
       final profile = profileRows.first;
@@ -975,8 +975,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionTitle(
-          tr(context, 'Общая статистика', 'Overall statistics'),
-          subtitle: tr(context, 'Результаты за всё время использования', 'Results across all time'),
+          tr(context, tr(context, 'Общая статистика', 'Overall statistics'), 'Overall statistics'),
+          subtitle: tr(context, tr(context, 'Результаты за всё время использования', 'Results across all time'), 'Results across all time'),
         ),
         GridView.count(
           crossAxisCount: 2,
@@ -988,9 +988,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           children: [
             _statCard(
               icon: Icons.task_alt_rounded,
-              title: tr(context, 'Выполнено задач', 'Completed tasks'),
+              title: tr(context, tr(context, 'Выполнено задач', 'Completed tasks'), 'Completed tasks'),
               value: '${_stats.completedTasks}',
-              subtitle: 'Из ${_stats.totalTasks} задач',
+              subtitle: tr(context, 'Из ${_stats.totalTasks} задач', 'of ${_stats.totalTasks} tasks'),
             ),
             _statCard(
               icon: Icons.local_fire_department_rounded,
@@ -1002,13 +1002,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               icon: Icons.calendar_month_rounded,
               title: tr(context, 'Активные дни', 'Active days'),
               value: '${_stats.recordedDays}',
-              subtitle: 'С сохранённой активностью',
+              subtitle: tr(context, 'С сохранённой активностью', 'With recorded activity'),
             ),
             _statCard(
               icon: Icons.trending_up_rounded,
-              title: 'Средняя продуктивность',
+              title: tr(context, 'Средняя продуктивность', 'Average productivity'),
               value: '${_stats.averageProductivity.round()}%',
-              subtitle: 'Среднее по дням с задачами',
+              subtitle: tr(context, 'Среднее по дням с задачами', 'Average across days with tasks'),
             ),
           ],
         ),
@@ -1026,7 +1026,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   const SizedBox(width: 9),
                   Expanded(
                     child: Text(
-                      'Общее время фокусировки',
+                      tr(context, 'Общее время фокусировки', 'Total focus time'),
                       style: TextStyle(
                         color: _text,
                         fontWeight: FontWeight.w700,
@@ -1061,7 +1061,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Общий процент выполнения задач',
+                      tr(context, 'Общий процент выполнения задач', 'Overall task completion rate'),
                       style: TextStyle(
                         color: _muted,
                         fontSize: 10,
@@ -1151,45 +1151,45 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionTitle(
-          'Личные рекорды',
-          subtitle: 'Твои лучшие результаты',
+          tr(context, 'Личные рекорды', 'Personal records'),
+          subtitle: tr(context, 'Твои лучшие результаты', 'Your best results'),
         ),
         _panel(
           child: Column(
             children: [
               _recordRow(
                 icon: Icons.emoji_events_outlined,
-                title: 'Самая длинная серия',
-                value: '${_stats.longestStreak} дн.',
-                date: 'За всё время',
+                title: tr(context, 'Самая длинная серия', 'Longest streak'),
+                value: tr(context, '${_stats.longestStreak} дн.', '${_stats.longestStreak} days'),
+                date: tr(context, 'За всё время', 'All time'),
               ),
               Divider(color: _border, height: 1),
               _recordRow(
                 icon: Icons.stars_outlined,
-                title: 'Лучший день по продуктивности',
+                title: tr(context, 'Лучший день по продуктивности', 'Most productive day'),
                 value: '${_stats.bestPercent.round()}%',
                 date: _formatDate(_stats.bestPercentDate),
               ),
               Divider(color: _border, height: 1),
               _recordRow(
                 icon: Icons.task_alt_rounded,
-                title: 'Больше всего задач за день',
+                title: tr(context, 'Больше всего задач за день', 'Most tasks in one day'),
                 value: '${_stats.bestTaskDay}',
                 date: _formatDate(_stats.bestTaskDate),
               ),
               Divider(color: _border, height: 1),
               _recordRow(
                 icon: Icons.timer_rounded,
-                title: 'Рекорд фокусировки за день',
+                title: tr(context, 'Рекорд фокусировки за день', 'Longest focus day'),
                 value: _formatDuration(_stats.bestFocusDay),
                 date: _formatDate(_stats.bestFocusDate),
               ),
               Divider(color: _border, height: 1),
               _recordRow(
                 icon: Icons.check_circle_outline,
-                title: 'Идеальные дни',
+                title: tr(context, 'Идеальные дни', 'Perfect days'),
                 value: '${_stats.perfectDays}',
-                date: 'Все задачи выполнены',
+                date: tr(context, 'Все задачи выполнены', 'All tasks completed'),
               ),
             ],
           ),
@@ -1206,8 +1206,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionTitle(
-          'Достижения',
-          subtitle: '$unlockedCount из ${_achievementDefinitions.length} наград открыто',
+          tr(context, 'Достижения', 'Achievements'),
+          subtitle: tr(context, '$unlockedCount из ${_achievementDefinitions.length} наград открыто', '$unlockedCount of ${_achievementDefinitions.length} awards unlocked'),
         ),
         _panel(
           child: Column(
@@ -1222,7 +1222,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   const SizedBox(width: 9),
                   Expanded(
                     child: Text(
-                      'Коллекция достижений',
+                      tr(context, 'Коллекция достижений', 'Achievement collection'),
                       style: TextStyle(
                         color: _text,
                         fontWeight: FontWeight.w800,
@@ -1264,6 +1264,35 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
+  String _achievementTitle(_AchievementDefinition definition) {
+    if (ref.read(stringsProvider).ru) return definition.title;
+    const titles = {
+      'streak_3': '3-day streak', 'streak_7': '7-day streak',
+      'streak_30': '30-day streak', 'tasks_10': '10 tasks',
+      'tasks_100': '100 tasks', 'tasks_500': '500 tasks',
+      'perfect_day': 'Perfect day', 'recorded_7': '7 active days',
+      'recorded_30': '30 active days', 'focus_10': '10 hours of focus',
+    };
+    return titles[definition.id] ?? definition.title;
+  }
+
+  String _achievementDescription(_AchievementDefinition definition) {
+    if (ref.read(stringsProvider).ru) return definition.description;
+    const descriptions = {
+      'streak_3': 'Maintain a streak for three days.',
+      'streak_7': 'Maintain a streak for seven days.',
+      'streak_30': 'Maintain a streak for thirty days.',
+      'tasks_10': 'Complete ten tasks.',
+      'tasks_100': 'Complete one hundred tasks.',
+      'tasks_500': 'Complete five hundred tasks.',
+      'perfect_day': 'Complete every task in one day.',
+      'recorded_7': 'Record activity on seven days.',
+      'recorded_30': 'Record activity on thirty days.',
+      'focus_10': 'Accumulate ten hours of focus time.',
+    };
+    return descriptions[definition.id] ?? definition.description;
+  }
+
   Widget _achievementTile(_Achievement achievement) {
     final definition = achievement.definition;
     final progress = achievement.progress
@@ -1303,7 +1332,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        definition.title,
+                        _achievementTitle(definition),
                         style: TextStyle(
                           color: _text,
                           fontWeight: FontWeight.w800,
@@ -1327,7 +1356,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  definition.description,
+                  _achievementDescription(definition),
                   style: TextStyle(
                     color: _muted,
                     fontSize: 10,
@@ -1351,7 +1380,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Expanded(
                       child: Text(
                         achievement.unlocked
-                            ? 'Открыто'
+                            ? tr(context, 'Открыто', 'Unlocked')
                             : '${progress.toStringAsFixed(achievement.progress % 1 == 0 ? 0 : 1)} / ${definition.target}',
                         style: TextStyle(
                           color: achievement.unlocked
@@ -1396,7 +1425,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           Expanded(child: Text(tr(context, 'Моя коллекция', 'My collection'), style: TextStyle(color: _text, fontWeight: FontWeight.w800))),
           Text('${_personalAchievements.length}', style: TextStyle(color: _accent, fontWeight: FontWeight.w800)),
           IconButton(onPressed: _addPersonalAchievement, icon: Icon(Icons.add_circle_outline, color: _accent),
-            tooltip: 'Добавить достижение'),
+            tooltip: tr(context, 'Добавить достижение', 'Add achievement')),
         ]),
         if (_personalAchievements.isEmpty)
           Padding(padding: const EdgeInsets.symmetric(vertical: 14),
@@ -1434,8 +1463,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionTitle(
-          'Настройки профиля',
-          subtitle: 'Персонализация и отображение данных',
+          tr(context, 'Настройки профиля', 'Profile settings'),
+          subtitle: tr(context, 'Персонализация и отображение данных', 'Personalization and data display'),
         ),
         _panel(
           child: SwitchListTile(
@@ -1443,7 +1472,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             value: _showStatistics,
             activeColor: _accent,
             title: Text(
-              'Показывать статистику',
+              tr(context, 'Показывать статистику', 'Show statistics'),
               style: TextStyle(
                 color: _text,
                 fontSize: 13,
@@ -1451,7 +1480,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ),
             subtitle: Text(
-              'Скрывает или показывает блок общей статистики.',
+              tr(context, 'Скрывает или показывает блок общей статистики.', 'Show or hide the overall statistics section.'),
               style: TextStyle(
                 color: _muted,
                 fontSize: 10,
@@ -1482,7 +1511,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             children: [
               const Icon(Icons.error_outline, size: 38),
               const SizedBox(height: 12),
-              Text('Не удалось загрузить профиль'),
+              Text(tr(context, 'Не удалось загрузить профиль', 'Could not load profile')),
               const SizedBox(height: 6),
               Text(
                 _error!,
@@ -1498,7 +1527,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   setState(() => _loading = true);
                   _load();
                 },
-                child: Text('Повторить'),
+                child: Text(tr(context, 'Повторить', 'Retry')),
               ),
             ],
           ),
