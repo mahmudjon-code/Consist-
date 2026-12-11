@@ -77,25 +77,25 @@ class _SkillsSectionState extends ConsumerState<SkillsSection> {
       notifyAppDataChanged();
       await _load();
     } catch (e) {
-      _message(_ru ? 'Не удалось добавить навык: $e' : 'Could not add skill: $e');
+      _message(_ru ? tr(context, 'Не удалось добавить навык: $e', 'Could not add skill: $e') : 'Could not add skill: $e');
     } finally { if (mounted) setState(() => _saving = false); }
   }
 
   Future<void> _addCustom() async {
     final controller = TextEditingController();
     final name = await showDialog<String>(context:context, builder:(context) => AlertDialog(
-      title:Text(_ru ? 'Новый навык' : 'New skill'),
-      content:TextField(controller:controller, autofocus:true, maxLength:50, decoration:InputDecoration(hintText:_ru ? 'Название навыка' : 'Skill name')),
+      title:Text(_ru ? tr(context, 'Новый навык', 'New skill') : 'New skill'),
+      content:TextField(controller:controller, autofocus:true, maxLength:50, decoration:InputDecoration(hintText:_ru ? tr(context, 'Название навыка', 'Skill name') : 'Skill name')),
       actions:[
-        TextButton(onPressed:()=>Navigator.pop(context), child:Text(_ru ? 'Отмена' : 'Cancel')),
-        FilledButton(onPressed:()=>Navigator.pop(context, controller.text.trim()), child:Text(_ru ? 'Добавить' : 'Add')),
+        TextButton(onPressed:()=>Navigator.pop(context), child:Text(_ru ? tr(context, 'Отмена', 'Cancel') : 'Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(context, controller.text.trim()), child:Text(_ru ? tr(context, 'Добавить', 'Add') : 'Add')),
       ],
     ));
     controller.dispose();
     if (name == null || name.trim().isEmpty) return;
     final db = await AppDatabase.instance.database;
     final count = (await db.rawQuery('SELECT COUNT(*) AS c FROM skills')).first['c'] as int;
-    await db.insert('skills', {'id':DateTime.now().microsecondsSinceEpoch.toString(),'name':name.trim(),'description':'','category':_ru ? 'Мой навык' : 'Custom','suggested_minutes':15,'created_at':DateTime.now().toIso8601String(),'position':count,'active':1});
+    await db.insert('skills', {'id':DateTime.now().microsecondsSinceEpoch.toString(),'name':name.trim(),'description':'','category':_ru ? tr(context, 'Мой навык', 'My skill') : 'Custom','suggested_minutes':15,'created_at':DateTime.now().toIso8601String(),'position':count,'active':1});
     notifyAppDataChanged();
     await _load();
   }
@@ -104,18 +104,18 @@ class _SkillsSectionState extends ConsumerState<SkillsSection> {
     final minutes = TextEditingController(text:'${skill['suggested_minutes']}');
     final note = TextEditingController();
     final result = await showDialog<List<String>>(context:context, builder:(context) => AlertDialog(
-      title:Text((_ru ? 'Занятие: ' : 'Practice: ') + (skill['name'] as String)),
+      title:Text((_ru ? tr(context, 'Занятие: ', 'Session: ') : 'Practice: ') + (skill['name'] as String)),
       content:Column(mainAxisSize:MainAxisSize.min, children:[
-        TextField(controller:minutes, keyboardType:TextInputType.number, decoration:InputDecoration(labelText:_ru ? 'Минуты' : 'Minutes')),
+        TextField(controller:minutes, keyboardType:TextInputType.number, decoration:InputDecoration(labelText:_ru ? tr(context, 'Минуты', 'Minutes') : 'Minutes')),
         const SizedBox(height:8),
-        TextField(controller:note, maxLength:100, decoration:InputDecoration(labelText:_ru ? 'Что изучил? (необязательно)' : 'What did you learn? (optional)')),
+        TextField(controller:note, maxLength:100, decoration:InputDecoration(labelText:_ru ? tr(context, 'Что изучил? (необязательно)', 'What did you learn? (optional)') : 'What did you learn? (optional)')),
       ]),
       actions:[
-        TextButton(onPressed:()=>Navigator.pop(context), child:Text(_ru ? 'Отмена' : 'Cancel')),
+        TextButton(onPressed:()=>Navigator.pop(context), child:Text(_ru ? tr(context, 'Отмена', 'Cancel') : 'Cancel')),
         FilledButton(onPressed:(){
           final value = int.tryParse(minutes.text.trim());
           if (value != null && value > 0 && value <= 600) Navigator.pop(context,[value.toString(),note.text.trim()]);
-        }, child:Text(_ru ? 'Сохранить' : 'Save')),
+        }, child:Text(_ru ? tr(context, 'Сохранить', 'Save') : 'Save')),
       ],
     ));
     minutes.dispose(); note.dispose();
@@ -130,11 +130,11 @@ class _SkillsSectionState extends ConsumerState<SkillsSection> {
 
   Future<void> _remove(Map<String, dynamic> skill) async {
     final yes = await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
-      title:Text(_ru ? 'Убрать навык?' : 'Remove skill?'),
-      content:Text(_ru ? 'История занятий «' + (skill['name'] as String) + '» тоже будет удалена.' : 'Its practice history will also be deleted.'),
+      title:Text(_ru ? tr(context, 'Убрать навык?', 'Remove skill?') : 'Remove skill?'),
+      content:Text(_ru ? tr(context, 'История занятий «', 'Practice history for “') + (skill['name'] as String) + tr(context, '» тоже будет удалена.', '” will also be deleted.') : 'Its practice history will also be deleted.'),
       actions:[
-        TextButton(onPressed:()=>Navigator.pop(context,false),child:Text(_ru ? 'Отмена' : 'Cancel')),
-        FilledButton(onPressed:()=>Navigator.pop(context,true),child:Text(_ru ? 'Убрать' : 'Remove')),
+        TextButton(onPressed:()=>Navigator.pop(context,false),child:Text(_ru ? tr(context, 'Отмена', 'Cancel') : 'Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(context,true),child:Text(_ru ? tr(context, 'Убрать', 'Remove') : 'Remove')),
       ],
     ));
     if (yes != true) return;
@@ -172,25 +172,25 @@ class _SkillsSectionState extends ConsumerState<SkillsSection> {
       Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(gradient:LinearGradient(colors:[scheme.primary.withOpacity(.17),scheme.tertiary.withOpacity(.08)]),borderRadius:BorderRadius.circular(17),border:Border.all(color:scheme.outlineVariant)),child:Row(children:[
         Icon(Icons.auto_awesome_rounded,size:30,color:scheme.primary),const SizedBox(width:11),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(_ru ? 'Навыки на всю жизнь' : 'Skills for life',style:theme.textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w800)),
+          Text(_ru ? tr(context, 'Навыки на всю жизнь', 'Skills for life') : 'Skills for life',style:theme.textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w800)),
           const SizedBox(height:4),
-          Text(_ru ? 'Маленькая практика каждый день создаёт большое преимущество.' : 'Small daily practice compounds into a lasting advantage.',style:theme.textTheme.bodySmall),
+          Text(_ru ? tr(context, 'Маленькая практика каждый день создаёт большое преимущество.', 'Small daily practice creates a big advantage.') : 'Small daily practice compounds into a lasting advantage.',style:theme.textTheme.bodySmall),
         ])),
       ])),
       const SizedBox(height:10),
       Row(children:[
-        Expanded(child:_stat(context,_ru?'Минуты':'Minutes','$totalMinutes',Icons.timer_outlined)),
+        Expanded(child:_stat(context,_ru?tr(context, 'Минуты', 'Minutes'):'Minutes','$totalMinutes',Icons.timer_outlined)),
         const SizedBox(width:8),
-        Expanded(child:_stat(context,_ru?'Сегодня':'Today','$todayCount',Icons.today_outlined)),
+        Expanded(child:_stat(context,_ru?tr(context, 'Сегодня', 'Today'):'Today','$todayCount',Icons.today_outlined)),
         const SizedBox(width:8),
-        Expanded(child:_stat(context,_ru?'Навыки':'Skills','${_skills.length}',Icons.bolt_rounded)),
+        Expanded(child:_stat(context,_ru?tr(context, 'Навыки', 'Skills'):'Skills','${_skills.length}',Icons.bolt_rounded)),
       ]),
       const SizedBox(height:16),
       Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-        Text(_ru?'Мои навыки':'My skills',style:theme.textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w800)),
-        TextButton.icon(onPressed:_addCustom,icon:const Icon(Icons.add),label:Text(_ru?'Свой':'Custom')),
+        Text(_ru?tr(context, 'Мои навыки', 'My skills'):'My skills',style:theme.textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w800)),
+        TextButton.icon(onPressed:_addCustom,icon:const Icon(Icons.add),label:Text(_ru?tr(context, 'Свой', 'Custom'):'Custom')),
       ]),
-      if(_skills.isEmpty) _empty(context,_ru?'Пока нет навыков':'No skills yet',_ru?'Добавь навык из подборки ниже.':'Add a skill from the suggestions below.')
+      if(_skills.isEmpty) _empty(context,_ru?tr(context, 'Пока нет навыков', 'No skills yet'):'No skills yet',_ru?tr(context, 'Добавь навык из подборки ниже.', 'Add a skill from the suggestions below.'):'Add a skill from the suggestions below.')
       else ..._skills.map((skill){
         final logs=_logs[skill['id']]??[];
         final days=logs.map((e)=>e['date']).toSet().length;
@@ -199,17 +199,17 @@ class _SkillsSectionState extends ConsumerState<SkillsSection> {
         const previous=[0,30,120,300,600];
         const targets=[30,120,300,600,600];
         final stageProgress=stage==4?1.0:((minutes-previous[stage])/(targets[stage]-previous[stage])).clamp(0.0,1.0).toDouble();
-        final stageRu=['Первый шаг','Фундамент','Регулярность','Углубление','Долгая практика'];
+        final stageRu=[tr(context, 'Первый шаг', 'First steps'),tr(context, 'Фундамент', 'Foundation'),tr(context, 'Регулярность', 'Consistency'),tr(context, 'Углубление', 'Deeper practice'),tr(context, 'Долгая практика', 'Long-term practice')];
         final stageEn=['First steps','Foundation','Consistency','Deeper practice','Long-term practice'];
         return Container(margin:const EdgeInsets.only(bottom:9),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:scheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(15),border:Border.all(color:scheme.outlineVariant)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Row(children:[
             Expanded(child:Text(skill['name'] as String,style:theme.textTheme.titleSmall?.copyWith(fontWeight:FontWeight.w800))),
-            IconButton(onPressed:()=>_remove(skill),tooltip:_ru?'Убрать':'Remove',icon:const Icon(Icons.close_rounded)),
+            IconButton(onPressed:()=>_remove(skill),tooltip:_ru?tr(context, 'Убрать', 'Remove'):'Remove',icon:const Icon(Icons.close_rounded)),
           ]),
           if((skill['description'] as String).isNotEmpty) Text(skill['description'] as String,style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurface.withOpacity(.65))),
           const SizedBox(height:8),
           Wrap(spacing:12,runSpacing:5,children:[
-            _mini(context,Icons.local_fire_department_outlined,_ru?_streak(logs).toString()+' дн. подряд':_streak(logs).toString()+' day streak'),
+            _mini(context,Icons.local_fire_department_outlined,_ru?_streak(logs).toString()+tr(context, ' дн. подряд', ' days in a row'):_streak(logs).toString()+' day streak'),
             _mini(context,Icons.timer_outlined,_ru?_minutes(logs).toString()+' мин':_minutes(logs).toString()+' min'),
             _mini(context,Icons.event_available_outlined,_ru?days.toString()+' дней практики':days.toString()+' practice days'),
           ]),
