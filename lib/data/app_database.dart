@@ -10,7 +10,7 @@ class AppDatabase {
 
   static final AppDatabase instance = AppDatabase._();
 
-  static const int schemaVersion = 2;
+  static const int schemaVersion = 3;
 
   Database? _db;
 
@@ -48,6 +48,9 @@ class AppDatabase {
       await _createTables(db);
       await _ensureVersion2Columns(db);
       await _insertDefaults(db);
+    }
+    if (oldVersion < 3) {
+      await _createSkillTables(db);
     }
   }
 
@@ -172,6 +175,9 @@ class AppDatabase {
       )
     ''');
 
+    // Skill development tracks and their practice history.
+    await _createSkillTables(db);
+
     // Sports exercises.
     await db.execute('''
       CREATE TABLE IF NOT EXISTS sport_exercises (
@@ -279,6 +285,31 @@ class AppDatabase {
       CREATE INDEX IF NOT EXISTS idx_weekly_goals_dates
       ON weekly_goals(start_date, end_date)
     ''');
+  }
+
+  Future<void> _createSkillTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS skills (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        category TEXT NOT NULL DEFAULT '',
+        suggested_minutes INTEGER NOT NULL DEFAULT 15,
+        created_at TEXT NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 1
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS skill_log (
+        id TEXT PRIMARY KEY,
+        skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+        date TEXT NOT NULL,
+        minutes INTEGER NOT NULL DEFAULT 0,
+        note TEXT NOT NULL DEFAULT ''
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_skill_log_skill_date ON skill_log(skill_id, date)');
   }
 
   /// Adds columns missing from the original version 1 tables.

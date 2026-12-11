@@ -24,6 +24,8 @@ class BackupService {
     'carry_queue',
     'habits',
     'habit_log',
+    'skills',
+    'skill_log',
     'sport_exercises',
     'sport_entries',
     'focus_sessions',
@@ -37,9 +39,11 @@ class BackupService {
   static const List<String> _deleteOrder = [
     'day_tasks',
     'habit_log',
+    'skill_log',
     'sport_entries',
     'days',
     'habits',
+    'skills',
     'sport_exercises',
     'settings',
     'profile',
@@ -168,11 +172,9 @@ class BackupService {
       throw Exception('Версия формата резервной копии не поддерживается.');
     }
 
-    if (backup['schemaVersion'] != AppDatabase.schemaVersion) {
-      throw Exception(
-        'Версия базы данных в копии не совпадает '
-        'с текущей версией приложения.',
-      );
+    final backupSchema = backup['schemaVersion'];
+    if (backupSchema is! int || backupSchema > AppDatabase.schemaVersion || backupSchema < 2) {
+      throw Exception('Версия базы данных в копии не поддерживается.');
     }
 
     final rawData = backup['data'];
@@ -189,10 +191,13 @@ class BackupService {
     for (final table in _tables) {
       final rawRows = data[table];
 
+      if (rawRows == null && backupSchema < 3 &&
+          (table == 'skills' || table == 'skill_log')) {
+        validatedData[table] = <Map<String, dynamic>>[];
+        continue;
+      }
       if (rawRows is! List) {
-        throw Exception(
-          'В резервной копии отсутствует таблица: $table',
-        );
+        throw Exception('В резервной копии отсутствует таблица: $table');
       }
 
       final rows = <Map<String, dynamic>>[];

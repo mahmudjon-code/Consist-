@@ -7,6 +7,7 @@ import '../../core/dates.dart';
 import '../../core/data_refresh.dart';
 import '../../core/strings.dart';
 import '../../data/app_database.dart';
+import 'skills_section.dart';
 
 class HabitsScreen extends ConsumerStatefulWidget {
   const HabitsScreen({super.key});
@@ -22,6 +23,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
 
   bool _loading = true;
   bool _saving = false;
+  int _selectedView = 0;
 
   final TextEditingController _controller = TextEditingController();
 
@@ -329,6 +331,42 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     return best;
   }
 
+  Widget _buildStreakMilestone(
+    int current, int best, ThemeData theme, ColorScheme scheme, Color accent, bool ru,
+  ) {
+    const milestones = [7, 14, 30, 60, 100, 365];
+    final next = milestones.firstWhere((v) => v > current, orElse: () => ((current ~/ 100) + 1) * 100);
+    final previous = milestones.lastWhere((v) => v <= current, orElse: () => 0);
+    final progress = ((current - previous) / (next - previous)).clamp(0.0, 1.0).toDouble();
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(color: accent.withOpacity(0.08), borderRadius: BorderRadius.circular(13)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.flag_rounded, color: accent, size: 17),
+          const SizedBox(width: 7),
+          Expanded(child: Text(
+            current == 0 ? (ru ? 'Начни серию сегодня' : 'Start your streak today')
+                : (ru ? 'Серия продолжается — $current дней' : 'Your streak continues — $current days'),
+            style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+          )),
+          if (current >= 14) Icon(Icons.workspace_premium_rounded, color: accent, size: 18),
+        ]),
+        const SizedBox(height: 8),
+        ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
+          value: progress, minHeight: 6, color: accent, backgroundColor: scheme.outlineVariant,
+        )),
+        const SizedBox(height: 6),
+        Text(
+          current >= 365
+              ? (ru ? 'Годовая серия! Следующая цель: $next дней' : 'One-year streak! Next goal: $next days')
+              : (ru ? 'Следующая отметка: $next дней · рекорд: $best' : 'Next milestone: $next days · best: $best'),
+          style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurface.withOpacity(0.65)),
+        ),
+      ]),
+    );
+  }
+
   void _message(String text) {
     if (!mounted) return;
 
@@ -410,8 +448,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       children: [
         Text(
           ref.watch(stringsProvider).ru
-              ? 'Активность за 14 дней'
-              : 'Activity over 14 days',
+              ? 'Последние 14 дней'
+              : 'Last 14 days',
           style: theme.textTheme.bodySmall?.copyWith(
             color: scheme.onSurface.withOpacity(0.65),
             fontWeight: FontWeight.w600,
@@ -510,13 +548,24 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
               color: scheme.onSurface.withOpacity(0.6),
             ),
           ),
-          const SizedBox(height: 20),
-
-          _buildProgressCard(
-            context,
-            completedCount,
-            totalCount,
+          const SizedBox(height: 18),
+          SegmentedButton<int>(
+            segments: [
+              ButtonSegment(value: 0, icon: const Icon(Icons.repeat_rounded), label: Text(s.ru ? 'Привычки' : 'Habits')),
+              ButtonSegment(value: 1, icon: const Icon(Icons.auto_awesome_rounded), label: Text(s.ru ? 'Навыки' : 'Skills')),
+            ],
+            selected: {_selectedView},
+            onSelectionChanged: (selection) => setState(() => _selectedView = selection.first),
           ),
+          if (_selectedView == 1) ...[
+            const SizedBox(height: 16),
+            const SkillsSection(),
+          ] else ...[
+            _buildProgressCard(
+              context,
+              completedCount,
+              totalCount,
+            ),
 
           const SizedBox(height: 20),
 
@@ -615,6 +664,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
 
                     const SizedBox(height: 12),
 
+                    const SizedBox(height: 12),
+                    _buildStreakMilestone(current, best, theme, scheme, accent, s.ru),
                     Row(
                       children: [
                         Icon(
@@ -696,6 +747,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
               ],
             ),
           ),
+          ],
         ],
       ),
     );
