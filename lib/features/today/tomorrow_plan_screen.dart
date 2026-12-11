@@ -172,7 +172,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
           child: Text(
             '${categoryLabel(context, task.category)} · '
             '${difficultyLabel(context, task.difficulty)} · '
-            tr(context, tr(context, '${task.minutes} мин', '${task.minutes} min'), '${task.minutes} min'),
+            tr(context, '${task.minutes} мин', '${task.minutes} min'),
             style: TextStyle(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -234,7 +234,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
                   (task) => ListTile(
                     leading: const Icon(Icons.flash_on_outlined),
                     title: Text(task.title),
-                    subtitle: Text(tr(context, tr(context, '${task.minutes} минут', '${task.minutes} minutes'), '${task.minutes} minutes')),
+                    subtitle: Text(tr(context, '${task.minutes} минут', '${task.minutes} minutes')),
                     onTap: () => Navigator.pop(context, task),
                   ),
                 ),
