@@ -143,12 +143,12 @@ class BackupService {
 
     final fileName = selected['name'] as String? ?? '';
     if (!fileName.toLowerCase().endsWith('.json')) {
-      throw Exception('Выбери файл с расширением .json.');
+      throw Exception(english ? 'Choose a .json file.' : 'Выбери файл с расширением .json.');
     }
 
     final rawBytes = selected['bytes'];
     if (rawBytes is! Uint8List || rawBytes.isEmpty) {
-      throw Exception('Не удалось прочитать файл резервной копии.');
+      throw Exception(english ? 'Could not read the backup file.' : 'Не удалось прочитать файл резервной копии.');
     }
     final bytes = rawBytes;
 
@@ -157,32 +157,32 @@ class BackupService {
     try {
       decoded = jsonDecode(utf8.decode(bytes));
     } catch (_) {
-      throw Exception('Файл не является корректным JSON.');
+      throw Exception(english ? 'The file is not valid JSON.' : 'Файл не является корректным JSON.');
     }
 
     if (decoded is! Map) {
-      throw Exception('Неверный формат резервной копии.');
+      throw Exception(english ? 'Invalid backup format.' : 'Неверный формат резервной копии.');
     }
 
     final backup = Map<String, dynamic>.from(decoded);
 
     if (backup['format'] != _format) {
-      throw Exception('Это не резервная копия Consist.');
+      throw Exception(english ? 'This is not a Consist backup.' : 'Это не резервная копия Consist.');
     }
 
     if (backup['formatVersion'] != _formatVersion) {
-      throw Exception('Версия формата резервной копии не поддерживается.');
+      throw Exception(english ? 'This backup format version is not supported.' : 'Версия формата резервной копии не поддерживается.');
     }
 
     final backupSchema = backup['schemaVersion'];
     if (backupSchema is! int || backupSchema > AppDatabase.schemaVersion || backupSchema < 2) {
-      throw Exception('Версия базы данных в копии не поддерживается.');
+      throw Exception(english ? 'The database version in this backup is not supported.' : 'Версия базы данных в копии не поддерживается.');
     }
 
     final rawData = backup['data'];
 
     if (rawData is! Map) {
-      throw Exception('В резервной копии отсутствуют данные.');
+      throw Exception(english ? 'The backup contains no data.' : 'В резервной копии отсутствуют данные.');
     }
 
     final data = Map<String, dynamic>.from(rawData);
@@ -200,7 +200,7 @@ class BackupService {
         continue;
       }
       if (rawRows is! List) {
-        throw Exception('В резервной копии отсутствует таблица: $table');
+        throw Exception(english ? 'Missing table in backup: $table' : 'В резервной копии отсутствует таблица: $table');
       }
 
       final rows = <Map<String, dynamic>>[];
@@ -208,7 +208,7 @@ class BackupService {
       for (final rawRow in rawRows) {
         if (rawRow is! Map) {
           throw Exception(
-            'Некорректная запись в таблице $table.',
+            english ? 'Invalid record in table $table.' : 'Некорректная запись в таблице $table.',
           );
         }
 
