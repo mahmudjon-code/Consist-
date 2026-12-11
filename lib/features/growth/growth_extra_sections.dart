@@ -173,7 +173,7 @@ class _GrowthExtraSectionsState
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _field(title, tr(context, tr(context, 'Название', 'Name'), 'Name'), required: true),
+                _field(title, tr(context, 'Название', 'Name'), required: true),
                 const SizedBox(height: 10),
                 _field(target, tr(context, 'Целевое значение', 'Target value'),
                     number: true, required: true),
@@ -188,7 +188,7 @@ class _GrowthExtraSectionsState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text(tr(context, tr(context, 'Отмена', 'Cancel'), 'Cancel')),
+            child: Text(tr(context, 'Отмена', 'Cancel')),
           ),
           FilledButton(
             onPressed: () async {
@@ -218,7 +218,7 @@ class _GrowthExtraSectionsState
                     : unit.text.trim(),
               );
             },
-            child: const Text(tr(context, tr(context, 'Сохранить', 'Save'), 'Save')),
+            child: Text(tr(context, 'Сохранить', 'Save')),
           ),
         ],
       ),
@@ -354,7 +354,7 @@ class _GrowthExtraSectionsState
                         const TextInputType.numberWithOptions(
                             decimal: true),
                     style: TextStyle(color: text),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: tr(context, 'Например, 8.0', 'For example, 8.0'),
                     ),
                   ),
@@ -377,7 +377,7 @@ class _GrowthExtraSectionsState
                     controller: note,
                     maxLines: 3,
                     style: TextStyle(color: text),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: tr(context, 'Что произошло за день?', 'What happened today?'),
                     ),
                   ),
@@ -388,7 +388,7 @@ class _GrowthExtraSectionsState
                     controller: summary,
                     maxLines: 3,
                     style: TextStyle(color: text),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: tr(context, 'Что получилось? Что улучшить?', 'What went well? What can improve?'),
                     ),
                   ),
@@ -438,7 +438,7 @@ class _GrowthExtraSectionsState
 
                         await _load();
                       },
-                      child: const Text(tr(context, tr(context, 'Сохранить', 'Save'), 'Save')),
+                      child: Text(tr(context, 'Сохранить', 'Save')),
                     ),
                   ),
                 ],
@@ -673,11 +673,11 @@ class _GrowthExtraSectionsState
                 itemBuilder: (_) => const [
                   PopupMenuItem(
                     value: 'edit',
-                    child: Text(tr(context, tr(context, 'Изменить', 'Edit'), 'Edit')),
+                    child: Text(tr(context, 'Изменить', 'Edit')),
                   ),
                   PopupMenuItem(
                     value: 'delete',
-                    child: Text(tr(context, tr(context, 'Удалить', 'Delete'), 'Delete')),
+                    child: Text(tr(context, 'Удалить', 'Delete')),
                   ),
                 ],
               ),
