@@ -1466,6 +1466,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(stringsProvider);
     if (_loading) {
       return Center(
         child: CircularProgressIndicator(color: _accent),
