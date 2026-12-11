@@ -42,7 +42,7 @@ String categoryLabel(BuildContext context, int index) {
   const ru = ['Без категории', 'Учёба', 'Спорт', 'Работа', 'Здоровье', 'Другое'];
   const en = ['Uncategorized', 'Study', 'Sport', 'Work', 'Health', 'Other'];
   final list = ProviderScope.containerOf(context, listen: false).read(stringsProvider).ru ? ru : en;
-  return list[index.clamp(0, list.length - 1)];
+  return list[index.clamp(0, list.length - 1).toInt()];
 }
 
 String difficultyLabel(BuildContext context, int index) {
@@ -57,7 +57,7 @@ String localizedMonth(BuildContext context, int month, {bool genitive = true}) {
   const ruNominative = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
   const en = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   final ru = ProviderScope.containerOf(context, listen: false).read(stringsProvider).ru;
-  final index = (month - 1).clamp(0, 11);
+  final index = (month - 1).clamp(0, 11).toInt();
   return ru ? (genitive ? ruGenitive[index] : ruNominative[index]) : en[index];
 }
 
@@ -67,6 +67,6 @@ String localizedWeekday(BuildContext context, int weekday, {bool short = false})
   const en = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
   const enShort = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
   final isRu = ProviderScope.containerOf(context, listen: false).read(stringsProvider).ru;
-  final index = (weekday - 1).clamp(0, 6);
+  final index = (weekday - 1).clamp(0, 6).toInt();
   return isRu ? (short ? ruShort[index] : ru[index]) : (short ? enShort[index] : en[index]);
 }
