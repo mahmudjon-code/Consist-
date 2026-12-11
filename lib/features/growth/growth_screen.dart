@@ -13,7 +13,7 @@ class GrowthScreen extends ConsumerStatefulWidget {
   const GrowthScreen({super.key});
 
   @override
-  State<GrowthScreen> createState() => _GrowthScreenState();
+  ConsumerState<GrowthScreen> createState() => _GrowthScreenState();
 }
 
 class _GrowthScreenState extends ConsumerState<GrowthScreen> {
@@ -29,14 +29,13 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
   late DateTime _selectedDate;
   late DateTime _visibleMonth;
 
-  static const List<String> _categoryNames = [
-    _t('Без категории', 'Uncategorized'),
-    _t('Учёба', 'Study'),
-    _t('Спорт', 'Sport'),
-    _t('Работа', 'Work'),
-    _t('Здоровье', 'Health'),
-    _t('Другое', 'Other'),
-  ];
+  static const int _categoryCount = 6;
+
+  String _categoryName(int index) {
+    const ru = ['Без категории', 'Учёба', 'Спорт', 'Работа', 'Здоровье', 'Другое'];
+    const en = ['Uncategorized', 'Study', 'Sport', 'Work', 'Health', 'Other'];
+    return (_english ? en : ru)[index.clamp(0, _categoryCount - 1).toInt()];
+  }
 
   Color get _accent => Theme.of(context).colorScheme.primary;
   Color get _surface => Theme.of(context).colorScheme.surface;
