@@ -208,7 +208,18 @@ class TodayScreen extends ConsumerWidget {
                 _emptyTasks(context)
               else
                 _taskList(context, ref, notifier, data),
-              const SizedBox(height: 36),
+              const SizedBox(height: 28),
+              Text(
+                'Сон',
+                style: TextStyle(
+                  color: _mainText(context),
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 14),
+              _sleepCard(context, notifier, data),
+              const SizedBox(height: 28),
               Text(
                 'Итоги дня',
                 style: TextStyle(
@@ -717,14 +728,14 @@ class TodayScreen extends ConsumerWidget {
     );
   }
 
-  Widget _wrapUpCard(
+  Widget _sleepCard(
     BuildContext context,
     TodayNotifier notifier,
     TodayData data,
   ) {
-    final hours = data.sleepMinutes == null
-        ? '—'
-        : '${data.sleepMinutes! ~/ 60} ч ${data.sleepMinutes! % 60} мин';
+    final sleepText = data.sleepMinutes == null
+        ? 'Ожидает записи подъёма'
+        : '\${data.sleepMinutes! ~/ 60} ч \${data.sleepMinutes! % 60} мин';
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -736,70 +747,128 @@ class TodayScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Сон',
-            style: TextStyle(color: _muted(context), fontSize: 14),
-          ),
-          const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(child: _smallValue(context, 'Продолжительность', hours)),
-              const SizedBox(width: 8),
               Expanded(
-                child: _smallValue(context, 'Отбой', data.bedtime ?? '—'),
+                child: _smallValue(context, 'Отбой прошлой ночью', data.bedtime ?? '—'),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Expanded(
-                child: _smallValue(context, 'Подъём', data.wakeTime ?? '—'),
+                child: _smallValue(context, 'Подъём сегодня', data.wakeTime ?? '—'),
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
+          Text(
+            'Продолжительность: $sleepText',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.primary,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          if (data.nextBedtime != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'На следующую ночь записано: \${data.nextBedtime}',
+              style: TextStyle(color: _muted(context), fontSize: 12),
+            ),
+          ],
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
-                child: _smallValue(context,
-                  'Настроение',
-                  data.mood?.toString() ?? '—',
+                child: OutlinedButton.icon(
+                  onPressed: () => _recordBedtime(context, notifier),
+                  icon: const Icon(Icons.nightlight_outlined),
+                  label: const Text('Отбой'),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: _smallValue(context,
-                  'Энергия',
-                  data.energy?.toString() ?? '—',
+                child: FilledButton.icon(
+                  onPressed: () => _recordWakeTime(context, notifier),
+                  icon: const Icon(Icons.wb_sunny_outlined),
+                  label: const Text('Подъём'),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 5),
+          Text(
+            'Вечером запиши примерное время сна. Утром — время пробуждения.',
+            style: TextStyle(color: _muted(context), fontSize: 11),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _recordBedtime(
+    BuildContext context,
+    TodayNotifier notifier,
+  ) async {
+    final selected = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.now(),
+      helpText: 'Во сколько примерно ложишься спать?',
+    );
+    if (selected == null || !context.mounted) return;
+
+    final value = _formatTime(selected);
+    await _run(context, () => notifier.saveBedtimeForTomorrow(value));
+    if (context.mounted) _message(context, 'Время отбоя сохранено на завтра: $value');
+  }
+
+  Future<void> _recordWakeTime(
+    BuildContext context,
+    TodayNotifier notifier,
+  ) async {
+    final selected = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.now(),
+      helpText: 'Во сколько ты проснулся?',
+    );
+    if (selected == null || !context.mounted) return;
+
+    final value = _formatTime(selected);
+    await _run(context, () => notifier.saveWakeTime(value));
+    if (context.mounted) _message(context, 'Время пробуждения сохранено: $value');
+  }
+
+  Widget _wrapUpCard(
+    BuildContext context,
+    TodayNotifier notifier,
+    TodayData data,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _card(context),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _border(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: _smallValue(context, 'Настроение', data.mood?.toString() ?? '—')),
+              const SizedBox(width: 10),
+              Expanded(child: _smallValue(context, 'Энергия', data.energy?.toString() ?? '—')),
+            ],
+          ),
+          const SizedBox(height: 14),
           Text(
             data.note.isEmpty ? 'Как прошёл день?' : data.note,
-            style: TextStyle(
-              color: _muted(context),
-              fontSize: 14,
-            ),
+            style: TextStyle(color: _muted(context), fontSize: 14),
           ),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: TextButton(
               onPressed: () => _showWrapUp(context, notifier, data),
-              style: TextButton.styleFrom(
-                backgroundColor: _card(context),
-                foregroundColor: _mainText(context),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: Text(
-                'Изменить итоги дня',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              child: const Text('Изменить итоги дня'),
             ),
           ),
         ],
@@ -1197,223 +1266,76 @@ class TodayScreen extends ConsumerWidget {
     TodayNotifier notifier,
     TodayData data,
   ) async {
-    TimeOfDay? bedtime = _parseTime(data.bedtime);
-    TimeOfDay? wakeTime = _parseTime(data.wakeTime);
-
     int? mood = data.mood;
     int? energy = data.energy;
-
     final note = TextEditingController(text: data.note);
-
-    int? calculateSleep() {
-      if (bedtime == null || wakeTime == null) return null;
-
-      final start = bedtime!.hour * 60 + bedtime!.minute;
-      final end = wakeTime!.hour * 60 + wakeTime!.minute;
-
-      var difference = end - start;
-      if (difference <= 0) difference += 24 * 60;
-
-      return difference;
-    }
 
     final result = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (dialogContext, setDialogState) {
-            final accent =
-                Theme.of(dialogContext).colorScheme.primary;
-            final sleepMinutes = calculateSleep();
-
-            return AlertDialog(
-              backgroundColor: _card(context),
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 18),
-              title: Text(
-                'Итоги дня',
-                style: TextStyle(
-                  color: _mainText(context),
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              content: SizedBox(
-                width: 420,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Время сна',
-                        style: TextStyle(
-                          color: _mainText(context),
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Выбери время отбоя и подъёма.',
-                        style: TextStyle(
-                          color: _muted(context),
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _timeWheel(
-                              context: dialogContext,
-                              label: 'Отбой',
-                              value: bedtime,
-                              accent: accent,
-                              onChanged: (value) {
-                                setDialogState(() {
-                                  bedtime = value;
-                                });
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _timeWheel(
-                              context: dialogContext,
-                              label: 'Подъём',
-                              value: wakeTime,
-                              accent: accent,
-                              onChanged: (value) {
-                                setDialogState(() {
-                                  wakeTime = value;
-                                });
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surface,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: _border(context)),
-                        ),
-                        child: Column(
-                          children: [
-                            Text(
-                              'Продолжительность сна',
-                              style: TextStyle(
-                                color: _muted(context),
-                                fontSize: 13,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              sleepMinutes == null
-                                  ? 'Выбери оба времени'
-                                  : '${sleepMinutes ~/ 60} ч ${sleepMinutes % 60} мин',
-                              style: TextStyle(
-                                color: accent,
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 22),
-                      _ratingSelector(
-                        context: dialogContext,
-                        title: 'Настроение',
-                        value: mood,
-                        onChanged: (value) {
-                          setDialogState(() => mood = value);
-                        },
-                        accent: accent,
-                      ),
-                      const SizedBox(height: 16),
-                      _ratingSelector(
-                        context: dialogContext,
-                        title: 'Энергия',
-                        value: energy,
-                        onChanged: (value) {
-                          setDialogState(() => energy = value);
-                        },
-                        accent: accent,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Как прошёл день?',
-                        style: TextStyle(
-                          color: _mainText(context),
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: note,
-                        maxLines: 3,
-                        style: TextStyle(color: _mainText(context)),
-                        decoration: InputDecoration(
-                          hintText: 'Краткие заметки о дне...',
-                          hintStyle: TextStyle(color: _muted(context)),
-                          filled: true,
-                          fillColor: Theme.of(context).colorScheme.surface,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide:
-                                BorderSide(color: _border(context)),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide:
-                                BorderSide(color: _border(context)),
-                          ),
-                        ),
-                      ),
-                    ],
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          final accent = Theme.of(dialogContext).colorScheme.primary;
+          return AlertDialog(
+            backgroundColor: _card(context),
+            title: Text('Итоги дня', style: TextStyle(color: _mainText(context))),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _ratingSelector(
+                    context: dialogContext,
+                    title: 'Настроение',
+                    value: mood,
+                    onChanged: (value) => setDialogState(() => mood = value),
+                    accent: accent,
                   ),
-                ),
+                  const SizedBox(height: 16),
+                  _ratingSelector(
+                    context: dialogContext,
+                    title: 'Энергия',
+                    value: energy,
+                    onChanged: (value) => setDialogState(() => energy = value),
+                    accent: accent,
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: note,
+                    maxLines: 3,
+                    style: TextStyle(color: _mainText(context)),
+                    decoration: const InputDecoration(
+                      labelText: 'Как прошёл день?',
+                      hintText: 'Краткие заметки о дне...',
+                    ),
+                  ),
+                ],
               ),
-              actions: [
-                TextButton(
-                  onPressed: () =>
-                      Navigator.pop(dialogContext, false),
-                  child: Text('Отмена'),
-                ),
-                FilledButton(
-                  onPressed: () =>
-                      Navigator.pop(dialogContext, true),
-                  child: Text('Сохранить'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Отмена'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Сохранить'),
+              ),
+            ],
+          );
+        },
+      ),
     );
 
-    if (result == true) {
-      final sleepMinutes = calculateSleep();
-
+    if (result == true && context.mounted) {
       await _run(
         context,
         () => notifier.saveWrapUp(
-          sleepMinutes: sleepMinutes ?? data.sleepMinutes,
-          bedtime: bedtime == null ? null : _formatTime(bedtime!),
-          wakeTime: wakeTime == null ? null : _formatTime(wakeTime!),
           mood: mood,
           energy: energy,
           note: note.text.trim(),
         ),
       );
     }
-
     note.dispose();
   }
 
