@@ -188,7 +188,7 @@ class SettingsScreen extends ConsumerWidget {
               if (!context.mounted || success) return;
 
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
+                SnackBar(
                   content: Text(
                     tr(context, 'Разреши уведомления для Consist в настройках Android.', 'Allow notifications for Consist in Android settings.'),
                   ),
@@ -227,7 +227,7 @@ class SettingsScreen extends ConsumerWidget {
               if (!context.mounted || success) return;
 
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
+                SnackBar(
                   content: Text(
                     tr(context, 'Не удалось включить напоминание. Проверь разрешения Android.', 'Could not enable reminders. Check Android permissions.'),
                   ),
@@ -333,7 +333,7 @@ class SettingsScreen extends ConsumerWidget {
       notifyAppDataChanged();
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
             tr(context, 'Данные восстановлены. Все разделы обновлены.', 'Data restored. All sections have been refreshed.'),
           ),
