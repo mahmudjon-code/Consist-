@@ -2,6 +2,7 @@ import 'dart:ui' show FontFeature;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class FocusTimerSheet extends StatefulWidget {
   const FocusTimerSheet({
@@ -22,6 +23,7 @@ class FocusTimerSheet extends StatefulWidget {
 }
 
 class _FocusTimerSheetState extends State<FocusTimerSheet> {
+  static const MethodChannel _alarmChannel = MethodChannel('com.mahmudjon.consist/app_icon');
   static const _background = Color(0xFF17151D);
   static const _surface = Color(0xFF211E2B);
   static const _muted = Color(0xFF8E8A9C);
@@ -38,6 +40,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
   bool _saved = false;
   bool _saving = false;
   bool _finished = false;
+  bool _alarmPlaying = false;
 
   @override
   void initState() {
@@ -96,9 +99,8 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
             _finished = true;
           });
 
-          if (!_isBreak) {
-            _save();
-          }
+          _save();
+          unawaited(_startAlarm());
 
           return;
         }
@@ -114,6 +116,26 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
     );
   }
 
+  Future<void> _startAlarm() async {
+    try {
+      await _alarmChannel.invokeMethod<void>('startFocusAlarm');
+      if (mounted) setState(() => _alarmPlaying = true);
+    } on PlatformException {
+      if (mounted) {
+        setState(() => _alarmPlaying = false);
+      }
+    }
+  }
+
+  Future<void> _stopAlarm() async {
+    try {
+      await _alarmChannel.invokeMethod<void>('stopFocusAlarm');
+    } catch (_) {
+      // The timer UI must remain usable even if native audio is unavailable.
+    }
+    if (mounted) setState(() => _alarmPlaying = false);
+  }
+
   void _pause() {
     _timer?.cancel();
     _timer = null;
@@ -126,6 +148,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
   }
 
   void _startBreak() {
+    _stopAlarm();
     _pause();
 
     setState(() {
@@ -141,6 +164,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
   }
 
   void _returnToWork() {
+    _stopAlarm();
     _pause();
 
     setState(() {
@@ -154,6 +178,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
   }
 
   Future<void> _reset() async {
+    await _stopAlarm();
     _pause();
     await _save();
 
@@ -195,6 +220,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
   }
 
   Future<void> _close() async {
+    await _stopAlarm();
     _pause();
     await _save();
 
@@ -205,6 +231,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
 
   @override
   void dispose() {
+    _alarmChannel.invokeMethod<void>('stopFocusAlarm');
     _timer?.cancel();
     super.dispose();
   }
@@ -382,6 +409,21 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                 ],
               ),
               const SizedBox(height: 12),
+              if (_alarmPlaying) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _stopAlarm,
+                    icon: const Icon(Icons.volume_off_rounded),
+                    label: const Text('Остановить сигнал'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.red.shade700,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ],
               TextButton(
                 onPressed: _close,
                 child: const Text(
