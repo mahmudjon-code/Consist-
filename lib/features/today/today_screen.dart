@@ -735,7 +735,7 @@ class TodayScreen extends ConsumerWidget {
   ) {
     final sleepText = data.sleepMinutes == null
         ? 'Ожидает записи подъёма'
-        : '\${data.sleepMinutes! ~/ 60} ч \${data.sleepMinutes! % 60} мин';
+        : '${data.sleepMinutes! ~/ 60} ч ${data.sleepMinutes! % 60} мин';
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -817,7 +817,7 @@ class TodayScreen extends ConsumerWidget {
 
     final value = _formatTime(selected);
     await _run(context, () => notifier.saveBedtimeForTomorrow(value));
-    if (context.mounted) _message(context, 'Время отбоя сохранено на завтра: $value');
+    if (context.mounted) _message(context, 'Время отбоя сохранено: $value');
   }
 
   Future<void> _recordWakeTime(
