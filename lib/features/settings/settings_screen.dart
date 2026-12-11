@@ -108,7 +108,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
               ButtonSegment(
                 value: 'en',
-                label: Text('English'),
+                label: Text(tr(context, 'Английский', 'English')),
               ),
             ],
             selected: {settings.lang},
