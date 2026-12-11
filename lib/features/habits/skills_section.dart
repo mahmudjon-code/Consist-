@@ -176,7 +176,7 @@ class _SkillsSectionState extends ConsumerState<SkillsSection> {
       ])),
       const SizedBox(height:10),
       Row(children:[
-        Expanded(child:_stat(context,_ru?'Минуты':'Minutes,'$totalMinutes',Icons.timer_outlined)),
+        Expanded(child:_stat(context,_ru?'Минуты':'Minutes','$totalMinutes',Icons.timer_outlined)),
         const SizedBox(width:8),
         Expanded(child:_stat(context,_ru?'Сегодня':'Today','$todayCount',Icons.today_outlined)),
         const SizedBox(width:8),
