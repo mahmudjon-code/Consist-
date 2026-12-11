@@ -37,3 +37,17 @@ String tr(BuildContext context, String russian, String english) {
   final container = ProviderScope.containerOf(context, listen: false);
   return container.read(stringsProvider).ru ? russian : english;
 }
+
+String categoryLabel(BuildContext context, int index) {
+  const ru = ['Без категории', 'Учёба', 'Спорт', 'Работа', 'Здоровье', 'Другое'];
+  const en = ['Uncategorized', 'Study', 'Sport', 'Work', 'Health', 'Other'];
+  final list = ProviderScope.containerOf(context, listen: false).read(stringsProvider).ru ? ru : en;
+  return list[index.clamp(0, list.length - 1)];
+}
+
+String difficultyLabel(BuildContext context, int index) {
+  const ru = ['Лёгкая', 'Обычная', 'Сложная', 'Очень сложная'];
+  const en = ['Easy', 'Normal', 'Hard', 'Very hard'];
+  final list = ProviderScope.containerOf(context, listen: false).read(stringsProvider).ru ? ru : en;
+  return list[index.clamp(0, list.length - 1)];
+}
