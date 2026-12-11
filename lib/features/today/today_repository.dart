@@ -57,6 +57,7 @@ class TodayData {
     required this.sleepMinutes,
     required this.bedtime,
     required this.wakeTime,
+    required this.nextBedtime,
     required this.mood,
     required this.energy,
     required this.note,
@@ -71,6 +72,7 @@ class TodayData {
   final int? sleepMinutes;
   final String? bedtime;
   final String? wakeTime;
+  final String? nextBedtime;
   final int? mood;
   final int? energy;
   final String note;
@@ -104,6 +106,7 @@ class TodayData {
     Map<String, Object?> day,
     List<Map<String, Object?>> rows,
     _DayHistory history,
+    String? nextBedtime,
   ) {
     return TodayData(
       date: date,
@@ -112,6 +115,7 @@ class TodayData {
       sleepMinutes: day['sleep_minutes'] as int?,
       bedtime: day['bedtime'] as String?,
       wakeTime: day['wake_time'] as String?,
+      nextBedtime: nextBedtime,
       mood: day['mood'] as int?,
       energy: day['energy'] as int?,
       note: (day['note'] as String?) ?? '',
@@ -228,6 +232,15 @@ class TodayRepository {
       limit: 1,
     );
 
+    final nextDate = _dateKey(now.add(const Duration(days: 1)));
+    final nextDayRows = await db.query(
+      'days',
+      columns: ['bedtime'],
+      where: 'date = ?',
+      whereArgs: [nextDate],
+      limit: 1,
+    );
+
     final rows = await db.query(
       'day_tasks',
       where: 'date = ?',
@@ -242,6 +255,7 @@ class TodayRepository {
       day.first,
       rows,
       history,
+      nextDayRows.isEmpty ? null : nextDayRows.first['bedtime'] as String?,
     );
   }
 
@@ -402,10 +416,64 @@ class TodayRepository {
     );
   }
 
+  Future<void> saveBedtimeForTomorrow(String bedtime) async {
+    final db = await AppDatabase.instance.database;
+    final date = tomorrowKey();
+
+    await _ensureDay(db, date);
+
+    await db.update(
+      'days',
+      {'bedtime': bedtime},
+      where: 'date = ?',
+      whereArgs: [date],
+    );
+  }
+
+  Future<void> saveWakeTime(String wakeTime) async {
+    final db = await AppDatabase.instance.database;
+    final date = todayKey();
+
+    await _ensureDay(db, date);
+
+    final rows = await db.query(
+      'days',
+      columns: ['bedtime'],
+      where: 'date = ?',
+      whereArgs: [date],
+      limit: 1,
+    );
+
+    final bedtime = rows.isEmpty ? null : rows.first['bedtime'] as String?;
+    int? sleepMinutes;
+
+    if (bedtime != null) {
+      final startParts = bedtime.split(':');
+      final endParts = wakeTime.split(':');
+
+      if (startParts.length == 2 && endParts.length == 2) {
+        final start = int.parse(startParts[0]) * 60 + int.parse(startParts[1]);
+        final end = int.parse(endParts[0]) * 60 + int.parse(endParts[1]);
+        var difference = end - start;
+        if (difference <= 0) difference += 24 * 60;
+        if (difference > 0 && difference <= 24 * 60) {
+          sleepMinutes = difference;
+        }
+      }
+    }
+
+    await db.update(
+      'days',
+      {
+        'wake_time': wakeTime,
+        'sleep_minutes': sleepMinutes,
+      },
+      where: 'date = ?',
+      whereArgs: [date],
+    );
+  }
+
   Future<void> saveWrapUp({
-    required int? sleepMinutes,
-    required String? bedtime,
-    required String? wakeTime,
     required int? mood,
     required int? energy,
     required String note,
@@ -418,9 +486,6 @@ class TodayRepository {
     await db.update(
       'days',
       {
-        'sleep_minutes': sleepMinutes,
-        'bedtime': bedtime,
-        'wake_time': wakeTime,
         'mood': mood,
         'energy': energy,
         'note': note,
