@@ -245,7 +245,7 @@ class SettingsScreen extends ConsumerWidget {
             title: Text(tr(context, 'Создать резервную копию', 'Create backup')),
             subtitle: Text(tr(context, 'Сохранить все данные Consist в JSON-файл', 'Save all Consist data to a JSON file')),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => _createBackup(context),
+            onTap: () => _createBackup(context, ref),
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -269,9 +269,9 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _createBackup(BuildContext context) async {
+  Future<void> _createBackup(BuildContext context, WidgetRef ref) async {
     try {
-      final path = await BackupService.createBackup();
+      final path = await BackupService.createBackup(english: !ref.read(settingsProvider).valueOrNull!.lang.startsWith('ru'));
 
       if (!context.mounted || path == null) return;
 
