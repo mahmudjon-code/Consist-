@@ -89,7 +89,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
               Icon(Icons.error_outline, color: _muted, size: 36),
               const SizedBox(height: 12),
               Text(
-                _tr(tr(context, 'Не удалось загрузить спортивные данные.', 'Could not load workout data.'), 'Could not load sports data.'),
+                tr(context, 'Не удалось загрузить спортивные данные.', 'Could not load workout data.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: _text),
               ),
@@ -237,7 +237,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
               ),
               const SizedBox(width: 7),
               Text(
-                _tr(tr(context, 'АКТИВНОСТЬ СЕГОДНЯ', 'TODAY\'S ACTIVITY'), 'ACTIVITY TODAY'),
+                tr(context, 'АКТИВНОСТЬ СЕГОДНЯ', 'TODAY\'S ACTIVITY'),
                 style: TextStyle(
                   color: _muted,
                   fontSize: 11,
@@ -305,7 +305,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
               ),
               const SizedBox(width: 6),
               Text(
-                _tr(tr(context, 'Записей сегодня: $totalEntries', 'Today\'s entries: $totalEntries'), 'Entries today: $totalEntries'),
+                tr(context, 'Записей сегодня: $totalEntries', 'Today\'s entries: $totalEntries'),
                 style: TextStyle(
                   color: _muted,
                   fontSize: 12,
@@ -466,7 +466,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
         ),
         const SizedBox(height: 9),
         Text(
-          _tr(tr(context, 'Сравнение показателей — с предыдущей неделей.', 'Comparison with the previous week.'), 'Compared with the previous week.'),
+          tr(context, 'Сравнение показателей — с предыдущей неделей.', 'Comparison with the previous week.'),
           style: TextStyle(
             color: _muted,
             fontSize: 11,
