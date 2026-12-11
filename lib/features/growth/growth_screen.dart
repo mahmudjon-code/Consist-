@@ -471,7 +471,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
   }
 
   String _weekday(DateTime date) {
-    const names = [
+    final names = [
       _t('Пн', 'Mon'),
       _t('Вт', 'Tue'),
       _t('Ср', 'Wed'),
