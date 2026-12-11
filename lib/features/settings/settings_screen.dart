@@ -276,7 +276,7 @@ class SettingsScreen extends ConsumerWidget {
       if (!context.mounted || path == null) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(tr(context, 'Резервная копия успешно сохранена.', 'Backup saved successfully.')),
         ),
       );
