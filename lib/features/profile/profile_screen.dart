@@ -786,9 +786,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final hours = seconds ~/ 3600;
     final minutes = (seconds % 3600) ~/ 60;
 
-    if (hours == 0) return '$minutes мин';
+    final english = !ref.read(stringsProvider).ru;
+    if (hours == 0) return english ? '$minutes min' : '$minutes мин';
 
-    return '$hours ч $minutes мин';
+    return english ? '$hours h $minutes min' : '$hours ч $minutes мин';
   }
 
   String _formatAchievementDate(String? value) {
