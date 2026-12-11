@@ -1,6 +1,7 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/data_refresh.dart';
 import 'today_repository.dart';
 
 final todayRepositoryProvider =
@@ -23,6 +24,7 @@ class TodayNotifier extends AsyncNotifier<TodayData> {
   Future<void> refresh() async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(_repository.loadToday);
+    notifyAppDataChanged();
   }
 
   Future<void> addTask({

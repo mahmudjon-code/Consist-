@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../core/dates.dart';
+import '../../core/data_refresh.dart';
 import '../../core/strings.dart';
 import '../../data/app_database.dart';
 
@@ -29,13 +30,19 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
   @override
   void initState() {
     super.initState();
+    appDataRevision.addListener(_onAppDataChanged);
     _load();
   }
 
   @override
   void dispose() {
+    appDataRevision.removeListener(_onAppDataChanged);
     _controller.dispose();
     super.dispose();
+  }
+
+  void _onAppDataChanged() {
+    if (mounted) _load();
   }
 
   Future<void> _load() async {
@@ -94,6 +101,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         );
       }
 
+      notifyAppDataChanged();
       if (!mounted) return;
 
       setState(() {
@@ -140,6 +148,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       });
 
       _controller.clear();
+      notifyAppDataChanged();
       await _load();
     } catch (e) {
       _message('Не удалось добавить привычку: $e');
@@ -214,6 +223,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         whereArgs: [id],
       );
 
+      notifyAppDataChanged();
       await _load();
     } catch (e) {
       _message('Не удалось изменить привычку: $e');
@@ -256,6 +266,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         whereArgs: [id],
       );
 
+      notifyAppDataChanged();
       await _load();
     } catch (e) {
       _message('Не удалось удалить привычку: $e');

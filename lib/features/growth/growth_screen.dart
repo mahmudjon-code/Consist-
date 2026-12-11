@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/data_refresh.dart';
+
 import '../../data/app_database.dart';
 import 'growth_extra_sections.dart';
 
@@ -43,12 +45,23 @@ class _GrowthScreenState extends State<GrowthScreen> {
   @override
   void initState() {
     super.initState();
+    appDataRevision.addListener(_onAppDataChanged);
 
     final now = DateTime.now();
     _selectedDate = DateTime(now.year, now.month, now.day);
     _visibleMonth = DateTime(now.year, now.month);
 
     _load();
+  }
+
+  @override
+  void dispose() {
+    appDataRevision.removeListener(_onAppDataChanged);
+    super.dispose();
+  }
+
+  void _onAppDataChanged() {
+    if (mounted) _load();
   }
 
   String _dateKey(DateTime date) {
@@ -525,6 +538,7 @@ class _GrowthScreenState extends State<GrowthScreen> {
         children: [
           _periodButton(7, '7 дней'),
           _periodButton(30, '30 дней'),
+          _periodButton(90, '90 дней'),
         ],
       ),
     );
@@ -570,6 +584,141 @@ class _GrowthScreenState extends State<GrowthScreen> {
   // =============================================================
   // SUMMARY CARDS
   // =============================================================
+
+  Widget _dualProgress() {
+    final stats = _currentPeriod;
+    var sportDays = 0;
+    var sportRecords = 0;
+    var cursor = _periodStart(_periodDays);
+    final end = _today();
+
+    while (!cursor.isAfter(end)) {
+      final day = _statsFor(cursor);
+      if (day.sportRecords > 0) sportDays++;
+      sportRecords += day.sportRecords;
+      cursor = cursor.add(const Duration(days: 1));
+    }
+
+    final taskProgress = stats.totalTasks == 0
+        ? 0.0
+        : stats.completedTasks / stats.totalTasks;
+    final sportProgress = sportDays / _periodDays;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Два направления прогресса',
+          style: TextStyle(
+            color: _text,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _independentProgressCard(
+                icon: Icons.task_alt_rounded,
+                title: 'Задачи',
+                value: '${stats.completedTasks}/${stats.totalTasks}',
+                subtitle: 'Выполнено за $_periodDays дней',
+                progress: taskProgress,
+                color: _accent,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _independentProgressCard(
+                icon: Icons.fitness_center_rounded,
+                title: 'Спорт',
+                value: '$sportDays/$_periodDays',
+                subtitle: '$sportRecords записей',
+                progress: sportProgress,
+                color: const Color(0xFF20B7C9),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _independentProgressCard({
+    required IconData icon,
+    required String title,
+    required String value,
+    required String subtitle,
+    required double progress,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: color, size: 18),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _text,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 13),
+          Text(
+            value,
+            style: TextStyle(
+              color: color,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            subtitle,
+            maxLines: 2,
+            style: TextStyle(color: _muted, fontSize: 10),
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: progress.clamp(0.0, 1.0),
+              minHeight: 7,
+              color: color,
+              backgroundColor: _border,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            '${(progress * 100).round()}%',
+            style: TextStyle(
+              color: _muted,
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _summary() {
     final stats = _currentPeriod;
@@ -1621,6 +1770,9 @@ class _GrowthScreenState extends State<GrowthScreen> {
           const SizedBox(height: 18),
 
           _periodSelector(),
+          const SizedBox(height: 14),
+
+          _dualProgress(),
           const SizedBox(height: 14),
 
           _summary(),

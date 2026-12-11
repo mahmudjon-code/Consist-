@@ -125,7 +125,12 @@ class BackupService {
       return false;
     }
 
-    final bytes = result.files.single.bytes;
+    final selectedFile = result.files.single;
+    if (!selectedFile.name.toLowerCase().endsWith('.json')) {
+      throw Exception('Выбери файл с расширением .json.');
+    }
+
+    final bytes = selectedFile.bytes;
 
     if (bytes == null || bytes.isEmpty) {
       throw Exception('Не удалось прочитать файл резервной копии.');

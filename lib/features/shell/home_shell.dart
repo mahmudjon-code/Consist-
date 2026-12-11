@@ -1,8 +1,13 @@
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/strings.dart';
+import '../../core/data_refresh.dart';
+import '../today/today_provider.dart';
+import '../sport/sport_provider.dart';
 import '../growth/growth_screen.dart';
 import '../habits/habits_screen.dart';
 import '../profile/profile_screen.dart';
@@ -17,8 +22,50 @@ class HomeShell extends ConsumerStatefulWidget {
   ConsumerState<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends ConsumerState<HomeShell> {
+class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserver {
   int _index = 0;
+  Timer? _dayTimer;
+  String _lastDateKey = '';
+
+  String _dateKey() {
+    final now = DateTime.now();
+    return '${now.year}-${now.month}-${now.day}';
+  }
+
+  void _refreshAll() {
+    ref.invalidate(todayProvider);
+    ref.invalidate(sportProvider);
+    notifyAppDataChanged();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _lastDateKey = _dateKey();
+    _dayTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      final current = _dateKey();
+      if (current != _lastDateKey) {
+        _lastDateKey = current;
+        _refreshAll();
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _lastDateKey = _dateKey();
+      _refreshAll();
+    }
+  }
+
+  @override
+  void dispose() {
+    _dayTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -97,6 +144,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) {
+          _refreshAll();
           setState(() => _index = i);
         },
         destinations: [

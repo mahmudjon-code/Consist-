@@ -5,6 +5,8 @@ import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../data/app_database.dart';
 import '../today/today_provider.dart';
+import '../sport/sport_provider.dart';
+import '../../core/data_refresh.dart';
 import 'accent_settings_screen.dart';
 import 'backup_service.dart';
 import 'quick_tasks_provider.dart';
@@ -326,12 +328,13 @@ class SettingsScreen extends ConsumerWidget {
       ref.invalidate(settingsProvider);
       ref.invalidate(todayProvider);
       ref.invalidate(quickTasksProvider);
+      ref.invalidate(sportProvider);
+      notifyAppDataChanged();
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Данные восстановлены. Перезапусти приложение '
-            'для обновления всех экранов.',
+            'Данные восстановлены. Все разделы обновлены.',
           ),
         ),
       );

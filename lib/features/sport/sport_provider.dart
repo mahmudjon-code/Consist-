@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/data_refresh.dart';
 import 'sport_repository.dart';
 
 final sportRepositoryProvider = Provider<SportRepository>(
@@ -26,6 +27,7 @@ class SportNotifier extends AsyncNotifier<SportData> {
     state = await AsyncValue.guard(
       _repository.loadSport,
     );
+    notifyAppDataChanged();
   }
 
   Future<void> addEntry({
