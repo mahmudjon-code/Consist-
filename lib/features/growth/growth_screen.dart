@@ -700,7 +700,7 @@ class _GrowthScreenState extends State<GrowthScreen> {
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: LinearProgressIndicator(
-              value: progress.clamp(0.0, 1.0),
+              value: progress.clamp(0.0, 1.0).toDouble(),
               minHeight: 7,
               color: color,
               backgroundColor: _border,
