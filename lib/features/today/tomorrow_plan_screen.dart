@@ -177,8 +177,8 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(
-            '${_categories[task.category.clamp(0, 5).toInt()]} · '
-            '${_difficulties[task.difficulty.clamp(0, 3).toInt()]} · '
+            '${categoryLabel(context, task.category)} · '
+            '${difficultyLabel(context, task.difficulty)} · '
             tr(context, '${task.minutes} мин', '${task.minutes} min'),
             style: TextStyle(
               color: theme.colorScheme.onSurfaceVariant,
@@ -326,7 +326,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
                         _categories.length,
                         (index) => DropdownMenuItem(
                           value: index,
-                          child: Text(_categories[index]),
+                          child: Text(categoryLabel(context, index)),
                         ),
                       ),
                       onChanged: (value) {
@@ -347,7 +347,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
                         _difficulties.length,
                         (index) => DropdownMenuItem(
                           value: index,
-                          child: Text(_difficulties[index]),
+                          child: Text(difficultyLabel(context, index)),
                         ),
                       ),
                       onChanged: (value) {
