@@ -89,7 +89,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
               Icon(Icons.error_outline, color: _muted, size: 36),
               const SizedBox(height: 12),
               Text(
-                _tr(tr(context, tr(context, 'Не удалось загрузить спортивные данные.', 'Could not load workout data.'), 'Could not load workout data.'), 'Could not load sports data.'),
+                _tr(tr(context, 'Не удалось загрузить спортивные данные.', 'Could not load workout data.'), 'Could not load sports data.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: _text),
               ),
@@ -97,7 +97,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
               FilledButton(
                 onPressed: () =>
                     ref.read(sportProvider.notifier).refresh(),
-                child: Text(_tr(tr(context, tr(context, 'Повторить', 'Retry'), 'Retry'), 'Retry')),
+                child: Text(_tr(tr(context, 'Повторить', 'Retry'), 'Retry')),
               ),
             ],
           ),
@@ -123,10 +123,10 @@ class _SportScreenState extends ConsumerState<SportScreen> {
           const SizedBox(height: 20),
           _weeklyStatistics(stats),
           const SizedBox(height: 26),
-          _sectionTitle(_tr(tr(context, tr(context, 'Сегодня', 'Today'), 'Today'), 'Today'), _tr(tr(context, tr(context, 'Твои упражнения', 'Your exercises'), 'Your exercises'), 'Your exercises')),
+          _sectionTitle(_tr(tr(context, 'Сегодня', 'Today'), 'Today'), _tr(tr(context, 'Твои упражнения', 'Your exercises'), 'Your exercises')),
           const SizedBox(height: 12),
           if (data.exercises.isEmpty)
-            _emptyCard(_tr(tr(context, tr(context, 'Пока нет упражнений.', 'No exercises yet.'), 'No exercises yet.'), 'No exercises yet.'))
+            _emptyCard(_tr(tr(context, 'Пока нет упражнений.', 'No exercises yet.'), 'No exercises yet.'))
           else
             ...data.exercises.map(
               (exercise) => Padding(
@@ -135,11 +135,11 @@ class _SportScreenState extends ConsumerState<SportScreen> {
               ),
             ),
           const SizedBox(height: 22),
-          _sectionTitle(_tr(tr(context, tr(context, 'Новое упражнение', 'New exercise'), 'New exercise'), 'New exercise'), _tr(tr(context, tr(context, 'Добавь своё упражнение', 'Add your own exercise'), 'Add your own exercise'), 'Add your own exercise')),
+          _sectionTitle(_tr(tr(context, 'Новое упражнение', 'New exercise'), 'New exercise'), _tr(tr(context, 'Добавь своё упражнение', 'Add your own exercise'), 'Add your own exercise')),
           const SizedBox(height: 12),
           _addExerciseCard(),
           const SizedBox(height: 28),
-          _sectionTitle(_tr(tr(context, tr(context, 'История', 'History'), 'History'), 'History'), _tr(tr(context, tr(context, 'Результаты тренировок', 'Workout results'), 'Workout results'), 'Workout results')),
+          _sectionTitle(_tr(tr(context, 'История', 'History'), 'History'), _tr(tr(context, 'Результаты тренировок', 'Workout results'), 'Workout results')),
           const SizedBox(height: 12),
           _history(data),
         ],
@@ -156,7 +156,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                _tr(tr(context, tr(context, 'Спорт', 'Sport'), 'Sport'), 'Sport'),
+                _tr(tr(context, 'Спорт', 'Sport'), 'Sport'),
                 style: TextStyle(
                   color: _text,
                   fontSize: 29,
@@ -237,7 +237,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
               ),
               const SizedBox(width: 7),
               Text(
-                _tr(tr(context, tr(context, 'АКТИВНОСТЬ СЕГОДНЯ', 'TODAY\'S ACTIVITY'), 'TODAY\'S ACTIVITY'), 'ACTIVITY TODAY'),
+                _tr(tr(context, 'АКТИВНОСТЬ СЕГОДНЯ', 'TODAY\'S ACTIVITY'), 'ACTIVITY TODAY'),
                 style: TextStyle(
                   color: _muted,
                   fontSize: 11,
@@ -267,7 +267,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                   bottom: 5,
                 ),
                 child: Text(
-                  _tr(tr(context, tr(context, 'из $totalExercises упражнений', 'of $totalExercises exercises'), 'of $totalExercises exercises'), 'of $totalExercises exercises'),
+                  _tr(tr(context, 'из $totalExercises упражнений', 'of $totalExercises exercises'), 'of $totalExercises exercises'),
                   style: TextStyle(
                     color: _muted,
                     fontSize: 13,
@@ -305,7 +305,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
               ),
               const SizedBox(width: 6),
               Text(
-                _tr(tr(context, tr(context, 'Записей сегодня: $totalEntries', 'Today\'s entries: $totalEntries'), 'Today\'s entries: $totalEntries'), 'Entries today: $totalEntries'),
+                _tr(tr(context, 'Записей сегодня: $totalEntries', 'Today\'s entries: $totalEntries'), 'Entries today: $totalEntries'),
                 style: TextStyle(
                   color: _muted,
                   fontSize: 12,
@@ -404,8 +404,8 @@ class _SportScreenState extends ConsumerState<SportScreen> {
           children: [
             Expanded(
               child: _sectionTitle(
-                _tr(tr(context, tr(context, 'Эта неделя', 'This week'), 'This week'), 'This week'),
-                _tr(tr(context, tr(context, 'Твой спортивный прогресс', 'Your fitness progress'), 'Your fitness progress'), 'Your fitness progress'),
+                _tr(tr(context, 'Эта неделя', 'This week'), 'This week'),
+                _tr(tr(context, 'Твой спортивный прогресс', 'Your fitness progress'), 'Your fitness progress'),
               ),
             ),
             Container(
@@ -418,7 +418,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
-                _tr(tr(context, tr(context, '7 дней', '7 days'), '7 days'), '7 days'),
+                _tr(tr(context, '7 дней', '7 days'), '7 days'),
                 style: TextStyle(
                   color: _accent,
                   fontSize: 11,
@@ -434,9 +434,9 @@ class _SportScreenState extends ConsumerState<SportScreen> {
             Expanded(
               child: _statCard(
                 icon: Icons.calendar_month_rounded,
-                label: _tr(tr(context, tr(context, 'Активные дни', 'Active days'), 'Active days'), 'Active days'),
+                label: _tr(tr(context, 'Активные дни', 'Active days'), 'Active days'),
                 value: '${stats.activeDays}',
-                unit: _tr(tr(context, tr(context, 'из 7 дней', 'of 7 days'), 'of 7 days'), 'of 7 days'),
+                unit: _tr(tr(context, 'из 7 дней', 'of 7 days'), 'of 7 days'),
                 current: stats.activeDays.toDouble(),
                 previous: stats.previousActiveDays.toDouble(),
               ),
@@ -445,9 +445,9 @@ class _SportScreenState extends ConsumerState<SportScreen> {
             Expanded(
               child: _statCard(
                 icon: Icons.repeat_rounded,
-                label: _tr(tr(context, tr(context, 'Повторения', 'Repetitions'), 'Repetitions'), 'Repetitions'),
+                label: _tr(tr(context, 'Повторения', 'Repetitions'), 'Repetitions'),
                 value: _compactNumber(stats.repetitions),
-                unit: _tr(tr(context, tr(context, 'за неделю', 'this week'), 'this week'), 'this week'),
+                unit: _tr(tr(context, 'за неделю', 'this week'), 'this week'),
                 current: stats.repetitions,
                 previous: stats.previousRepetitions,
               ),
@@ -457,16 +457,16 @@ class _SportScreenState extends ConsumerState<SportScreen> {
         const SizedBox(height: 10),
         _statCard(
           icon: Icons.timer_outlined,
-          label: _tr(tr(context, tr(context, 'Время упражнений', 'Exercise time'), 'Exercise time'), 'Exercise time'),
+          label: _tr(tr(context, 'Время упражнений', 'Exercise time'), 'Exercise time'),
           value: _formatMinutes(stats.minutes),
-          unit: _tr(tr(context, tr(context, 'за неделю', 'this week'), 'this week'), 'this week'),
+          unit: _tr(tr(context, 'за неделю', 'this week'), 'this week'),
           current: stats.minutes,
           previous: stats.previousMinutes,
           fullWidth: true,
         ),
         const SizedBox(height: 9),
         Text(
-          _tr(tr(context, tr(context, 'Сравнение показателей — с предыдущей неделей.', 'Comparison with the previous week.'), 'Comparison with the previous week.'), 'Compared with the previous week.'),
+          _tr(tr(context, 'Сравнение показателей — с предыдущей неделей.', 'Comparison with the previous week.'), 'Compared with the previous week.'),
           style: TextStyle(
             color: _muted,
             fontSize: 11,
@@ -488,9 +488,9 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     final difference = current - previous;
 
     final comparison = previous == 0
-        ? (current == 0 ? _tr(tr(context, tr(context, 'Без изменений', 'No change'), 'No change'), 'No change') : _tr(tr(context, tr(context, 'Больше, чем раньше', 'More than before'), 'More than before'), 'More than before'))
+        ? (current == 0 ? _tr(tr(context, 'Без изменений', 'No change'), 'No change') : _tr(tr(context, 'Больше, чем раньше', 'More than before'), 'More than before'))
         : difference == 0
-            ? _tr(tr(context, tr(context, 'Без изменений', 'No change'), 'No change'), 'No change')
+            ? _tr(tr(context, 'Без изменений', 'No change'), 'No change')
             : '${difference > 0 ? '+' : ''}${_compactNumber(difference)} ${_tr('к прошлой неделе', 'vs. last week')}';
 
     final comparisonColor = difference > 0
@@ -687,7 +687,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${_tr(tr(context, tr(context, 'Сегодня', 'Today'), 'Today'), 'Today')}: ${_formatAmount(exercise, total)}',
+                      '${_tr(tr(context, 'Сегодня', 'Today'), 'Today')}: ${_formatAmount(exercise, total)}',
                       style: TextStyle(
                         color: _accent,
                         fontSize: 12,
@@ -698,7 +698,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                 ),
               ),
               IconButton(
-                tooltip: _tr(tr(context, tr(context, 'Отменить последнюю запись', 'Undo last entry'), 'Undo last entry'), 'Undo last entry'),
+                tooltip: _tr(tr(context, 'Отменить последнюю запись', 'Undo last entry'), 'Undo last entry'),
                 onPressed: total <= 0 ? null : () => _undo(exercise),
                 icon: Icon(
                   Icons.undo_rounded,
@@ -709,7 +709,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
               ),
               if (exercise.isCustom)
                 IconButton(
-                  tooltip: _tr(tr(context, tr(context, 'Удалить упражнение', 'Delete exercise'), 'Delete exercise'), 'Delete exercise'),
+                  tooltip: _tr(tr(context, 'Удалить упражнение', 'Delete exercise'), 'Delete exercise'),
                   onPressed: () => _deleteExercise(exercise),
                   icon: Icon(
                     Icons.delete_outline_rounded,
@@ -730,13 +730,13 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                       decimal: true,
                     ),
                     style: TextStyle(color: _text),
-                    decoration: _inputDecoration(_tr(tr(context, tr(context, 'Количество', 'Amount'), 'Amount'), 'Amount')),
+                    decoration: _inputDecoration(_tr(tr(context, 'Количество', 'Amount'), 'Amount')),
                   ),
                 ),
                 const SizedBox(width: 9),
                 FilledButton(
                   onPressed: () => _addReps(exercise, controller),
-                  child: Text(_tr(tr(context, tr(context, 'Добавить', 'Add'), 'Add'), 'Add')),
+                  child: Text(_tr(tr(context, 'Добавить', 'Add'), 'Add')),
                 ),
               ],
             )
@@ -756,8 +756,8 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                   Expanded(
                     child: Text(
                       isRunning
-                          ? '${_tr(tr(context, tr(context, 'Таймер', 'Timer'), 'Timer'), 'Timer')}: ${_formatStopwatch(_timerSeconds)}'
-                          : _tr(tr(context, tr(context, 'Запиши время упражнения', 'Record exercise time'), 'Record exercise time'), 'Record exercise time'),
+                          ? '${_tr(tr(context, 'Таймер', 'Timer'), 'Timer')}: ${_formatStopwatch(_timerSeconds)}'
+                          : _tr(tr(context, 'Запиши время упражнения', 'Record exercise time'), 'Record exercise time'),
                       style: TextStyle(
                         color: isRunning ? _accent : _muted,
                         fontSize: 12,
@@ -776,7 +776,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                           : Icons.play_arrow_rounded,
                       size: 18,
                     ),
-                    label: Text(isRunning ? _tr(tr(context, tr(context, 'Стоп', 'Stop'), 'Stop'), 'Stop') : _tr(tr(context, tr(context, 'Таймер', 'Timer'), 'Timer'), 'Timer')),
+                    label: Text(isRunning ? _tr(tr(context, 'Стоп', 'Stop'), 'Stop') : _tr(tr(context, 'Таймер', 'Timer'), 'Timer')),
                   ),
                 ],
               ),
@@ -826,7 +826,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
             controller: _exerciseNameController,
             maxLength: 40,
             style: TextStyle(color: _text),
-            decoration: _inputDecoration(_tr(tr(context, tr(context, 'Название упражнения', 'Exercise name'), 'Exercise name'), 'Exercise name')).copyWith(
+            decoration: _inputDecoration(_tr(tr(context, 'Название упражнения', 'Exercise name'), 'Exercise name')).copyWith(
               counterText: '',
             ),
           ),
@@ -841,15 +841,15 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                     color: _text,
                     fontSize: 13,
                   ),
-                  decoration: _inputDecoration(_tr(tr(context, tr(context, 'Единица', 'Unit'), 'Unit'), 'Unit')),
+                  decoration: _inputDecoration(_tr(tr(context, 'Единица', 'Unit'), 'Unit')),
                   items: [
                     DropdownMenuItem(
                       value: 'reps',
-                      child: Text(_tr(tr(context, tr(context, 'Повторения', 'Repetitions'), 'Repetitions'), 'Repetitions')),
+                      child: Text(_tr(tr(context, 'Повторения', 'Repetitions'), 'Repetitions')),
                     ),
                     DropdownMenuItem(
                       value: 'min',
-                      child: Text(_tr(tr(context, tr(context, 'Минуты', 'Minutes'), 'Minutes'), 'Minutes')),
+                      child: Text(_tr(tr(context, 'Минуты', 'Minutes'), 'Minutes')),
                     ),
                   ],
                   onChanged: (value) {
@@ -862,7 +862,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
               const SizedBox(width: 10),
               FilledButton(
                 onPressed: _addExercise,
-                child: Text(_tr(tr(context, tr(context, 'Добавить', 'Add'), 'Add'), 'Add')),
+                child: Text(_tr(tr(context, 'Добавить', 'Add'), 'Add')),
               ),
             ],
           ),
@@ -873,11 +873,11 @@ class _SportScreenState extends ConsumerState<SportScreen> {
 
   Widget _history(SportData data) {
     final periods = [
-      ('week', _tr(tr(context, tr(context, 'Неделя', 'Week'), 'Week'), 'Week')),
-      ('month', _tr(tr(context, tr(context, 'Месяц', 'Month'), 'Month'), 'Month')),
-      ('3m', _tr(tr(context, tr(context, '3 мес.', '3 months'), '3 months'), '3 months')),
-      ('6m', _tr(tr(context, tr(context, '6 мес.', '6 months'), '6 months'), '6 months')),
-      ('year', _tr(tr(context, tr(context, 'Год', 'Year'), 'Year'), 'Year')),
+      ('week', _tr(tr(context, 'Неделя', 'Week'), 'Week')),
+      ('month', _tr(tr(context, 'Месяц', 'Month'), 'Month')),
+      ('3m', _tr(tr(context, '3 мес.', '3 months'), '3 months')),
+      ('6m', _tr(tr(context, '6 мес.', '6 months'), '6 months')),
+      ('year', _tr(tr(context, 'Год', 'Year'), 'Year')),
     ];
 
     final start = _periodStart(_historyPeriod);
@@ -925,7 +925,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
           ),
           child: totals.isEmpty
               ? Text(
-                  _tr(tr(context, tr(context, 'За этот период записей пока нет.', 'No entries for this period yet.'), 'No entries for this period yet.'), 'No entries for this period yet.'),
+                  _tr(tr(context, 'За этот период записей пока нет.', 'No entries for this period yet.'), 'No entries for this period yet.'),
                   style: TextStyle(color: _muted),
                 )
               : Column(
@@ -993,7 +993,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            _tr(tr(context, tr(context, 'Последние записи', 'Recent entries'), 'Recent entries'), 'Recent entries'),
+            _tr(tr(context, 'Последние записи', 'Recent entries'), 'Recent entries'),
             style: TextStyle(
               color: _text,
               fontWeight: FontWeight.w700,
@@ -1041,7 +1041,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                     ),
                   ),
                   IconButton(
-                    tooltip: _tr(tr(context, tr(context, 'Удалить запись', 'Delete entry'), 'Delete entry'), 'Delete entry'),
+                    tooltip: _tr(tr(context, 'Удалить запись', 'Delete entry'), 'Delete entry'),
                     onPressed: () => _deleteEntry(entry),
                     icon: Icon(
                       Icons.close_rounded,
@@ -1083,7 +1083,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     );
 
     if (amount == null || !amount.isFinite || amount <= 0) {
-      _message(_tr(tr(context, tr(context, 'Введи корректное количество.', 'Enter a valid amount.'), 'Enter a valid amount.'), 'Enter a valid amount.'));
+      _message(_tr(tr(context, 'Введи корректное количество.', 'Enter a valid amount.'), 'Enter a valid amount.'));
       return;
     }
 
@@ -1101,7 +1101,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     final name = _exerciseNameController.text.trim();
 
     if (name.isEmpty) {
-      _message(_tr(tr(context, tr(context, 'Введи название упражнения.', 'Enter an exercise name.'), 'Enter an exercise name.'), 'Enter an exercise name.'));
+      _message(_tr(tr(context, 'Введи название упражнения.', 'Enter an exercise name.'), 'Enter an exercise name.'));
       return;
     }
 
@@ -1120,18 +1120,18 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(_tr(tr(context, tr(context, 'Отменить запись?', 'Undo entry?'), 'Undo entry?'), 'Undo entry?')),
+        title: Text(_tr(tr(context, 'Отменить запись?', 'Undo entry?'), 'Undo entry?')),
         content: Text(
           '${_tr('Удалить последнюю сегодняшнюю запись для упражнения', 'Delete the latest entry today for')} «${_exerciseName(exercise)}»?',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(_tr(tr(context, tr(context, 'Нет', 'No'), 'No'), 'No')),
+            child: Text(_tr(tr(context, 'Нет', 'No'), 'No')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(_tr(tr(context, tr(context, 'Отменить', 'Undo'), 'Undo'), 'Undo')),
+            child: Text(_tr(tr(context, 'Отменить', 'Undo'), 'Undo')),
           ),
         ],
       ),
@@ -1149,18 +1149,18 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(_tr(tr(context, tr(context, 'Удалить упражнение?', 'Delete exercise?'), 'Delete exercise?'), 'Delete exercise?')),
+        title: Text(_tr(tr(context, 'Удалить упражнение?', 'Delete exercise?'), 'Delete exercise?')),
         content: Text(
           '${_tr('Упражнение', 'Exercise')} «${_exerciseName(exercise)}» ${_tr('и все его записи будут удалены.', 'and all its entries will be deleted.')}',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(_tr(tr(context, tr(context, 'Отмена', 'Cancel'), 'Cancel'), 'Cancel')),
+            child: Text(_tr(tr(context, 'Отмена', 'Cancel'), 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(_tr(tr(context, tr(context, 'Удалить', 'Delete'), 'Delete'), 'Delete')),
+            child: Text(_tr(tr(context, 'Удалить', 'Delete'), 'Delete')),
           ),
         ],
       ),
@@ -1178,16 +1178,16 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(_tr(tr(context, tr(context, 'Удалить запись?', 'Delete entry?'), 'Delete entry?'), 'Delete entry?')),
-        content: Text(_tr(tr(context, tr(context, 'Эта запись будет удалена из истории.', 'This entry will be removed from history.'), 'This entry will be removed from history.'), 'This entry will be removed from history.')),
+        title: Text(_tr(tr(context, 'Удалить запись?', 'Delete entry?'), 'Delete entry?')),
+        content: Text(_tr(tr(context, 'Эта запись будет удалена из истории.', 'This entry will be removed from history.'), 'This entry will be removed from history.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(_tr(tr(context, tr(context, 'Отмена', 'Cancel'), 'Cancel'), 'Cancel')),
+            child: Text(_tr(tr(context, 'Отмена', 'Cancel'), 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(_tr(tr(context, tr(context, 'Удалить', 'Delete'), 'Delete'), 'Delete')),
+            child: Text(_tr(tr(context, 'Удалить', 'Delete'), 'Delete')),
           ),
         ],
       ),
@@ -1238,7 +1238,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     if (exerciseId == null) return;
 
     if (seconds < 1) {
-      _message(_tr(tr(context, tr(context, 'Слишком короткая запись.', 'The recorded time is too short.'), 'The recorded time is too short.'), 'The recorded time is too short.'));
+      _message(_tr(tr(context, 'Слишком короткая запись.', 'The recorded time is too short.'), 'The recorded time is too short.'));
       return;
     }
 
@@ -1247,14 +1247,14 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(_tr(tr(context, tr(context, 'Сохранить время?', 'Save time?'), 'Save time?'), 'Save time?')),
+        title: Text(_tr(tr(context, 'Сохранить время?', 'Save time?'), 'Save time?')),
         content: Text(
           '${_tr('Продолжительность', 'Duration')}: ${_formatStopwatch(seconds)}',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(_tr(tr(context, tr(context, 'Отмена', 'Cancel'), 'Cancel'), 'Cancel')),
+            child: Text(_tr(tr(context, 'Отмена', 'Cancel'), 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
