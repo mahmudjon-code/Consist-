@@ -29,7 +29,7 @@ class TodayScreen extends ConsumerWidget {
   static const _categories = [
     'Без категории',
     'Учёба',
-    tr(context, 'Спорт', 'Sport'),
+    'Спорт',
     'Работа',
     'Здоровье',
     'Другое',
@@ -162,7 +162,7 @@ class TodayScreen extends ConsumerWidget {
                   ),
                   const SizedBox(width: 7),
                   Text(
-                    tr(context, 'Серия: ${data.streak} ${_streakWord(context, data.streak)}', 'Streak: ${data.streak} ${_streakWord(data.streak)}'),
+                    tr(context, 'Серия: ${data.streak} ${_streakWord(context, data.streak)}', 'Streak: ${data.streak} ${_streakWord(context, data.streak)}'),
                     style: TextStyle(
                       color: _green,
                       fontSize: 15,
