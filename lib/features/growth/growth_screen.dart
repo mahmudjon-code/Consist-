@@ -899,14 +899,55 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
           const SizedBox(height: 13),
           Row(
             children: [
-              Icon(
-                change > 0
-                    ? Icons.arrow_upward_rounded
-                    : change < 0
-                        ? Icons.arrow_downward_rounded
-                        : Icons.remove_rounded,
-                color: changeColor,
-                size: 17,
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFF8B7CFF),
+                      Color(0xFF4657D8),
+                      Color(0xFF263A91),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(
+                    color: const Color(0xFFB8B0FF).withOpacity(0.75),
+                    width: 1,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF4657D8).withOpacity(0.34),
+                      blurRadius: 11,
+                      offset: const Offset(0, 5),
+                    ),
+                    const BoxShadow(
+                      color: Color(0x668B7CFF),
+                      blurRadius: 2,
+                      offset: Offset(-1, -2),
+                    ),
+                  ],
+                ),
+                child: Center(
+                  child: Icon(
+                    change > 0
+                        ? Icons.arrow_upward_rounded
+                        : change < 0
+                            ? Icons.arrow_downward_rounded
+                            : Icons.remove_rounded,
+                    color: Colors.white,
+                    size: 21,
+                    shadows: const [
+                      Shadow(
+                        color: Color(0xAA10184F),
+                        blurRadius: 4,
+                        offset: Offset(1, 2),
+                      ),
+                    ],
+                  ),
+                ),
               ),
               const SizedBox(width: 5),
               Expanded(
