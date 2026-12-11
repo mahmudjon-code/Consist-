@@ -193,7 +193,8 @@ class _SkillsSectionState extends ConsumerState<SkillsSection> {
       if(_skills.isEmpty) _empty(context,_ru?tr(context, 'Пока нет навыков', 'No skills yet'):'No skills yet',_ru?tr(context, 'Добавь навык из подборки ниже.', 'Add a skill from the suggestions below.'):'Add a skill from the suggestions below.')
       else ..._skills.map((skill){
         final logs=_logs[skill['id']]??[];
-        final suggested = _suggestions.where((item) => item['id'] == skill['id']).firstOrNull;
+        final suggestedMatches = _suggestions.where((item) => item['id'] == skill['id']).toList();
+        final suggested = suggestedMatches.isEmpty ? null : suggestedMatches.first;
         final displayName = suggested == null
             ? skill['name'] as String
             : (_ru ? suggested['name']! : suggested['en']!);
