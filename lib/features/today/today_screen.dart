@@ -104,7 +104,7 @@ class TodayScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                _dateText(now),
+                _dateText(context, now),
                 style: TextStyle(
                   color: _muted(context),
                   fontSize: 13,
@@ -263,33 +263,8 @@ class TodayScreen extends ConsumerWidget {
     );
   }
 
-  String _dateText(DateTime date) {
-    const weekdays = [
-      'понедельник',
-      'вторник',
-      'среда',
-      'четверг',
-      'пятница',
-      'суббота',
-      'воскресенье',
-    ];
-
-    const months = [
-      'января',
-      'февраля',
-      'марта',
-      'апреля',
-      'мая',
-      'июня',
-      'июля',
-      'августа',
-      'сентября',
-      'октября',
-      'ноября',
-      'декабря',
-    ];
-
-    return '${weekdays[date.weekday - 1]}, ${date.day} ${months[date.month - 1]}';
+  String _dateText(BuildContext context, DateTime date) {
+    return '${localizedWeekday(context, date.weekday)}, ${date.day} ${localizedMonth(context, date.month)}';
   }
 
   // Правильное склонение слова «день».
@@ -471,7 +446,7 @@ class TodayScreen extends ConsumerWidget {
             Icon(Icons.event, color: _green),
             SizedBox(width: 8),
             Text(
-              'На завтра',
+              tr(context, 'На завтра', 'Tomorrow'),
               style: TextStyle(color: _green),
             ),
           ],
@@ -498,7 +473,7 @@ class TodayScreen extends ConsumerWidget {
           if (task.done) {
             _message(
               context,
-              'Выполненную задачу переносить не нужно.',
+              tr(context, 'Выполненную задачу переносить не нужно.', 'This task is already completed and does not need to be moved.'),
             );
             return false;
           }
@@ -507,13 +482,13 @@ class TodayScreen extends ConsumerWidget {
             await notifier.moveTaskToTomorrow(task.id);
 
             if (context.mounted) {
-              _message(context, 'Задача перенесена на завтра.');
+              _message(context, tr(context, 'Задача перенесена на завтра.', 'Task moved to tomorrow.'));
             }
 
             return true;
           } catch (error) {
             if (context.mounted) {
-              _message(context, 'Не удалось перенести задачу: $error');
+              _message(context, tr(context, 'Не удалось перенести задачу: $error', 'Could not move task: $error'));
             }
             return false;
           }
@@ -528,7 +503,7 @@ class TodayScreen extends ConsumerWidget {
               style: TextStyle(color: _mainText(context)),
             ),
             content: Text(
-              '«${task.title}» будет удалена.',
+              tr(context, '«${task.title}» будет удалена.', '“${task.title}” will be deleted.'),
               style: TextStyle(color: _muted(context)),
             ),
             actions: [
@@ -722,7 +697,7 @@ class TodayScreen extends ConsumerWidget {
         border: Border.all(color: _border(context)),
       ),
       child: Text(
-        'Задач пока нет. Нажми +, чтобы добавить первую.',
+        tr(context, 'Задач пока нет. Нажми +, чтобы добавить первую.', 'No tasks yet. Tap + to add your first task.'),
         textAlign: TextAlign.center,
         style: TextStyle(color: _muted(context), fontSize: 14),
       ),
@@ -735,7 +710,7 @@ class TodayScreen extends ConsumerWidget {
     TodayData data,
   ) {
     final sleepText = data.sleepMinutes == null
-        ? 'Ожидает записи подъёма'
+        ? tr(context, 'Ожидает записи подъёма', 'Waiting for wake-up time')
         : '${data.sleepMinutes! ~/ 60} ч ${data.sleepMinutes! % 60} мин';
 
     return Container(
@@ -751,17 +726,17 @@ class TodayScreen extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: _smallValue(context, 'Отбой прошлой ночью', data.bedtime ?? '—'),
+                child: _smallValue(context, tr(context, 'Отбой прошлой ночью', 'Bedtime last night'), data.bedtime ?? '—'),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: _smallValue(context, 'Подъём сегодня', data.wakeTime ?? '—'),
+                child: _smallValue(context, tr(context, 'Подъём сегодня', 'Wake-up today'), data.wakeTime ?? '—'),
               ),
             ],
           ),
           const SizedBox(height: 12),
           Text(
-            'Продолжительность: $sleepText',
+            tr(context, 'Продолжительность: $sleepText', 'Duration: $sleepText'),
             style: TextStyle(
               color: Theme.of(context).colorScheme.primary,
               fontSize: 14,
@@ -771,7 +746,7 @@ class TodayScreen extends ConsumerWidget {
           if (data.nextBedtime != null) ...[
             const SizedBox(height: 6),
             Text(
-              'На следующую ночь записано: ${data.nextBedtime}',
+              tr(context, 'На следующую ночь записано: ${data.nextBedtime}', 'Bedtime saved for tonight: ${data.nextBedtime}'),
               style: TextStyle(color: _muted(context), fontSize: 12),
             ),
           ],
@@ -782,7 +757,7 @@ class TodayScreen extends ConsumerWidget {
                 child: OutlinedButton.icon(
                   onPressed: () => _recordBedtime(context, notifier),
                   icon: const Icon(Icons.nightlight_outlined),
-                  label: Text('Отбой'),
+                  label: Text(tr(context, 'Отбой', 'Bedtime')),
                 ),
               ),
               const SizedBox(width: 10),
@@ -790,14 +765,14 @@ class TodayScreen extends ConsumerWidget {
                 child: FilledButton.icon(
                   onPressed: () => _recordWakeTime(context, notifier),
                   icon: const Icon(Icons.wb_sunny_outlined),
-                  label: Text('Подъём'),
+                  label: Text(tr(context, 'Подъём', 'Wake-up')),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 5),
           Text(
-            'Вечером запиши примерное время сна. Утром — время пробуждения.',
+            tr(context, 'Вечером запиши примерное время сна. Утром — время пробуждения.', 'In the evening, record your approximate bedtime. In the morning, record when you woke up.'),
             style: TextStyle(color: _muted(context), fontSize: 11),
           ),
         ],
@@ -812,13 +787,13 @@ class TodayScreen extends ConsumerWidget {
     final selected = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.now(),
-      helpText: 'Во сколько примерно ложишься спать?',
+      helpText: tr(context, 'Во сколько примерно ложишься спать?', 'About what time do you go to bed?'),
     );
     if (selected == null || !context.mounted) return;
 
     final value = _formatTime(selected);
     await _run(context, () => notifier.saveBedtimeForTomorrow(value));
-    if (context.mounted) _message(context, 'Время отбоя сохранено: $value');
+    if (context.mounted) _message(context, tr(context, 'Время отбоя сохранено: $value', 'Bedtime saved: $value'));
   }
 
   Future<void> _recordWakeTime(
@@ -828,13 +803,13 @@ class TodayScreen extends ConsumerWidget {
     final selected = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.now(),
-      helpText: 'Во сколько ты проснулся?',
+      helpText: tr(context, 'Во сколько ты проснулся?', 'What time did you wake up?'),
     );
     if (selected == null || !context.mounted) return;
 
     final value = _formatTime(selected);
     await _run(context, () => notifier.saveWakeTime(value));
-    if (context.mounted) _message(context, 'Время пробуждения сохранено: $value');
+    if (context.mounted) _message(context, tr(context, 'Время пробуждения сохранено: $value', 'Wake-up time saved: $value'));
   }
 
   Widget _wrapUpCard(
@@ -854,14 +829,14 @@ class TodayScreen extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Expanded(child: _smallValue(context, 'Настроение', data.mood?.toString() ?? '—')),
+              Expanded(child: _smallValue(context, tr(context, 'Настроение', 'Mood'), data.mood?.toString() ?? '—')),
               const SizedBox(width: 10),
-              Expanded(child: _smallValue(context, 'Энергия', data.energy?.toString() ?? '—')),
+              Expanded(child: _smallValue(context, tr(context, 'Энергия', 'Energy'), data.energy?.toString() ?? '—')),
             ],
           ),
           const SizedBox(height: 14),
           Text(
-            data.note.isEmpty ? 'Как прошёл день?' : data.note,
+            data.note.isEmpty ? tr(context, 'Как прошёл день?', 'How was your day?') : data.note,
             style: TextStyle(color: _muted(context), fontSize: 14),
           ),
           const SizedBox(height: 12),
@@ -869,7 +844,7 @@ class TodayScreen extends ConsumerWidget {
             width: double.infinity,
             child: TextButton(
               onPressed: () => _showWrapUp(context, notifier, data),
-              child: Text('Изменить итоги дня'),
+              child: Text(tr(context, 'Изменить итоги дня', 'Edit daily reflection')),
             ),
           ),
         ],
@@ -936,8 +911,8 @@ class TodayScreen extends ConsumerWidget {
         ),
         child: Text(
           data.skipped
-              ? 'День пропущен. Отменить'
-              : 'Пропустить сегодня (серия сохранится)',
+              ? tr(context, 'День пропущен. Отменить', 'Day skipped. Undo')
+              : tr(context, 'Пропустить сегодня (серия сохранится)', 'Skip today (streak is preserved)'),
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 13,
@@ -965,7 +940,7 @@ class TodayScreen extends ConsumerWidget {
       quickTasks = await ref.read(quickTasksProvider.future);
     } catch (error) {
       if (context.mounted) {
-        _message(context, 'Не удалось загрузить быстрые задачи.');
+        _message(context, tr(context, 'Не удалось загрузить быстрые задачи.', 'Could not load quick tasks.'));
       }
       titleController.dispose();
       return;
@@ -1033,7 +1008,7 @@ class TodayScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Быстро добавить',
+                        tr(context, 'Быстро добавить', 'Quick add'),
                         style: TextStyle(
                           color: _muted(context),
                           fontSize: 14,
@@ -1121,7 +1096,7 @@ class TodayScreen extends ConsumerWidget {
                         validator: (value) {
                           if (value == null ||
                               value.trim().isEmpty) {
-                            return 'Введи название задачи';
+                            return tr(context, 'Введи название задачи', 'Enter a task name');
                           }
                           return null;
                         },
@@ -1222,7 +1197,7 @@ class TodayScreen extends ConsumerWidget {
                             );
                           },
                           child: Text(
-                            'Добавить задачу',
+                            tr(context, 'Добавить задачу', 'Add task'),
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
@@ -1286,7 +1261,7 @@ class TodayScreen extends ConsumerWidget {
                 children: [
                   _ratingSelector(
                     context: dialogContext,
-                    title: 'Настроение',
+                    title: tr(context, 'Настроение', 'Mood'),
                     value: mood,
                     onChanged: (value) => setDialogState(() => mood = value),
                     accent: accent,
@@ -1294,7 +1269,7 @@ class TodayScreen extends ConsumerWidget {
                   const SizedBox(height: 16),
                   _ratingSelector(
                     context: dialogContext,
-                    title: 'Энергия',
+                    title: tr(context, 'Энергия', 'Energy'),
                     value: energy,
                     onChanged: (value) => setDialogState(() => energy = value),
                     accent: accent,
@@ -1305,7 +1280,7 @@ class TodayScreen extends ConsumerWidget {
                     maxLines: 3,
                     style: TextStyle(color: _mainText(context)),
                     decoration: InputDecoration(
-                      labelText: 'Как прошёл день?',
+                      labelText: tr(context, 'Как прошёл день?', 'How was your day?'),
                       hintText: 'Краткие заметки о дне...',
                     ),
                   ),
@@ -1421,7 +1396,7 @@ class TodayScreen extends ConsumerWidget {
           style: TextStyle(color: _mainText(context)),
         ),
         content: Text(
-          '«${task.title}» будет удалена.',
+          tr(context, '«${task.title}» будет удалена.', '“${task.title}” will be deleted.'),
           style: TextStyle(color: _muted(context)),
         ),
         actions: [
