@@ -392,7 +392,6 @@ jobs:
                   main_activity.remove(intent_filter)
 
           icons = {
-              "Default": ("ic_consist_default", "#7657E8"),
               "Orbit": ("ic_consist_orbit", "#2878D0"),
               "Focus": ("ic_consist_focus", "#16A085"),
               "Wave": ("ic_consist_wave", "#E58B35"),
@@ -431,6 +430,7 @@ jobs:
               (drawable / f"{resource}.xml").write_text(vector)
 
           png_icons = {
+              "Default": ("ic_consist_default", "assets/icon.jpg"),
               "Aura": ("ic_consist_aura", "assets/icon_aura.png"),
               "Cube": ("ic_consist_cube", "assets/icon_cube.png"),
               "Lunar": ("ic_consist_lunar", "assets/icon_lunar.png"),

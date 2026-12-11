@@ -30,6 +30,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+    - assets/icon.jpg
     - assets/icon_aura.png
     - assets/icon_cube.png
     - assets/icon_lunar.png
@@ -41,4 +42,4 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: false
-  image_path: "assets/icon.png"
+  image_path: "assets/icon.jpg"
