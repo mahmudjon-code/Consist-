@@ -27,6 +27,9 @@ class _SkillsSectionState extends ConsumerState<SkillsSection> {
     {'id':'writing','name':'Письменная речь','en':'Writing','desc':'Писать короткие тексты и улучшать ясность','descEn':'Write short texts and improve clarity','cat':'Коммуникация','catEn':'Communication','min':'15'},
     {'id':'finance','name':'Финансовая грамотность','en':'Financial literacy','desc':'Изучать бюджет, сбережения и решения','descEn':'Learn budgeting, saving and decisions','cat':'Практика','catEn':'Practical life','min':'15'},
     {'id':'learning','name':'Навык обучения','en':'Learning how to learn','desc':'Активное вспоминание и интервальное повторение','descEn':'Retrieval practice and spaced repetition','cat':'Обучение','catEn':'Learning','min':'15'},
+    {'id':'time_management','name':'Управление временем','en':'Time management','desc':'Планировать задачи реалистично и оставлять запас','descEn':'Plan tasks realistically and leave buffer time','cat':'Самоорганизация','catEn':'Self-management','min':'10'},
+    {'id':'digital_safety','name':'Цифровая безопасность','en':'Digital safety','desc':'Защищать аккаунты и распознавать мошенничество','descEn':'Protect accounts and recognize scams','cat':'Технологии','catEn':'Technology','min':'10'},
+    {'id':'problem_solving','name':'Решение проблем','en':'Problem solving','desc':'Разбивать сложные задачи на проверяемые шаги','descEn':'Break complex problems into testable steps','cat':'Мышление','catEn':'Thinking','min':'15'},
   ];
 
   bool get _ru => ref.read(stringsProvider).ru;
@@ -191,6 +194,13 @@ class _SkillsSectionState extends ConsumerState<SkillsSection> {
       else ..._skills.map((skill){
         final logs=_logs[skill['id']]??[];
         final days=logs.map((e)=>e['date']).toSet().length;
+        final minutes=_minutes(logs);
+        final stage=minutes>=600?4:minutes>=300?3:minutes>=120?2:minutes>=30?1:0;
+        const previous=[0,30,120,300,600];
+        const targets=[30,120,300,600,600];
+        final stageProgress=stage==4?1.0:((minutes-previous[stage])/(targets[stage]-previous[stage])).clamp(0.0,1.0).toDouble();
+        final stageRu=['Первый шаг','Фундамент','Регулярность','Углубление','Долгая практика'];
+        final stageEn=['First steps','Foundation','Consistency','Deeper practice','Long-term practice'];
         return Container(margin:const EdgeInsets.only(bottom:9),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:scheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(15),border:Border.all(color:scheme.outlineVariant)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Row(children:[
             Expanded(child:Text(skill['name'] as String,style:theme.textTheme.titleSmall?.copyWith(fontWeight:FontWeight.w800))),
@@ -203,6 +213,13 @@ class _SkillsSectionState extends ConsumerState<SkillsSection> {
             _mini(context,Icons.timer_outlined,_ru?_minutes(logs).toString()+' мин':_minutes(logs).toString()+' min'),
             _mini(context,Icons.event_available_outlined,_ru?days.toString()+' дней практики':days.toString()+' practice days'),
           ]),
+          const SizedBox(height:10),
+          Row(children:[
+            Expanded(child:Text(_ru?stageRu[stage]:stageEn[stage],style:Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight:FontWeight.w700,color:scheme.primary))),
+            Text(_ru?'$minutes / ${targets[stage]} мин':'$minutes / ${targets[stage]} min',style:Theme.of(context).textTheme.labelSmall),
+          ]),
+          const SizedBox(height:5),
+          ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:stageProgress,minHeight:6,backgroundColor:scheme.outlineVariant)),
           const SizedBox(height:10),
           SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>_practice(skill),icon:const Icon(Icons.add_task_rounded),label:Text(_ru?'Записать занятие':'Log practice'))),
         ]));
