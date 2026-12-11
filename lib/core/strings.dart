@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/settings/settings_provider.dart';
@@ -32,7 +33,7 @@ final stringsProvider = Provider<Str>((ref) {
 });
 
 /// Returns the localized UI string for the currently selected app language.
-String tr( dynamic context, String russian, String english) {
-  final container = ProviderScope.containerOf(context as dynamic, listen: false);
+String tr(BuildContext context, String russian, String english) {
+  final container = ProviderScope.containerOf(context, listen: false);
   return container.read(stringsProvider).ru ? russian : english;
 }
