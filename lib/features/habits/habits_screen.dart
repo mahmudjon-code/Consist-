@@ -20,6 +20,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
   List<Map<String, dynamic>> _habits = [];
   Set<String> _completed = {};
   Map<String, Set<String>> _history = {};
+  Set<String> _promotedHabitIds = {};
 
   bool _loading = true;
   bool _saving = false;
@@ -57,6 +58,13 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       );
 
       final logs = await db.query('habit_log');
+      final personalAchievements = await db.query(
+        'personal_achievements', columns: ['source_habit_id'],
+        where: "category = 'habit'",
+      );
+      final promotedIds = personalAchievements
+          .map((row) => row['source_habit_id'] as String?)
+          .whereType<String>().toSet();
 
       final history = <String, Set<String>>{};
 
@@ -71,6 +79,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       setState(() {
         _habits = habits;
         _history = history;
+        _promotedHabitIds = promotedIds;
         _completed = Set<String>.from(
           history[todayKey()] ?? <String>{},
         );
@@ -329,6 +338,46 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     }
 
     return best;
+  }
+
+  Future<void> _promoteHabit(String id, String name, int best) async {
+    final ru = ref.read(stringsProvider).ru;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(ru ? 'Добавить в достижения?' : 'Add to achievements?'),
+        content: Text(ru
+          ? 'Ты поддерживал привычку «$name» $best дней подряд. Сохранить это как личное достижение в профиле?'
+          : 'You kept “$name” for $best consecutive days. Save this as a personal achievement in your profile?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(ru ? 'Пока нет' : 'Not now')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(ru ? 'Да, добавить' : 'Yes, add')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final db = await AppDatabase.instance.database;
+      await db.insert('personal_achievements', {
+        'id': DateTime.now().microsecondsSinceEpoch.toString(),
+        'title': ru ? 'Сформировал привычку: $name' : 'Built a habit: $name',
+        'description': ru
+          ? 'Поддерживал эту привычку $best дней подряд.'
+          : 'Maintained this habit for $best consecutive days.',
+        'achieved_at': DateTime.now().toIso8601String(),
+        'source_habit_id': id,
+        'source_streak': best,
+        'category': 'habit',
+      });
+      if (!mounted) return;
+      setState(() => _promotedHabitIds.add(id));
+      notifyAppDataChanged();
+      _message(ru ? 'Достижение добавлено в профиль.' : 'Achievement added to your profile.');
+    } catch (e) {
+      _message(ru ? 'Не удалось сохранить достижение: $e' : 'Could not save achievement: $e');
+    }
   }
 
   Widget _buildStreakMilestone(
@@ -666,6 +715,22 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
 
                     const SizedBox(height: 12),
                     _buildStreakMilestone(current, best, theme, scheme, accent, s.ru),
+                    if (best >= 22 && !_promotedHabitIds.contains(id)) ...[
+                      const SizedBox(height: 10),
+                      SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                        onPressed: () => _promoteHabit(id, name, best),
+                        icon: const Icon(Icons.workspace_premium_outlined),
+                        label: Text(s.ru ? '22 дня: добавить в достижения профиля' : '22 days: add to profile achievements'),
+                      )),
+                    ] else if (_promotedHabitIds.contains(id)) ...[
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Icon(Icons.verified_rounded, color: accent, size: 16),
+                        const SizedBox(width: 6),
+                        Text(s.ru ? 'Сохранено в личных достижениях' : 'Saved to personal achievements',
+                          style: theme.textTheme.labelSmall?.copyWith(color: accent, fontWeight: FontWeight.w700)),
+                      ]),
+                    ],
                     Row(
                       children: [
                         Icon(
