@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/strings.dart';
 
 import '../settings/quick_tasks_repository.dart';
 import 'today_repository.dart';
@@ -22,7 +23,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
   static const _categories = [
     'Без категории',
     'Учёба',
-    'Спорт',
+    tr(context, 'Спорт', 'Sport'),
     'Работа',
     'Здоровье',
     'Другое',
@@ -80,7 +81,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('План на завтра'),
+        title: const Text(tr(context, 'План на завтра', 'Plan for tomorrow')),
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _editTask(),
@@ -111,7 +112,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
                   OutlinedButton.icon(
                     onPressed: _addQuickTask,
                     icon: const Icon(Icons.flash_on_outlined),
-                    label: const Text('Добавить быструю задачу'),
+                    label: const Text(tr(context, 'Добавить быструю задачу', 'Add a quick task')),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(double.infinity, 48),
                     ),
@@ -133,7 +134,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
                           ),
                           const SizedBox(height: 12),
                           const Text(
-                            'План пока пуст',
+                            tr(context, 'План пока пуст', 'The plan is empty'),
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
@@ -141,7 +142,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Добавь задачи, которые хочешь выполнить завтра.',
+                            tr(context, 'Добавь задачи, которые хочешь выполнить завтра.', 'Add tasks you want to complete tomorrow.'),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -195,11 +196,11 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
           itemBuilder: (context) => const [
             PopupMenuItem(
               value: 'edit',
-              child: Text('Редактировать'),
+              child: Text(tr(context, 'Редактировать', 'Edit')),
             ),
             PopupMenuItem(
               value: 'delete',
-              child: Text('Удалить'),
+              child: Text(tr(context, 'Удалить', 'Delete')),
             ),
           ],
         ),
@@ -214,7 +215,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
       if (!mounted) return;
 
       if (quickTasks.isEmpty) {
-        _message('Список быстрых задач пуст.');
+        _message(tr(context, 'Список быстрых задач пуст.', 'The quick task list is empty.'));
         return;
       }
 
@@ -229,7 +230,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
                 const Padding(
                   padding: EdgeInsets.all(12),
                   child: Text(
-                    'Выбери быструю задачу',
+                    tr(context, 'Выбери быструю задачу', 'Choose a quick task'),
                     style: TextStyle(
                       fontSize: 19,
                       fontWeight: FontWeight.w700,
@@ -263,10 +264,10 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
       await _load();
 
       if (mounted) {
-        _message('Задача добавлена в план на завтра.');
+        _message(tr(context, 'Задача добавлена в план на завтра.', 'Task added to tomorrow\'s plan.'));
       }
     } catch (error) {
-      _message('Не удалось добавить задачу: $error');
+      _message(tr(context, 'Не удалось добавить задачу: $error', 'Could not add task: $error'));
     }
   }
 
@@ -298,7 +299,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      task == null ? 'Новая задача' : 'Редактировать задачу',
+                      task == null ? tr(context, 'Новая задача', 'New task') : tr(context, 'Редактировать задачу', 'Edit task'),
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
@@ -309,7 +310,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
                       autofocus: true,
                       maxLength: 100,
                       decoration: const InputDecoration(
-                        labelText: 'Название задачи',
+                        labelText: tr(context, 'Название задачи', 'Task name'),
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -318,7 +319,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
                       value: category,
                       isExpanded: true,
                       decoration: const InputDecoration(
-                        labelText: 'Категория',
+                        labelText: tr(context, 'Категория', 'Category'),
                         border: OutlineInputBorder(),
                       ),
                       items: List.generate(
@@ -339,7 +340,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
                       value: difficulty,
                       isExpanded: true,
                       decoration: const InputDecoration(
-                        labelText: 'Сложность',
+                        labelText: tr(context, 'Сложность', 'Difficulty'),
                         border: OutlineInputBorder(),
                       ),
                       items: List.generate(
@@ -356,7 +357,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
                       },
                     ),
                     const SizedBox(height: 18),
-                    Text('Продолжительность: $minutes минут'),
+                    Text(tr(context, 'Продолжительность: $minutes минут', 'Duration: $minutes minutes')),
                     Slider(
                       value: minutes.toDouble(),
                       min: 5,
@@ -377,7 +378,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
                           if (title.text.trim().isEmpty) return;
                           Navigator.pop(sheetContext, true);
                         },
-                        child: const Text('Сохранить задачу'),
+                        child: const Text(tr(context, 'Сохранить задачу', 'Save task')),
                       ),
                     ),
                   ],
@@ -412,7 +413,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
 
         await _load();
       } catch (error) {
-        _message('Ошибка сохранения: $error');
+        _message(tr(context, 'Ошибка сохранения: $error', 'Save error: $error'));
       }
     }
 
@@ -423,16 +424,16 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Удалить задачу?'),
-        content: Text('«${task.title}» будет удалена из плана.'),
+        title: const Text(tr(context, 'Удалить задачу?', 'Delete task?')),
+        content: Text(tr(context, '«${task.title}» будет удалена из плана.', '“${task.title}” will be removed from the plan.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Отмена'),
+            child: const Text(tr(context, 'Отмена', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Удалить'),
+            child: const Text(tr(context, 'Удалить', 'Delete')),
           ),
         ],
       ),
