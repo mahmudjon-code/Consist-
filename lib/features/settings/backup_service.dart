@@ -85,7 +85,7 @@ class BackupService {
   /// Creates a JSON backup containing all application tables.
   ///
   /// Returns the saved file path, or null if the user cancels.
-  static Future<String?> createBackup() async {
+  static Future<String?> createBackup({bool english = false}) async {
     final db = await AppDatabase.instance.database;
 
     final Map<String, dynamic> data = {};
@@ -110,7 +110,7 @@ class BackupService {
     );
 
     final savedLocation = await FilePicker.platform.saveFile(
-      dialogTitle: 'Сохранить резервную копию Consist',
+      dialogTitle: english ? 'Save Consist backup' : 'Сохранить резервную копию Consist',
       fileName:
           'consist_backup_${DateTime.now().toIso8601String().replaceAll(':', '-')}.json',
       type: FileType.custom,
