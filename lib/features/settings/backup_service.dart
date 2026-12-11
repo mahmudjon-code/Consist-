@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/app_database.dart';
@@ -10,6 +11,7 @@ import '../../data/app_database.dart';
 class BackupService {
   static const String _format = 'consist_backup';
   static const int _formatVersion = 1;
+  static const MethodChannel _backupChannel = MethodChannel('com.mahmudjon.consist/backup');
 
   // All application data tables.
   static const List<String> _tables = [
@@ -98,7 +100,7 @@ class BackupService {
       utf8.encode(jsonString),
     );
 
-    return FilePicker.platform.saveFile(
+    final savedLocation = await FilePicker.platform.saveFile(
       dialogTitle: 'Сохранить резервную копию Consist',
       fileName:
           'consist_backup_${DateTime.now().toIso8601String().replaceAll(':', '-')}.json',
@@ -106,6 +108,14 @@ class BackupService {
       allowedExtensions: ['json'],
       bytes: bytes,
     );
+
+    if (savedLocation == null) return null;
+
+    return await _backupChannel.invokeMethod<String>(
+          'ensureJsonExtension',
+          {'uri': savedLocation},
+        ) ??
+        savedLocation;
   }
 
   /// Restores data from a previously created JSON backup.

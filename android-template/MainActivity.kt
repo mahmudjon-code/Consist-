@@ -2,6 +2,10 @@ package com.mahmudjon.consist
 
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import java.io.File
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
@@ -37,6 +41,26 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.mahmudjon.consist/backup"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "ensureJsonExtension" -> {
+                    val location = call.argument<String>("uri")
+                    if (location.isNullOrBlank()) {
+                        result.error("INVALID_URI", "Backup location is missing.", null)
+                    } else {
+                        try {
+                            result.success(ensureJsonExtension(location))
+                        } catch (error: Exception) {
+                            result.error("JSON_EXTENSION_FAILED", error.message, null)
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             channelName
@@ -79,6 +103,28 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun ensureJsonExtension(location: String): String {
+        val uri = Uri.parse(location)
+        if (uri.scheme == "content") {
+            var name = ""
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (column >= 0) name = cursor.getString(column) ?: ""
+                }
+            }
+            if (name.isBlank()) throw IllegalStateException("Could not read the saved file name.")
+            if (name.lowercase().endsWith(".json")) return uri.toString()
+            val renamed = DocumentsContract.renameDocument(contentResolver, uri, "$name.json")
+                ?: throw IllegalStateException("Storage provider could not add the .json extension.")
+            return renamed.toString()
+        }
+        val file = if (uri.scheme == "file") File(uri.path ?: location) else File(location)
+        if (file.name.lowercase().endsWith(".json")) return file.absolutePath
+        val target = File(file.parentFile, file.name + ".json")
+        if (!file.renameTo(target)) throw IllegalStateException("Could not rename the backup to .json.")
+        return target.absolutePath
+    }
     private fun startFocusAlarm() {
         try {
             stopFocusAlarm()
