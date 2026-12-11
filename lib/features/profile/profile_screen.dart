@@ -27,6 +27,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   _ProfileStats _stats = const _ProfileStats.empty();
   List<_Achievement> _achievements = [];
+  List<_PersonalAchievement> _personalAchievements = [];
 
   final SettingsRepository _settingsRepository =
       SettingsRepository();
@@ -336,6 +337,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       final achievementRows = await db.query(
         'achievements',
       );
+      final personalRows = await db.query(
+        'personal_achievements',
+        orderBy: 'achieved_at DESC',
+      );
 
       final achievementsById = {
         for (final row in achievementRows)
@@ -361,6 +366,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         _stats = newStats;
         _showStatistics = showStatistics;
         _achievements = loadedAchievements;
+        _personalAchievements = personalRows.map((row) => _PersonalAchievement(
+          id: row['id'] as String,
+          title: row['title'] as String,
+          description: row['description'] as String? ?? '',
+          achievedAt: row['achieved_at'] as String,
+          category: row['category'] as String? ?? 'personal',
+          sourceStreak: row['source_streak'] as int? ?? 0,
+        )).toList();
         _loading = false;
         _error = null;
       });
@@ -520,129 +533,221 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   Future<void> _editName() async {
     final controller = TextEditingController(text: _name);
-
     final result = await showDialog<String>(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Имя профиля'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            maxLength: 30,
-            decoration: const InputDecoration(
-              hintText: 'Введите имя',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Отмена'),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(
-                  dialogContext,
-                  controller.text.trim(),
-                );
-              },
-              child: const Text('Сохранить'),
-            ),
-          ],
-        );
-      },
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Изменить имя'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 30,
+          decoration: const InputDecoration(hintText: 'Введите новое имя'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Продолжить')),
+        ],
+      ),
     );
-
     controller.dispose();
+    if (result == null || result.isEmpty || result == _name) return;
 
-    if (result == null || result.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Подтвердить изменение?'),
+        content: Text('Изменить имя профиля на «$result»?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Да, изменить')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
 
     final db = await AppDatabase.instance.database;
-
-    await db.update(
-      'profile',
-      {'name': result},
-      where: 'id = ?',
-      whereArgs: [1],
-    );
-
+    await db.update('profile', {'name': result}, where: 'id = ?', whereArgs: [1]);
     if (!mounted) return;
-
     setState(() => _name = result);
+    notifyAppDataChanged();
+  }
+
+  Future<void> _showAvatarDialog() async {
+    final hasAvatar = _avatarPath != null && File(_avatarPath!).existsSync();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Фотография профиля'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircleAvatar(
+              radius: 58,
+              backgroundColor: _accent.withOpacity(0.14),
+              backgroundImage: hasAvatar ? FileImage(File(_avatarPath!)) : null,
+              child: hasAvatar ? null : Icon(Icons.person_rounded, size: 58, color: _accent),
+            ),
+            const SizedBox(height: 18),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Изменить фотографию'),
+              onTap: () {
+                Navigator.pop(dialogContext);
+                _changeAvatar();
+              },
+            ),
+            if (hasAvatar)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Удалить фотографию'),
+                onTap: () {
+                  Navigator.pop(dialogContext);
+                  _removeAvatar();
+                },
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Закрыть')),
+        ],
+      ),
+    );
   }
 
   Future<void> _changeAvatar() async {
     try {
-      final picker = ImagePicker();
-
-      final picked = await picker.pickImage(
+      final picked = await ImagePicker().pickImage(
         source: ImageSource.gallery,
         imageQuality: 85,
         maxWidth: 1000,
       );
-
       if (picked == null) return;
 
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Использовать это фото?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircleAvatar(radius: 58, backgroundImage: FileImage(File(picked.path))),
+              const SizedBox(height: 12),
+              const Text('Фотография будет установлена в профиль.'),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Подтвердить')),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+
       final directory = await getDatabasesPath();
-
       var extension = p.extension(picked.path);
-
-      if (extension.isEmpty) {
-        extension = '.jpg';
-      }
-
-      final fileName =
-          'profile_avatar_${DateTime.now().millisecondsSinceEpoch}'
-          '$extension';
-
-      final destination = p.join(directory, fileName);
-
+      if (extension.isEmpty) extension = '.jpg';
+      final destination = p.join(directory, 'profile_avatar_${DateTime.now().millisecondsSinceEpoch}$extension');
       await File(picked.path).copy(destination);
 
       final db = await AppDatabase.instance.database;
-
-      await db.update(
-        'profile',
-        {'avatar_path': destination},
-        where: 'id = ?',
-        whereArgs: [1],
-      );
-
+      final oldPath = _avatarPath;
+      await db.update('profile', {'avatar_path': destination}, where: 'id = ?', whereArgs: [1]);
+      if (oldPath != null && oldPath != destination) {
+        final oldFile = File(oldPath);
+        if (await oldFile.exists()) await oldFile.delete();
+      }
       if (!mounted) return;
-
       setState(() => _avatarPath = destination);
+      notifyAppDataChanged();
     } catch (e) {
       if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Не удалось изменить фотографию: $e'),
-        ),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось изменить фотографию: $e')));
     }
   }
 
   Future<void> _removeAvatar() async {
-    final db = await AppDatabase.instance.database;
-
-    await db.update(
-      'profile',
-      {'avatar_path': null},
-      where: 'id = ?',
-      whereArgs: [1],
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Удалить фотографию?'),
+        content: const Text('Вместо неё будет отображаться стандартный значок профиля.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Удалить')),
+        ],
+      ),
     );
-
-    if (_avatarPath != null) {
-      final file = File(_avatarPath!);
-
-      if (await file.exists()) {
-        await file.delete();
-      }
+    if (confirmed != true) return;
+    final oldPath = _avatarPath;
+    final db = await AppDatabase.instance.database;
+    await db.update('profile', {'avatar_path': null}, where: 'id = ?', whereArgs: [1]);
+    if (oldPath != null) {
+      final file = File(oldPath);
+      if (await file.exists()) await file.delete();
     }
-
     if (!mounted) return;
-
     setState(() => _avatarPath = null);
+    notifyAppDataChanged();
+  }
+
+  Future<void> _addPersonalAchievement() async {
+    final titleController = TextEditingController();
+    final descriptionController = TextEditingController();
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Новое достижение'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: titleController, autofocus: true, maxLength: 60,
+              decoration: const InputDecoration(labelText: 'Что ты достиг?')),
+            const SizedBox(height: 8),
+            TextField(controller: descriptionController, maxLength: 160, maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Описание (необязательно)')),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Добавить')),
+        ],
+      ),
+    );
+    final title = titleController.text.trim();
+    final description = descriptionController.text.trim();
+    titleController.dispose();
+    descriptionController.dispose();
+    if (result != true || title.isEmpty) return;
+
+    final db = await AppDatabase.instance.database;
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    final date = DateTime.now().toIso8601String();
+    await db.insert('personal_achievements', {
+      'id': id, 'title': title, 'description': description,
+      'achieved_at': date, 'source_habit_id': null,
+      'source_streak': 0, 'category': 'personal',
+    });
+    notifyAppDataChanged();
+    await _load();
+  }
+
+  Future<void> _deletePersonalAchievement(_PersonalAchievement achievement) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Удалить достижение?'),
+        content: Text('«${achievement.title}» будет удалено из профиля.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Удалить')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final db = await AppDatabase.instance.database;
+    await db.delete('personal_achievements', where: 'id = ?', whereArgs: [achievement.id]);
+    if (!mounted) return;
+    setState(() => _personalAchievements.removeWhere((item) => item.id == achievement.id));
+    notifyAppDataChanged();
   }
 
   Future<void> _toggleStatistics(bool value) async {
@@ -739,100 +844,44 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Widget _profileHeader() {
-    final hasAvatar = _avatarPath != null &&
-        File(_avatarPath!).existsSync();
-
+    final hasAvatar = _avatarPath != null && File(_avatarPath!).existsSync();
     return _panel(
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: _changeAvatar,
-            child: Stack(
-              children: [
-                CircleAvatar(
-                  radius: 37,
-                  backgroundColor: _accent.withOpacity(0.16),
-                  backgroundImage: hasAvatar
-                      ? FileImage(File(_avatarPath!))
-                      : null,
-                  child: hasAvatar
-                      ? null
-                      : Icon(
-                          Icons.person_rounded,
-                          color: _accent,
-                          size: 38,
-                        ),
-                ),
-                Positioned(
-                  right: 0,
-                  bottom: 0,
-                  child: Container(
-                    width: 25,
-                    height: 25,
-                    decoration: BoxDecoration(
-                      color: _accent,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: _card,
-                        width: 2,
-                      ),
-                    ),
-                    child: const Icon(
-                      Icons.camera_alt_rounded,
-                      color: Colors.white,
-                      size: 13,
-                    ),
-                  ),
-                ),
-              ],
+      child: Row(children: [
+        GestureDetector(
+          onTap: _showAvatarDialog,
+          child: Stack(children: [
+            CircleAvatar(
+              radius: 39,
+              backgroundColor: _accent.withOpacity(0.16),
+              backgroundImage: hasAvatar ? FileImage(File(_avatarPath!)) : null,
+              child: hasAvatar ? null : Icon(Icons.person_rounded, color: _accent, size: 40),
             ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _name.isEmpty ? 'Ваш профиль' : _name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: _text,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Personal profile',
-                  style: TextStyle(
-                    color: _muted,
-                    fontSize: 11,
-                  ),
-                ),
-                const SizedBox(height: 9),
-                Wrap(
-                  spacing: 7,
-                  runSpacing: 7,
-                  children: [
-                    _smallAction(
-                      icon: Icons.edit_outlined,
-                      label: 'Имя',
-                      onTap: _editName,
-                    ),
-                    if (hasAvatar)
-                      _smallAction(
-                        icon: Icons.delete_outline,
-                        label: 'Фото',
-                        onTap: _removeAvatar,
-                      ),
-                  ],
-                ),
-              ],
+            Positioned(right: 0, bottom: 0, child: Container(
+              width: 25, height: 25,
+              decoration: BoxDecoration(color: _accent, shape: BoxShape.circle, border: Border.all(color: _card, width: 2)),
+              child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 13),
+            )),
+          ]),
+        ),
+        const SizedBox(width: 14),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text(_name.isEmpty ? 'Ваш профиль' : _name, maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: _text, fontSize: 19, fontWeight: FontWeight.w800))),
+            IconButton(
+              tooltip: 'Изменить имя',
+              visualDensity: VisualDensity.compact,
+              onPressed: _editName,
+              icon: Icon(Icons.edit_outlined, color: _accent, size: 19),
             ),
-          ),
-        ],
-      ),
+          ]),
+          Text('Личный профиль', style: TextStyle(color: _muted, fontSize: 11)),
+          const SizedBox(height: 5),
+          Text('Нажми на фотографию, чтобы посмотреть или изменить её.',
+            style: TextStyle(color: _muted, fontSize: 10)),
+        ])),
+      ]),
     );
   }
 
@@ -1333,6 +1382,52 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
+  Widget _personalAchievementsSection() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _sectionTitle(
+        'Личные достижения',
+        subtitle: 'Привычки, книги и важные результаты, которые ты сам отметил.',
+      ),
+      _panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.workspace_premium_rounded, color: _accent, size: 22),
+          const SizedBox(width: 9),
+          Expanded(child: Text('Моя коллекция', style: TextStyle(color: _text, fontWeight: FontWeight.w800))),
+          Text('${_personalAchievements.length}', style: TextStyle(color: _accent, fontWeight: FontWeight.w800)),
+          IconButton(onPressed: _addPersonalAchievement, icon: Icon(Icons.add_circle_outline, color: _accent),
+            tooltip: 'Добавить достижение'),
+        ]),
+        if (_personalAchievements.isEmpty)
+          Padding(padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Text('Здесь будут твои личные победы. Например: «Закончил читать книгу “...”».',
+              style: TextStyle(color: _muted, fontSize: 12, height: 1.4)))
+        else
+          for (var i = 0; i < _personalAchievements.length; i++) ...[
+            if (i > 0) Divider(color: _border, height: 18),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(width: 38, height: 38,
+                decoration: BoxDecoration(color: _accent.withOpacity(0.13), borderRadius: BorderRadius.circular(12)),
+                child: Icon(_personalAchievements[i].category == 'habit'
+                  ? Icons.repeat_rounded : Icons.emoji_events_rounded, color: _accent)),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_personalAchievements[i].title, style: TextStyle(color: _text, fontWeight: FontWeight.w800, fontSize: 13)),
+                if (_personalAchievements[i].description.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(_personalAchievements[i].description, style: TextStyle(color: _muted, fontSize: 11)),
+                ],
+                const SizedBox(height: 4),
+                Text(_formatDate(_personalAchievements[i].achievedAt),
+                  style: TextStyle(color: _muted, fontSize: 10)),
+              ])),
+              IconButton(onPressed: () => _deletePersonalAchievement(_personalAchievements[i]),
+                icon: Icon(Icons.delete_outline, color: _muted, size: 18)),
+            ]),
+          ],
+      ])),
+    ]);
+  }
+
   Widget _profileSettings() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1426,11 +1521,30 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           const SizedBox(height: 24),
           _achievementsSection(),
           const SizedBox(height: 24),
+          _personalAchievementsSection(),
+          const SizedBox(height: 24),
           _profileSettings(),
         ],
       ),
     );
   }
+}
+
+class _PersonalAchievement {
+  const _PersonalAchievement({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.achievedAt,
+    required this.category,
+    required this.sourceStreak,
+  });
+  final String id;
+  final String title;
+  final String description;
+  final String achievedAt;
+  final String category;
+  final int sourceStreak;
 }
 
 enum _AchievementType {
