@@ -54,7 +54,7 @@ class MainActivity : FlutterActivity() {
                         try {
                             result.success(ensureJsonExtension(location))
                         } catch (error: Exception) {
-                            result.error("JSON_EXTENSION_FAILED", error.message, null)
+                            result.error("JSON_EXTENSION_FAILED", error.message ?: "Could not append .json.", null)
                         }
                     }
                 }
