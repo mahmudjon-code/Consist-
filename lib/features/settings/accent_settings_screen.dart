@@ -10,26 +10,26 @@ class AccentSettingsScreen extends ConsumerWidget {
   const AccentSettingsScreen({super.key});
 
   static const Map<String, String> _names = {
-    'violet': tr(context, tr(context, 'Фиолетовый', 'Violet'), 'Violet'),
-    'blue': tr(context, tr(context, 'Синий', 'Blue'), 'Blue'),
-    'teal': tr(context, tr(context, 'Бирюзовый', 'Turquoise'), 'Turquoise'),
-    'mint': tr(context, tr(context, 'Мятный', 'Mint'), 'Mint'),
-    'lime': tr(context, tr(context, 'Лаймовый', 'Lime'), 'Lime'),
-    'cyan': tr(context, tr(context, 'Голубой', 'Light blue'), 'Light blue'),
-    'gold': tr(context, tr(context, 'Золотой', 'Gold'), 'Gold'),
-    'orange': tr(context, tr(context, 'Оранжевый', 'Orange'), 'Orange'),
-    'rose': tr(context, tr(context, 'Розовый', 'Pink'), 'Pink'),
-    'coral': tr(context, tr(context, 'Коралловый', 'Coral'), 'Coral'),
-        'malachite': tr(context, tr(context, 'Малахитовый', 'Malachite'), 'Malachite'),
-    'carmine': tr(context, tr(context, 'Кармин', 'Carmine'), 'Carmine'),
-    'periwinkle': tr(context, tr(context, 'Барвинок', 'Periwinkle'), 'Periwinkle'),
-    'emerald': tr(context, tr(context, 'Изумрудный', 'Emerald'), 'Emerald'),
-    'indigo': tr(context, tr(context, 'Индиго', 'Indigo'), 'Indigo'),
-    'saffron': tr(context, tr(context, 'Шафрановый', 'Saffron'), 'Saffron'),
-    'magenta': tr(context, tr(context, 'Маджента', 'Magenta'), 'Magenta'),
-    'terracotta': tr(context, tr(context, 'Терракотовый', 'Terracotta'), 'Terracotta'),
-    'burgundy': tr(context, tr(context, 'Бургундия', 'Burgundy'), 'Burgundy'),
-    'slate': tr(context, tr(context, 'Сланцевый', 'Slate'), 'Slate'),
+    'violet': tr(context, 'Фиолетовый', 'Violet'),
+    'blue': tr(context, 'Синий', 'Blue'),
+    'teal': tr(context, 'Бирюзовый', 'Turquoise'),
+    'mint': tr(context, 'Мятный', 'Mint'),
+    'lime': tr(context, 'Лаймовый', 'Lime'),
+    'cyan': tr(context, 'Голубой', 'Light blue'),
+    'gold': tr(context, 'Золотой', 'Gold'),
+    'orange': tr(context, 'Оранжевый', 'Orange'),
+    'rose': tr(context, 'Розовый', 'Pink'),
+    'coral': tr(context, 'Коралловый', 'Coral'),
+        'malachite': tr(context, 'Малахитовый', 'Malachite'),
+    'carmine': tr(context, 'Кармин', 'Carmine'),
+    'periwinkle': tr(context, 'Барвинок', 'Periwinkle'),
+    'emerald': tr(context, 'Изумрудный', 'Emerald'),
+    'indigo': tr(context, 'Индиго', 'Indigo'),
+    'saffron': tr(context, 'Шафрановый', 'Saffron'),
+    'magenta': tr(context, 'Маджента', 'Magenta'),
+    'terracotta': tr(context, 'Терракотовый', 'Terracotta'),
+    'burgundy': tr(context, 'Бургундия', 'Burgundy'),
+    'slate': tr(context, 'Сланцевый', 'Slate'),
   };
 
   @override
@@ -46,18 +46,18 @@ class AccentSettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(tr(context, tr(context, 'Акцентный цвет', 'Accent color'), 'Accent color')),
+        title: Text(tr(context, 'Акцентный цвет', 'Accent color')),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            tr(context, tr(context, 'Выбери цвет интерфейса', 'Choose an interface color'), 'Choose an interface color'),
+            tr(context, 'Выбери цвет интерфейса', 'Choose an interface color'),
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 6),
           Text(
-            tr(context, tr(context, 'Цвет будет применён ко всему приложению.', 'This color will be applied throughout the app.'), 'This color will be applied throughout the app.'),
+            tr(context, 'Цвет будет применён ко всему приложению.', 'This color will be applied throughout the app.'),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: scheme.onSurface.withOpacity(0.6),
                 ),
