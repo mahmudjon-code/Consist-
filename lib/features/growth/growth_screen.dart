@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../data/app_database.dart';
@@ -921,9 +923,7 @@ class _GrowthScreenState extends State<GrowthScreen> {
       case 'sport':
         return day.sportRecords.toDouble();
       default:
-        return day.tasksTotal == 0
-            ? 0
-            : day.tasksDone * 100 / day.tasksTotal;
+        return day.tasksDone.toDouble();
     }
   }
 
@@ -934,7 +934,7 @@ class _GrowthScreenState extends State<GrowthScreen> {
       case 'sport':
         return 'Спортивные записи';
       default:
-        return 'Процент выполнения задач';
+        return 'Количество выполненных задач за день';
     }
   }
 
@@ -986,9 +986,11 @@ class _GrowthScreenState extends State<GrowthScreen> {
           const SizedBox(height: 18),
           SizedBox(
             height: 145,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: List.generate(dates.length, (index) {
+            child: Stack(
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: List.generate(dates.length, (index) {
                 final value = values[index];
 
                 final height = maxValue == 0
@@ -1056,7 +1058,19 @@ class _GrowthScreenState extends State<GrowthScreen> {
                     ),
                   ),
                 );
-              }),
+                  }),
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: _GrowthTrendPainter(
+                        values: values,
+                        color: _accent,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           if (values.every((value) => value == 0)) ...[
@@ -1081,7 +1095,7 @@ class _GrowthScreenState extends State<GrowthScreen> {
       case 'sport':
         return '${value.round()}';
       default:
-        return '${value.round()}%';
+        return '${value.round()}';
     }
   }
 
@@ -1726,4 +1740,88 @@ class _CategoryStats {
   int total = 0;
   int completed = 0;
   int completedMinutes = 0;
+}
+
+
+class _GrowthTrendPainter extends CustomPainter {
+  const _GrowthTrendPainter({
+    required this.values,
+    required this.color,
+  });
+
+  final List<double> values;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.length < 2) return;
+
+    final maxValue = values.fold<double>(
+      0,
+      (current, value) => math.max(current, value),
+    );
+
+    final points = <Offset>[];
+    final plotTop = 22.0;
+    final plotBottom = size.height - 24.0;
+    final plotHeight = plotBottom - plotTop;
+
+    for (var i = 0; i < values.length; i++) {
+      final x = size.width * (i + 0.5) / values.length;
+      final normalized = maxValue <= 0 ? 0.0 : values[i] / maxValue;
+      final y = plotBottom - normalized * (plotHeight - 4);
+      points.add(Offset(x, y));
+    }
+
+    final linePaint = Paint()
+      ..color = color
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+
+    final path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (final point in points.skip(1)) {
+      path.lineTo(point.dx, point.dy);
+    }
+    canvas.drawPath(path, linePaint);
+
+    final dotPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    for (final point in points) {
+      canvas.drawCircle(point, 2.8, dotPaint);
+    }
+
+    final last = points.last;
+    final previous = points[points.length - 2];
+    final angle = math.atan2(last.dy - previous.dy, last.dx - previous.dx);
+    const arrowLength = 9.0;
+    const arrowWidth = 5.0;
+    final tip = last;
+    final base = Offset(
+      tip.dx - arrowLength * math.cos(angle),
+      tip.dy - arrowLength * math.sin(angle),
+    );
+    final left = Offset(
+      base.dx + arrowWidth * math.sin(angle),
+      base.dy - arrowWidth * math.cos(angle),
+    );
+    final right = Offset(
+      base.dx - arrowWidth * math.sin(angle),
+      base.dy + arrowWidth * math.cos(angle),
+    );
+
+    final arrow = Path()
+      ..moveTo(tip.dx, tip.dy)
+      ..lineTo(left.dx, left.dy)
+      ..lineTo(right.dx, right.dy)
+      ..close();
+    canvas.drawPath(arrow, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _GrowthTrendPainter oldDelegate) {
+    return oldDelegate.values != values || oldDelegate.color != color;
+  }
 }
