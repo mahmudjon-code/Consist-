@@ -56,7 +56,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
 
   bool get _ru => ref.read(stringsProvider).ru;
 
-  String _tr(String ru, String en) => _ru   ru : en;
+  String _tr(String ru, String en) => _ru ? ru : en;
 
   String _exerciseName(SportExercise exercise) {
     if (exercise.isCustom) return exercise.name;
@@ -68,7 +68,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
       'plank': ['Планка', 'Plank'],
     };
     final pair = names[exercise.id];
-    return pair == null   exercise.name : pair[_ru   0 : 1];
+    return pair == null ? exercise.name : pair[_ru ? 0 : 1];
   }
 
   @override
@@ -488,10 +488,10 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     final difference = current - previous;
 
     final comparison = previous == 0
-          (current == 0   _tr('Без изменений', 'No change') : _tr('Больше, чем раньше', 'More than before'))
+          (current == 0 ? _tr('Без изменений', 'No change') : _tr('Больше, чем раньше', 'More than before'))
         : difference == 0
               _tr('Без изменений', 'No change')
-            : '${difference > 0   '+' : ''}${_compactNumber(difference)} ${_tr('к прошлой неделе', 'vs. last week')}';
+            : '${difference > 0 ? '+' : ''}${_compactNumber(difference)} ${_tr('к прошлой неделе', 'vs. last week')}';
 
     final comparisonColor = difference > 0
           const Color(0xFF34D399)
@@ -756,8 +756,8 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                   Expanded(
                     child: Text(
                       isRunning
-                            'Таймер: ${_formatStopwatch(_timerSeconds)}'
-                          : 'Запиши время упражнения',
+                            '${_tr('Таймер', 'Timer')}: ${_formatStopwatch(_timerSeconds)}'
+                          : _tr('Запиши время упражнения', 'Record exercise time'),
                       style: TextStyle(
                         color: isRunning   _accent : _muted,
                         fontSize: 12,
@@ -769,14 +769,14 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                   ),
                   FilledButton.icon(
                     onPressed: () =>
-                        isRunning   _stopTimer() : _startTimer(exercise),
+                        isRunning ? _stopTimer() : _startTimer(exercise),
                     icon: Icon(
                       isRunning
                             Icons.stop_rounded
                           : Icons.play_arrow_rounded,
                       size: 18,
                     ),
-                    label: Text(isRunning   'Стоп' : 'Таймер'),
+                    label: Text(isRunning ? _tr('Стоп', 'Stop') : _tr('Таймер', 'Timer')),
                   ),
                 ],
               ),
@@ -1016,7 +1016,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          exercise.name,
+                          _exerciseName(exercise),
                           style: TextStyle(
                             color: _text,
                             fontSize: 13,
@@ -1083,7 +1083,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     );
 
     if (amount == null || !amount.isFinite || amount <= 0) {
-      _message('Введи корректное количество.');
+      _message(_tr('Введи корректное количество.', 'Enter a valid amount.'));
       return;
     }
 
@@ -1120,9 +1120,9 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Отменить запись '),
+        title: Text(_tr('Отменить запись?', 'Undo entry?')),
         content: Text(
-          'Удалить последнюю сегодняшнюю запись для упражнения «${exercise.name}» ',
+          '${_tr('Удалить последнюю сегодняшнюю запись для упражнения', 'Delete the latest entry today for')} «${_exerciseName(exercise)}»?',
         ),
         actions: [
           TextButton(
@@ -1149,7 +1149,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Удалить упражнение '),
+        title: Text(_tr('Удалить упражнение?', 'Delete exercise?')),
         content: Text(
           '${_tr('Упражнение', 'Exercise')} «${_exerciseName(exercise)}» ${_tr('и все его записи будут удалены.', 'and all its entries will be deleted.')}',
         ),
@@ -1178,7 +1178,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Удалить запись '),
+        title: Text(_tr('Удалить запись?', 'Delete entry?')),
         content: Text(_tr('Эта запись будет удалена из истории.', 'This entry will be removed from history.')),
         actions: [
           TextButton(
@@ -1247,7 +1247,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Сохранить время '),
+        title: Text(_tr('Сохранить время?', 'Save time?')),
         content: Text(
           '${_tr('Продолжительность', 'Duration')}: ${_formatStopwatch(seconds)}',
         ),
