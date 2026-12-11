@@ -9,7 +9,7 @@ import 'settings_provider.dart';
 class AccentSettingsScreen extends ConsumerWidget {
   const AccentSettingsScreen({super.key});
 
-  static const Map<String, String> _names = {
+  static Map<String, String> _names(BuildContext context) => {
     'violet': tr(context, 'Фиолетовый', 'Violet'),
     'blue': tr(context, 'Синий', 'Blue'),
     'teal': tr(context, 'Бирюзовый', 'Turquoise'),
@@ -124,7 +124,7 @@ class AccentSettingsScreen extends ConsumerWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            _names[accent.id] ?? accent.id,
+                            _names(context)[accent.id] ?? accent.id,
                             style: const TextStyle(
                               fontWeight: FontWeight.w600,
                             ),
