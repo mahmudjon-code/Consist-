@@ -270,7 +270,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
               ),
               const SizedBox(height: 22),
               Text(
-                _isBreak ? tr(context, 'Перерыв', 'Break') : tr(context, 'Фокусировка', 'Focus'),
+                _isBreak ? tr(context, tr(context, 'Перерыв', 'Break'), 'Break') : tr(context, tr(context, 'Фокусировка', 'Focus'), 'Focus'),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 22,
@@ -323,17 +323,17 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                         Text(
                           _isBreak
                               ? (_finished
-                                  ? tr(context, 'Перерыв завершён', 'Break finished')
+                                  ? tr(context, tr(context, 'Перерыв завершён', 'Break finished'), 'Break finished')
                                   : _running
-                                      ? tr(context, 'Время отдыха', 'Break time')
-                                      : tr(context, 'Перерыв на паузе', 'Break paused'))
+                                      ? tr(context, tr(context, 'Время отдыха', 'Break time'), 'Break time')
+                                      : tr(context, tr(context, 'Перерыв на паузе', 'Break paused'), 'Break paused'))
                               : (_finished
-                                  ? tr(context, 'Фокусировка завершена', 'Focus session completed')
+                                  ? tr(context, tr(context, 'Фокусировка завершена', 'Focus session completed'), 'Focus session completed')
                                   : _running
-                                      ? tr(context, 'Идёт фокусировка', 'Focus session in progress')
+                                      ? tr(context, tr(context, 'Идёт фокусировка', 'Focus session in progress'), 'Focus session in progress')
                                       : _elapsed > 0
-                                          ? tr(context, 'Пауза', 'Paused')
-                                          : tr(context, 'Готов к работе', 'Ready to work')),
+                                          ? tr(context, tr(context, 'Пауза', 'Paused'), 'Paused')
+                                          : tr(context, tr(context, 'Готов к работе', 'Ready to work'), 'Ready to work')),
                           style: const TextStyle(
                             color: _muted,
                             fontSize: 13,
@@ -365,7 +365,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                           ? (_remaining == _breakDuration ? null : _reset)
                           : (_elapsed == 0 && !_running ? null : _reset),
                       icon: const Icon(Icons.refresh),
-                      label: const Text(tr(context, 'Сбросить', 'Reset')),
+                      label: const Text(tr(context, tr(context, 'Сбросить', 'Reset'), 'Reset')),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white,
                         side: const BorderSide(color: _surface),
@@ -392,10 +392,10 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                       ),
                       label: Text(
                         _finished
-                            ? (_isBreak ? tr(context, 'К фокусу', 'Back to focus') : tr(context, 'Начать перерыв', 'Start break'))
+                            ? (_isBreak ? tr(context, tr(context, 'К фокусу', 'Back to focus'), 'Back to focus') : tr(context, tr(context, 'Начать перерыв', 'Start break'), 'Start break'))
                             : _running
-                                ? tr(context, 'Пауза', 'Paused')
-                                : tr(context, 'Начать', 'Start'),
+                                ? tr(context, tr(context, 'Пауза', 'Paused'), 'Paused')
+                                : tr(context, tr(context, 'Начать', 'Start'), 'Start'),
                       ),
                       style: FilledButton.styleFrom(
                         backgroundColor: accent,
@@ -416,7 +416,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                   child: FilledButton.icon(
                     onPressed: _stopAlarm,
                     icon: const Icon(Icons.volume_off_rounded),
-                    label: const Text(tr(context, 'Остановить сигнал', 'Stop alarm')),
+                    label: const Text(tr(context, tr(context, 'Остановить сигнал', 'Stop alarm'), 'Stop alarm')),
                     style: FilledButton.styleFrom(
                       backgroundColor: Colors.red.shade700,
                       foregroundColor: Colors.white,
@@ -428,7 +428,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
               TextButton(
                 onPressed: _close,
                 child: const Text(
-                  tr(context, 'Закрыть', 'Close'),
+                  tr(context, tr(context, 'Закрыть', 'Close'), 'Close'),
                   style: TextStyle(color: _muted),
                 ),
               ),
