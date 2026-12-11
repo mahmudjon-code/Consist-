@@ -27,7 +27,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
 
   final TextEditingController _controller = TextEditingController();
 
-  static const int _daysToShow = 14;
+  static const int _daysToShow = 28;
 
   @override
   void initState() {
@@ -448,8 +448,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       children: [
         Text(
           ref.watch(stringsProvider).ru
-              ? 'Последние 14 дней'
-              : 'Last 14 days',
+              ? 'Последние 28 дней · серия не ограничена'
+              : 'Last 28 days · streak has no limit',
           style: theme.textTheme.bodySmall?.copyWith(
             color: scheme.onSurface.withOpacity(0.65),
             fontWeight: FontWeight.w600,
