@@ -10,7 +10,7 @@ class AppDatabase {
 
   static final AppDatabase instance = AppDatabase._();
 
-  static const int schemaVersion = 3;
+  static const int schemaVersion = 4;
 
   Database? _db;
 
@@ -51,6 +51,9 @@ class AppDatabase {
     }
     if (oldVersion < 3) {
       await _createSkillTables(db);
+    }
+    if (oldVersion < 4) {
+      await _createPersonalAchievementTable(db);
     }
   }
 
@@ -237,6 +240,9 @@ class AppDatabase {
       )
     ''');
 
+    // User-curated personal achievements.
+    await _createPersonalAchievementTable(db);
+
     // Achievement records.
     await db.execute('''
       CREATE TABLE IF NOT EXISTS achievements (
@@ -403,6 +409,21 @@ class AppDatabase {
       'position',
       'INTEGER NOT NULL DEFAULT 0',
     );
+  }
+
+  Future<void> _createPersonalAchievementTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS personal_achievements (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        achieved_at TEXT NOT NULL,
+        source_habit_id TEXT,
+        source_streak INTEGER NOT NULL DEFAULT 0,
+        category TEXT NOT NULL DEFAULT 'personal'
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_personal_achievements_date ON personal_achievements(achieved_at)');
   }
 
   Future<void> _ensureColumn(
