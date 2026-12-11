@@ -88,7 +88,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
-      _message('Не удалось загрузить привычки: $e');
+      _message(tr(context, 'Не удалось загрузить привычки: $e', 'Could not load habits: $e'));
     }
   }
 
@@ -125,7 +125,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         }
       });
     } catch (e) {
-      _message('Не удалось обновить привычку: $e');
+      _message(tr(context, 'Не удалось обновить привычку: $e', 'Could not update habit: $e'));
     }
   }
 
@@ -135,7 +135,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     final name = _controller.text.trim();
 
     if (name.isEmpty) {
-      _message('Введи название привычки.');
+      _message(tr(context, 'Введи название привычки.', 'Enter a habit name.'));
       return;
     }
 
@@ -162,7 +162,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       notifyAppDataChanged();
       await _load();
     } catch (e) {
-      _message('Не удалось добавить привычку: $e');
+      _message(tr(context, 'Не удалось добавить привычку: $e', 'Could not add habit: $e'));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -176,7 +176,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       builder: (dialogContext) => AlertDialog(
         title: Text(
           ref.read(stringsProvider).ru
-              ? 'Изменить привычку'
+              ? tr(context, 'Изменить привычку', 'Edit habit')
               : 'Edit habit',
         ),
         content: TextField(
@@ -186,7 +186,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
           maxLength: 60,
           decoration: InputDecoration(
             hintText: ref.read(stringsProvider).ru
-                ? 'Название привычки'
+                ? tr(context, 'Название привычки', 'Habit name')
                 : 'Habit name',
             border: const OutlineInputBorder(),
           ),
@@ -200,7 +200,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: Text(
-              ref.read(stringsProvider).ru ? 'Отмена' : 'Cancel',
+              ref.read(stringsProvider).ru ? tr(context, 'Отмена', 'Cancel') : 'Cancel',
             ),
           ),
           FilledButton(
@@ -211,7 +211,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
               }
             },
             child: Text(
-              ref.read(stringsProvider).ru ? 'Сохранить' : 'Save',
+              ref.read(stringsProvider).ru ? tr(context, 'Сохранить', 'Save') : 'Save',
             ),
           ),
         ],
@@ -237,7 +237,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       notifyAppDataChanged();
       await _load();
     } catch (e) {
-      _message('Не удалось изменить привычку: $e');
+      _message(tr(context, 'Не удалось изменить привычку: $e', 'Could not edit habit: $e'));
     }
   }
 
@@ -247,20 +247,20 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(s.ru ? 'Удалить привычку?' : 'Delete habit?'),
+        title: Text(s.ru ? tr(context, 'Удалить привычку?', 'Delete habit?') : 'Delete habit?'),
         content: Text(
           s.ru
-              ? '«$name» будет удалена вместе с историей.'
+              ? tr(context, '«$name» будет удалена вместе с историей.', '“$name” and its history will be deleted.')
               : '"$name" and its history will be deleted.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text(s.ru ? 'Отмена' : 'Cancel'),
+            child: Text(s.ru ? tr(context, 'Отмена', 'Cancel') : 'Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(s.ru ? 'Удалить' : 'Delete'),
+            child: Text(s.ru ? tr(context, 'Удалить', 'Delete') : 'Delete'),
           ),
         ],
       ),
@@ -280,7 +280,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       notifyAppDataChanged();
       await _load();
     } catch (e) {
-      _message('Не удалось удалить привычку: $e');
+      _message(tr(context, 'Не удалось удалить привычку: $e', 'Could not delete habit: $e'));
     }
   }
 
@@ -345,15 +345,15 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(ru ? 'Добавить в достижения?' : 'Add to achievements?'),
+        title: Text(ru ? tr(context, 'Добавить в достижения?', 'Add to achievements?') : 'Add to achievements?'),
         content: Text(ru
-          ? 'Ты поддерживал привычку «$name» $best дней подряд. Сохранить это как личное достижение в профиле?'
+          ? tr(context, 'Ты поддерживал привычку «$name» $best дней подряд. Сохранить это как личное достижение в профиле?', 'You maintained “$name” for $best consecutive days. Save this as a personal achievement in your profile?')
           : 'You kept “$name” for $best consecutive days. Save this as a personal achievement in your profile?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(ru ? 'Пока нет' : 'Not now')),
+            child: Text(ru ? tr(context, 'Пока нет', 'Not now') : 'Not now')),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(ru ? 'Да, добавить' : 'Yes, add')),
+            child: Text(ru ? tr(context, 'Да, добавить', 'Yes, add') : 'Yes, add')),
         ],
       ),
     );
@@ -362,9 +362,9 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       final db = await AppDatabase.instance.database;
       await db.insert('personal_achievements', {
         'id': DateTime.now().microsecondsSinceEpoch.toString(),
-        'title': ru ? 'Сформировал привычку: $name' : 'Built a habit: $name',
+        'title': ru ? tr(context, 'Сформировал привычку: $name', 'Built a habit: $name') : 'Built a habit: $name',
         'description': ru
-          ? 'Поддерживал эту привычку $best дней подряд.'
+          ? tr(context, 'Поддерживал эту привычку $best дней подряд.', 'Maintained this habit for $best consecutive days.')
           : 'Maintained this habit for $best consecutive days.',
         'achieved_at': DateTime.now().toIso8601String(),
         'source_habit_id': id,
@@ -374,9 +374,9 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       if (!mounted) return;
       setState(() => _promotedHabitIds.add(id));
       notifyAppDataChanged();
-      _message(ru ? 'Достижение добавлено в профиль.' : 'Achievement added to your profile.');
+      _message(ru ? tr(context, 'Достижение добавлено в профиль.', 'Achievement added to profile.') : 'Achievement added to your profile.');
     } catch (e) {
-      _message(ru ? 'Не удалось сохранить достижение: $e' : 'Could not save achievement: $e');
+      _message(ru ? tr(context, 'Не удалось сохранить достижение: $e', 'Could not save achievement: $e') : 'Could not save achievement: $e');
     }
   }
 
@@ -395,8 +395,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
           Icon(Icons.flag_rounded, color: accent, size: 17),
           const SizedBox(width: 7),
           Expanded(child: Text(
-            current == 0 ? (ru ? 'Начни серию сегодня' : 'Start your streak today')
-                : (ru ? 'Серия продолжается — $current дней' : 'Your streak continues — $current days'),
+            current == 0 ? (ru ? tr(context, 'Начни серию сегодня', 'Start your streak today') : 'Start your streak today')
+                : (ru ? tr(context, 'Серия продолжается — $current дней', 'Streak continues — $current days') : 'Your streak continues — $current days'),
             style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
           )),
           if (current >= 14) Icon(Icons.workspace_premium_rounded, color: accent, size: 18),
@@ -408,8 +408,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         const SizedBox(height: 6),
         Text(
           current >= 365
-              ? (ru ? 'Годовая серия! Следующая цель: $next дней' : 'One-year streak! Next goal: $next days')
-              : (ru ? 'Следующая отметка: $next дней · рекорд: $best' : 'Next milestone: $next days · best: $best'),
+              ? (ru ? tr(context, 'Годовая серия! Следующая цель: $next дней', 'One-year streak! Next goal: $next days') : 'One-year streak! Next goal: $next days')
+              : (ru ? tr(context, 'Следующая отметка: $next дней · рекорд: $best', 'Next milestone: $next days · best: $best') : 'Next milestone: $next days · best: $best'),
           style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurface.withOpacity(0.65)),
         ),
       ]),
@@ -449,7 +449,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                s.ru ? 'Прогресс сегодня' : 'Today progress',
+                s.ru ? tr(context, 'Прогресс сегодня', 'Today\'s progress') : 'Today progress',
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -476,7 +476,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
           const SizedBox(height: 10),
           Text(
             s.ru
-                ? '$completed из $total привычек выполнено'
+                ? tr(context, '$completed из $total привычек выполнено', '$completed of $total habits completed')
                 : '$completed of $total habits completed',
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurface.withOpacity(0.65),
@@ -497,7 +497,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       children: [
         Text(
           ref.watch(stringsProvider).ru
-              ? 'Последние 28 дней · серия не ограничена'
+              ? tr(context, 'Последние 28 дней · серия не ограничена', 'Last 28 days · unlimited streak')
               : 'Last 28 days · streak has no limit',
           style: theme.textTheme.bodySmall?.copyWith(
             color: scheme.onSurface.withOpacity(0.65),
@@ -591,7 +591,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
           const SizedBox(height: 6),
           Text(
             s.ru
-                ? 'То, что ты повторяешь каждый день. Отмечай выполнение.'
+                ? tr(context, 'То, что ты повторяешь каждый день. Отмечай выполнение.', 'Things you repeat every day. Track your completion.')
                 : 'Things you repeat every day. Tick them once a day.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: scheme.onSurface.withOpacity(0.6),
@@ -600,8 +600,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
           const SizedBox(height: 18),
           SegmentedButton<int>(
             segments: [
-              ButtonSegment(value: 0, icon: const Icon(Icons.repeat_rounded), label: Text(s.ru ? 'Привычки' : 'Habits')),
-              ButtonSegment(value: 1, icon: const Icon(Icons.auto_awesome_rounded), label: Text(s.ru ? 'Навыки' : 'Skills')),
+              ButtonSegment(value: 0, icon: const Icon(Icons.repeat_rounded), label: Text(s.ru ? tr(context, 'Привычки', 'Habits') : 'Habits')),
+              ButtonSegment(value: 1, icon: const Icon(Icons.auto_awesome_rounded), label: Text(s.ru ? tr(context, 'Навыки', 'Skills') : 'Skills')),
             ],
             selected: {_selectedView},
             onSelectionChanged: (selection) => setState(() => _selectedView = selection.first),
@@ -631,7 +631,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                   Icon(Icons.repeat, size: 36, color: accent),
                   const SizedBox(height: 12),
                   Text(
-                    s.ru ? 'Пока нет привычек' : 'No habits yet',
+                    s.ru ? tr(context, 'Пока нет привычек', 'No habits yet') : 'No habits yet',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -639,7 +639,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                   const SizedBox(height: 5),
                   Text(
                     s.ru
-                        ? 'Добавь первую привычку ниже.'
+                        ? tr(context, 'Добавь первую привычку ниже.', 'Add your first habit below.')
                         : 'Add your first habit below.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurface.withOpacity(0.6),
@@ -690,7 +690,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                           ),
                         ),
                         IconButton(
-                          tooltip: s.ru ? 'Изменить' : 'Edit',
+                          tooltip: s.ru ? tr(context, 'Изменить', 'Edit') : 'Edit',
                           onPressed: () => _editHabit(id, name),
                           icon: Icon(
                             Icons.edit_outlined,
@@ -698,7 +698,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                           ),
                         ),
                         IconButton(
-                          tooltip: s.ru ? 'Удалить' : 'Delete',
+                          tooltip: s.ru ? tr(context, 'Удалить', 'Delete') : 'Delete',
                           onPressed: () => _deleteHabit(id, name),
                           icon: Icon(
                             Icons.delete_outline,
@@ -720,14 +720,14 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                       SizedBox(width: double.infinity, child: OutlinedButton.icon(
                         onPressed: () => _promoteHabit(id, name, best),
                         icon: const Icon(Icons.workspace_premium_outlined),
-                        label: Text(s.ru ? '22 дня: добавить в достижения профиля' : '22 days: add to profile achievements'),
+                        label: Text(s.ru ? tr(context, '22 дня: добавить в достижения профиля', '22 days: add to profile achievements') : '22 days: add to profile achievements'),
                       )),
                     ] else if (_promotedHabitIds.contains(id)) ...[
                       const SizedBox(height: 8),
                       Row(children: [
                         Icon(Icons.verified_rounded, color: accent, size: 16),
                         const SizedBox(width: 6),
-                        Text(s.ru ? 'Сохранено в личных достижениях' : 'Saved to personal achievements',
+                        Text(s.ru ? tr(context, 'Сохранено в личных достижениях', 'Saved to personal achievements') : 'Saved to personal achievements',
                           style: theme.textTheme.labelSmall?.copyWith(color: accent, fontWeight: FontWeight.w700)),
                       ]),
                     ],
@@ -774,7 +774,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  s.ru ? 'Новая привычка' : 'New habit',
+                  s.ru ? tr(context, 'Новая привычка', 'New habit') : 'New habit',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -787,7 +787,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                   onSubmitted: (_) => _addHabit(),
                   decoration: InputDecoration(
                     hintText: s.ru
-                        ? 'Например, читать каждый день'
+                        ? tr(context, 'Например, читать каждый день', 'For example, read every day')
                         : 'For example, read every day',
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(13),
@@ -805,7 +805,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                     onPressed: _saving ? null : _addHabit,
                     icon: const Icon(Icons.add),
                     label: Text(
-                      s.ru ? 'Добавить привычку' : 'Add habit',
+                      s.ru ? tr(context, 'Добавить привычку', 'Add habit') : 'Add habit',
                     ),
                   ),
                 ),
