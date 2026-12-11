@@ -338,7 +338,7 @@ class _GrowthExtraSectionsState
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Запись за ${_key(widget.selectedDate)}',
+                    tr(context, 'Запись за ${_key(widget.selectedDate)}', 'Entry for ${_key(widget.selectedDate)}'),
                     style: TextStyle(
                       color: text,
                       fontSize: 18,
@@ -598,7 +598,7 @@ class _GrowthExtraSectionsState
                 tr(context, 'Сон', 'Sleep'),
                 _day['sleep_minutes'] == null
                     ? tr(context, 'Нет записи', 'No entry')
-                    : '${((_day['sleep_minutes'] as num) / 60).toStringAsFixed(1)} ч',
+                    : '${((_day['sleep_minutes'] as num) / 60).toStringAsFixed(1)} h',
               ),
               _infoRow(
                 Icons.mood_outlined,
