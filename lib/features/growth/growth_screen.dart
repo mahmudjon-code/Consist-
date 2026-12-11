@@ -1758,7 +1758,7 @@ class _GrowthTrendPainter extends CustomPainter {
 
     final maxValue = values.fold<double>(
       0,
-      (current, value) => math.max(current, value),
+      (current, value) => math.max(current, value).toDouble(),
     );
 
     final points = <Offset>[];
