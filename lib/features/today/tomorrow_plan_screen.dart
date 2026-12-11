@@ -23,7 +23,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
   static const _categories = [
     'Без категории',
     'Учёба',
-    tr(context, 'Спорт', 'Sport'),
+    'Спорт',
     'Работа',
     'Здоровье',
     'Другое',
@@ -89,7 +89,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   Text(
-                    _dateLabel(),
+                    _dateLabel(context),
                     style: theme.textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -171,8 +171,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
           padding: const EdgeInsets.only(top: 6),
           child: Text(
             '${categoryLabel(context, task.category)} · '
-            '${difficultyLabel(context, task.difficulty)} · '
-            tr(context, '${task.minutes} мин', '${task.minutes} min'),
+            '${difficultyLabel(context, task.difficulty)} · ${task.minutes} min',
             style: TextStyle(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -186,7 +185,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
               _deleteTask(task);
             }
           },
-          itemBuilder: (context) => const [
+          itemBuilder: (context) => [
             PopupMenuItem(
               value: 'edit',
               child: Text(tr(context, 'Редактировать', 'Edit')),
@@ -220,8 +219,8 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
               shrinkWrap: true,
               padding: const EdgeInsets.all(16),
               children: [
-                const Padding(
-                  padding: EdgeInsets.all(12),
+                Padding(
+                  padding: const EdgeInsets.all(12),
                   child: Text(
                     tr(context, 'Выбери быструю задачу', 'Choose a quick task'),
                     style: TextStyle(
