@@ -34,6 +34,7 @@ class AccentSettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(stringsProvider);
     final settings = ref.watch(settingsProvider).valueOrNull;
     final scheme = Theme.of(context).colorScheme;
 
