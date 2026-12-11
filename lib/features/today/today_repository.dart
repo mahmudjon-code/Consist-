@@ -418,7 +418,8 @@ class TodayRepository {
 
   Future<void> saveBedtimeForTomorrow(String bedtime) async {
     final db = await AppDatabase.instance.database;
-    final date = tomorrowKey();
+    final now = DateTime.now();
+    final date = now.hour < 12 ? todayKey() : tomorrowKey();
 
     await _ensureDay(db, date);
 
