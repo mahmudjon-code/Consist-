@@ -193,6 +193,13 @@ class _SkillsSectionState extends ConsumerState<SkillsSection> {
       if(_skills.isEmpty) _empty(context,_ru?tr(context, 'Пока нет навыков', 'No skills yet'):'No skills yet',_ru?tr(context, 'Добавь навык из подборки ниже.', 'Add a skill from the suggestions below.'):'Add a skill from the suggestions below.')
       else ..._skills.map((skill){
         final logs=_logs[skill['id']]??[];
+        final suggested = _suggestions.where((item) => item['id'] == skill['id']).firstOrNull;
+        final displayName = suggested == null
+            ? skill['name'] as String
+            : (_ru ? suggested['name']! : suggested['en']!);
+        final displayDescription = suggested == null
+            ? skill['description'] as String
+            : (_ru ? suggested['desc']! : suggested['descEn']!);
         final days=logs.map((e)=>e['date']).toSet().length;
         final minutes=_minutes(logs);
         final stage=minutes>=600?4:minutes>=300?3:minutes>=120?2:minutes>=30?1:0;
@@ -203,10 +210,10 @@ class _SkillsSectionState extends ConsumerState<SkillsSection> {
         final stageEn=['First steps','Foundation','Consistency','Deeper practice','Long-term practice'];
         return Container(margin:const EdgeInsets.only(bottom:9),padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:scheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(15),border:Border.all(color:scheme.outlineVariant)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Row(children:[
-            Expanded(child:Text(skill['name'] as String,style:theme.textTheme.titleSmall?.copyWith(fontWeight:FontWeight.w800))),
+            Expanded(child:Text(displayName,style:theme.textTheme.titleSmall?.copyWith(fontWeight:FontWeight.w800))),
             IconButton(onPressed:()=>_remove(skill),tooltip:_ru?tr(context, 'Убрать', 'Remove'):'Remove',icon:const Icon(Icons.close_rounded)),
           ]),
-          if((skill['description'] as String).isNotEmpty) Text(skill['description'] as String,style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurface.withOpacity(.65))),
+          if(displayDescription.isNotEmpty) Text(displayDescription,style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurface.withOpacity(.65))),
           const SizedBox(height:8),
           Wrap(spacing:12,runSpacing:5,children:[
             _mini(context,Icons.local_fire_department_outlined,_ru?_streak(logs).toString()+tr(context, ' дн. подряд', ' days in a row'):_streak(logs).toString()+' day streak'),
