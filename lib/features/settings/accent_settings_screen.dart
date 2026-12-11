@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import '../../core/strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
@@ -9,26 +10,26 @@ class AccentSettingsScreen extends ConsumerWidget {
   const AccentSettingsScreen({super.key});
 
   static const Map<String, String> _names = {
-    'violet': 'Фиолетовый',
-    'blue': 'Синий',
-    'teal': 'Бирюзовый',
-    'mint': 'Мятный',
-    'lime': 'Лаймовый',
-    'cyan': 'Голубой',
-    'gold': 'Золотой',
-    'orange': 'Оранжевый',
-    'rose': 'Розовый',
-    'coral': 'Коралловый',
-        'malachite': 'Малахитовый',
-    'carmine': 'Кармин',
-    'periwinkle': 'Барвинок',
-    'emerald': 'Изумрудный',
-    'indigo': 'Индиго',
-    'saffron': 'Шафрановый',
-    'magenta': 'Маджента',
-    'terracotta': 'Терракотовый',
-    'burgundy': 'Бургундия',
-    'slate': 'Сланцевый',
+    'violet': tr(context, 'Фиолетовый', 'Violet'),
+    'blue': tr(context, 'Синий', 'Blue'),
+    'teal': tr(context, 'Бирюзовый', 'Turquoise'),
+    'mint': tr(context, 'Мятный', 'Mint'),
+    'lime': tr(context, 'Лаймовый', 'Lime'),
+    'cyan': tr(context, 'Голубой', 'Light blue'),
+    'gold': tr(context, 'Золотой', 'Gold'),
+    'orange': tr(context, 'Оранжевый', 'Orange'),
+    'rose': tr(context, 'Розовый', 'Pink'),
+    'coral': tr(context, 'Коралловый', 'Coral'),
+        'malachite': tr(context, 'Малахитовый', 'Malachite'),
+    'carmine': tr(context, 'Кармин', 'Carmine'),
+    'periwinkle': tr(context, 'Барвинок', 'Periwinkle'),
+    'emerald': tr(context, 'Изумрудный', 'Emerald'),
+    'indigo': tr(context, 'Индиго', 'Indigo'),
+    'saffron': tr(context, 'Шафрановый', 'Saffron'),
+    'magenta': tr(context, 'Маджента', 'Magenta'),
+    'terracotta': tr(context, 'Терракотовый', 'Terracotta'),
+    'burgundy': tr(context, 'Бургундия', 'Burgundy'),
+    'slate': tr(context, 'Сланцевый', 'Slate'),
   };
 
   @override
@@ -44,18 +45,18 @@ class AccentSettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Акцентный цвет'),
+        title: const Text(tr(context, 'Акцентный цвет', 'Accent color')),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            'Выбери цвет интерфейса',
+            tr(context, 'Выбери цвет интерфейса', 'Choose an interface color'),
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 6),
           Text(
-            'Цвет будет применён ко всему приложению.',
+            tr(context, 'Цвет будет применён ко всему приложению.', 'This color will be applied throughout the app.'),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: scheme.onSurface.withOpacity(0.6),
                 ),
