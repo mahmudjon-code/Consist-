@@ -56,14 +56,14 @@ class TodayScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              tr(context, 'Не удалось загрузить данные', 'Could not load data'),
+              tr(context, tr(context, 'Не удалось загрузить данные', 'Could not load data'), 'Could not load data'),
               style: TextStyle(color: _mainText(context)),
             ),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: () =>
                   ref.read(todayProvider.notifier).refresh(),
-              child: Text(tr(context, 'Повторить', 'Retry')),
+              child: Text(tr(context, tr(context, 'Повторить', 'Retry'), 'Retry')),
             ),
           ],
         ),
@@ -93,7 +93,7 @@ class TodayScreen extends ConsumerWidget {
             children: [
               const SizedBox(height: 4),
               Text(
-                tr(context, 'Сегодня', 'Today'),
+                tr(context, tr(context, 'Сегодня', 'Today'), 'Today'),
                 style: TextStyle(
                   color: _mainText(context),
                   fontSize: 28,
@@ -121,7 +121,7 @@ class TodayScreen extends ConsumerWidget {
                     );
                   },
                   icon: const Icon(Icons.event_available_outlined),
-                  label: const Text(tr(context, 'План на завтра', 'Plan for tomorrow')),
+                  label: const Text(tr(context, tr(context, 'План на завтра', 'Plan for tomorrow'), 'Plan for tomorrow')),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
@@ -143,7 +143,7 @@ class TodayScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                '${data.doneCount} выполнено · осталось ${data.remainingCount}',
+                tr(context, '${data.doneCount} выполнено · осталось ${data.remainingCount}', '${data.doneCount} completed · ${data.remainingCount} remaining'),
                 style: TextStyle(
                   color: _muted(context),
                   fontSize: 13,
@@ -161,7 +161,7 @@ class TodayScreen extends ConsumerWidget {
                   ),
                   const SizedBox(width: 7),
                   Text(
-                    'Серия: ${data.streak} ${_streakWord(data.streak)}',
+                    tr(context, 'Серия: ${data.streak} ${_streakWord(data.streak)}', 'Streak: ${data.streak} ${_streakWord(data.streak)}'),
                     style: TextStyle(
                       color: _green,
                       fontSize: 15,
@@ -188,7 +188,7 @@ class TodayScreen extends ConsumerWidget {
 
               const SizedBox(height: 36),
               Text(
-                tr(context, 'Задачи', 'Tasks'),
+                tr(context, tr(context, 'Задачи', 'Tasks'), 'Tasks'),
                 style: TextStyle(
                   color: _mainText(context),
                   fontSize: 18,
@@ -197,7 +197,7 @@ class TodayScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                'Свайп влево удаляет, вправо переносит на завтра.',
+                tr(context, 'Свайп влево удаляет, вправо переносит на завтра.', 'Swipe left to delete, right to move to tomorrow.'),
                 style: TextStyle(
                   color: _muted(context),
                   fontSize: 13,
@@ -210,7 +210,7 @@ class TodayScreen extends ConsumerWidget {
                 _taskList(context, ref, notifier, data),
               const SizedBox(height: 28),
               Text(
-                'Сон',
+                tr(context, 'Сон', 'Sleep'),
                 style: TextStyle(
                   color: _mainText(context),
                   fontSize: 18,
@@ -221,7 +221,7 @@ class TodayScreen extends ConsumerWidget {
               _sleepCard(context, notifier, data),
               const SizedBox(height: 28),
               Text(
-                'Итоги дня',
+                tr(context, 'Итоги дня', 'Day summary'),
                 style: TextStyle(
                   color: _mainText(context),
                   fontSize: 18,
@@ -484,7 +484,7 @@ class TodayScreen extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             Text(
-              tr(context, 'Удалить', 'Delete'),
+              tr(context, tr(context, 'Удалить', 'Delete'), 'Delete'),
               style: TextStyle(color: Colors.red),
             ),
             SizedBox(width: 8),
@@ -523,7 +523,7 @@ class TodayScreen extends ConsumerWidget {
           builder: (dialogContext) => AlertDialog(
             backgroundColor: _card(context),
             title: Text(
-              tr(context, 'Удалить задачу?', 'Delete task?'),
+              tr(context, tr(context, 'Удалить задачу?', 'Delete task?'), 'Delete task?'),
               style: TextStyle(color: _mainText(context)),
             ),
             content: Text(
@@ -534,12 +534,12 @@ class TodayScreen extends ConsumerWidget {
               TextButton(
                 onPressed: () =>
                     Navigator.pop(dialogContext, false),
-                child: Text(tr(context, 'Отмена', 'Cancel')),
+                child: Text(tr(context, tr(context, 'Отмена', 'Cancel'), 'Cancel')),
               ),
               FilledButton(
                 onPressed: () =>
                     Navigator.pop(dialogContext, true),
-                child: Text(tr(context, 'Удалить', 'Delete')),
+                child: Text(tr(context, tr(context, 'Удалить', 'Delete'), 'Delete')),
               ),
             ],
           ),
@@ -1012,7 +1012,7 @@ class TodayScreen extends ConsumerWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              tr(context, 'Новая задача', 'New task'),
+                              tr(context, tr(context, 'Новая задача', 'New task'), 'New task'),
                               style: TextStyle(
                                 color: _mainText(context),
                                 fontSize: 22,
@@ -1041,7 +1041,7 @@ class TodayScreen extends ConsumerWidget {
                       const SizedBox(height: 10),
                       if (quickTasks.isEmpty)
                         Text(
-                          tr(context, 'Список быстрых задач пуст.', 'The quick task list is empty.'),
+                          tr(context, tr(context, 'Список быстрых задач пуст.', 'The quick task list is empty.'), 'The quick task list is empty.'),
                           style: TextStyle(
                             color: _muted(context),
                           ),
@@ -1093,7 +1093,7 @@ class TodayScreen extends ConsumerWidget {
                           fontSize: 17,
                         ),
                         decoration: InputDecoration(
-                          hintText: tr(context, 'Название задачи', 'Task name'),
+                          hintText: tr(context, tr(context, 'Название задачи', 'Task name'), 'Task name'),
                           hintStyle: TextStyle(
                             color: _muted(context),
                           ),
@@ -1277,7 +1277,7 @@ class TodayScreen extends ConsumerWidget {
           final accent = Theme.of(dialogContext).colorScheme.primary;
           return AlertDialog(
             backgroundColor: _card(context),
-            title: Text('Итоги дня', style: TextStyle(color: _mainText(context))),
+            title: Text(tr(context, 'Итоги дня', 'Day summary'), style: TextStyle(color: _mainText(context))),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1314,11 +1314,11 @@ class TodayScreen extends ConsumerWidget {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text(tr(context, 'Отмена', 'Cancel')),
+                child: const Text(tr(context, tr(context, 'Отмена', 'Cancel'), 'Cancel')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text(tr(context, 'Сохранить', 'Save')),
+                child: const Text(tr(context, tr(context, 'Сохранить', 'Save'), 'Save')),
               ),
             ],
           );
@@ -1416,7 +1416,7 @@ class TodayScreen extends ConsumerWidget {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: _card(context),
         title: Text(
-          tr(context, 'Удалить задачу?', 'Delete task?'),
+          tr(context, tr(context, 'Удалить задачу?', 'Delete task?'), 'Delete task?'),
           style: TextStyle(color: _mainText(context)),
         ),
         content: Text(
@@ -1427,12 +1427,12 @@ class TodayScreen extends ConsumerWidget {
           TextButton(
             onPressed: () =>
                 Navigator.pop(dialogContext, false),
-            child: Text(tr(context, 'Отмена', 'Cancel')),
+            child: Text(tr(context, tr(context, 'Отмена', 'Cancel'), 'Cancel')),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.pop(dialogContext, true),
-            child: Text(tr(context, 'Удалить', 'Delete')),
+            child: Text(tr(context, tr(context, 'Удалить', 'Delete'), 'Delete')),
           ),
         ],
       ),
