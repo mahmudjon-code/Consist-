@@ -46,17 +46,17 @@ class SettingsScreen extends ConsumerWidget {
             ),
             title: Text(s.accent),
             subtitle: Text({
-              'violet': 'Фиолетовый',
-              'blue': 'Синий',
-              'teal': 'Бирюзовый',
-              'mint': 'Мятный',
-              'lime': 'Лаймовый',
-              'cyan': 'Голубой',
-              'gold': 'Золотой',
-              'orange': 'Оранжевый',
-              'rose': 'Розовый',
-              'coral': 'Коралловый',
-            }[settings.accent] ?? 'Фиолетовый'),
+              'violet': tr(context, 'Фиолетовый', 'Violet'),
+              'blue': tr(context, 'Синий', 'Blue'),
+              'teal': tr(context, 'Бирюзовый', 'Turquoise'),
+              'mint': tr(context, 'Мятный', 'Mint'),
+              'lime': tr(context, 'Лаймовый', 'Lime'),
+              'cyan': tr(context, 'Голубой', 'Light blue'),
+              'gold': tr(context, 'Золотой', 'Gold'),
+              'orange': tr(context, 'Оранжевый', 'Orange'),
+              'rose': tr(context, 'Розовый', 'Pink'),
+              'coral': tr(context, 'Коралловый', 'Coral'),
+            }[settings.accent] ?? tr(context, 'Фиолетовый', 'Violet')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
               Navigator.of(context).push(
@@ -118,14 +118,14 @@ class SettingsScreen extends ConsumerWidget {
           ),
 
           const SizedBox(height: 32),
-          _sectionTitle(context, 'Быстрые задачи'),
+          _sectionTitle(context, tr(context, 'Быстрые задачи', 'Quick tasks')),
           const SizedBox(height: 8),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.bolt_outlined),
-            title: const Text('Управление быстрыми задачами'),
+            title: const Text(tr(context, 'Управление быстрыми задачами', 'Manage quick tasks')),
             subtitle: const Text(
-              'Добавление, редактирование и сортировка',
+              tr(context, 'Добавление, редактирование и сортировка', 'Add, edit and reorder tasks'),
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
@@ -138,12 +138,12 @@ class SettingsScreen extends ConsumerWidget {
           ),
 
           const SizedBox(height: 24),
-          _sectionTitle(context, 'Фокусировка'),
+          _sectionTitle(context, tr(context, 'Фокусировка', 'Focus')),
           const SizedBox(height: 8),
           _durationTile(
             context: context,
-            title: 'Рабочий интервал',
-            subtitle: 'Продолжительность одной сессии',
+            title: tr(context, 'Рабочий интервал', 'Work interval'),
+            subtitle: tr(context, 'Продолжительность одной сессии', 'Duration of one session'),
             value: settings.focusWorkMinutes,
             options: const [15, 20, 25, 30, 45, 50, 60, 90],
             onChanged: notifier.setFocusWorkMinutes,
@@ -151,34 +151,34 @@ class SettingsScreen extends ConsumerWidget {
           const Divider(height: 1),
           _durationTile(
             context: context,
-            title: 'Перерыв',
-            subtitle: 'Продолжительность отдыха',
+            title: tr(context, 'Перерыв', 'Break'),
+            subtitle: tr(context, 'Продолжительность отдыха', 'Break duration'),
             value: settings.focusBreakMinutes,
             options: const [5, 10, 15, 20, 25, 30],
             onChanged: notifier.setFocusBreakMinutes,
           ),
 
           const SizedBox(height: 32),
-          _sectionTitle(context, 'Планирование'),
+          _sectionTitle(context, tr(context, 'Планирование', 'Planning')),
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Автоматический перенос задач'),
+            title: const Text(tr(context, 'Автоматический перенос задач', 'Automatically carry over tasks')),
             subtitle: const Text(
-              'Переносить незавершённые задачи на следующий день',
+              tr(context, 'Переносить незавершённые задачи на следующий день', 'Move unfinished tasks to the next day'),
             ),
             value: settings.autoCarryTasks,
             onChanged: notifier.setAutoCarryTasks,
           ),
 
           const SizedBox(height: 32),
-          _sectionTitle(context, 'Уведомления'),
+          _sectionTitle(context, tr(context, 'Уведомления', 'Notifications')),
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Ежедневное напоминание'),
+            title: const Text(tr(context, 'Ежедневное напоминание', 'Daily reminder')),
             subtitle: const Text(
-              'Напоминать проверить планы и задачи',
+              tr(context, 'Напоминать проверить планы и задачи', 'Remind me to review plans and tasks'),
             ),
             value: settings.notificationsEnabled,
             onChanged: (enabled) async {
@@ -190,7 +190,7 @@ class SettingsScreen extends ConsumerWidget {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text(
-                    'Разреши уведомления для Consist в настройках Android.',
+                    tr(context, 'Разреши уведомления для Consist в настройках Android.', 'Allow notifications for Consist in Android settings.'),
                   ),
                 ),
               );
@@ -200,7 +200,7 @@ class SettingsScreen extends ConsumerWidget {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.access_time),
-            title: const Text('Время напоминания'),
+            title: const Text(tr(context, 'Время напоминания', 'Reminder time')),
             subtitle: Text(
               TimeOfDay(
                 hour: settings.notificationHour,
@@ -229,7 +229,7 @@ class SettingsScreen extends ConsumerWidget {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text(
-                    'Не удалось включить напоминание. Проверь разрешения Android.',
+                    tr(context, 'Не удалось включить напоминание. Проверь разрешения Android.', 'Could not enable reminders. Check Android permissions.'),
                   ),
                 ),
               );
@@ -237,21 +237,21 @@ class SettingsScreen extends ConsumerWidget {
           ),
 
           const SizedBox(height: 32),
-          _sectionTitle(context, 'Данные'),
+          _sectionTitle(context, tr(context, 'Данные', 'Data')),
           const SizedBox(height: 8),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.backup_outlined),
-            title: const Text('Создать резервную копию'),
-            subtitle: const Text('Сохранить все данные Consist в JSON-файл'),
+            title: const Text(tr(context, 'Создать резервную копию', 'Create backup')),
+            subtitle: const Text(tr(context, 'Сохранить все данные Consist в JSON-файл', 'Save all Consist data to a JSON file')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _createBackup(context),
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.restore_outlined),
-            title: const Text('Восстановить данные'),
-            subtitle: const Text('Загрузить данные из резервной копии'),
+            title: const Text(tr(context, 'Восстановить данные', 'Restore data')),
+            subtitle: const Text(tr(context, 'Загрузить данные из резервной копии', 'Load data from a backup')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _restoreBackup(context, ref),
           ),
@@ -277,7 +277,7 @@ class SettingsScreen extends ConsumerWidget {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Резервная копия успешно сохранена.'),
+          content: Text(tr(context, 'Резервная копия успешно сохранена.', 'Backup saved successfully.')),
         ),
       );
     } catch (error) {
@@ -285,7 +285,7 @@ class SettingsScreen extends ConsumerWidget {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Ошибка создания копии: $error'),
+          content: Text(tr(context, 'Ошибка создания копии: $error', 'Backup creation error: $error')),
         ),
       );
     }
@@ -298,21 +298,21 @@ class SettingsScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Восстановить данные?'),
+        title: const Text(tr(context, 'Восстановить данные?', 'Restore data?')),
         content: const Text(
-          'Текущие данные приложения будут заменены '
-          'данными из выбранной резервной копии. '
-          'Перед продолжением убедись, что у тебя есть '
-          'актуальная резервная копия.',
+          tr(context, 'Текущие данные приложения будут заменены ', 'Current app data will be replaced ')
+          tr(context, 'данными из выбранной резервной копии. ', 'with data from the selected backup. ')
+          tr(context, 'Перед продолжением убедись, что у тебя есть ', 'Before continuing, make sure you have ')
+          tr(context, 'актуальная резервная копия.', 'a recent backup.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Отмена'),
+            child: const Text(tr(context, 'Отмена', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Продолжить'),
+            child: const Text(tr(context, 'Продолжить', 'Continue')),
           ),
         ],
       ),
@@ -334,7 +334,7 @@ class SettingsScreen extends ConsumerWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Данные восстановлены. Все разделы обновлены.',
+            tr(context, 'Данные восстановлены. Все разделы обновлены.', 'Data restored. All sections have been refreshed.'),
           ),
         ),
       );
@@ -343,7 +343,7 @@ class SettingsScreen extends ConsumerWidget {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Ошибка восстановления: $error'),
+          content: Text(tr(context, 'Ошибка восстановления: $error', 'Restore error: $error')),
         ),
       );
     }
