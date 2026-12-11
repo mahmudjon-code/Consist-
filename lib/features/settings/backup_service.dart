@@ -131,11 +131,12 @@ class BackupService {
   ///
   /// Returns false if the user cancels file selection.
   /// All database changes happen inside one transaction.
-  static Future<bool> restoreBackup() async {
+  static Future<bool> restoreBackup({bool english = false}) async {
     // Use Android's native ACTION_OPEN_DOCUMENT picker with the
     // application/json MIME type so unrelated files are not listed.
     final selected = await _backupChannel.invokeMethod<Map<dynamic, dynamic>>(
       'pickJsonBackup',
+      {'english': english},
     );
 
     if (selected == null) return false;
