@@ -49,7 +49,7 @@ String difficultyLabel(BuildContext context, int index) {
   const ru = ['Лёгкая', 'Обычная', 'Сложная', 'Очень сложная'];
   const en = ['Easy', 'Normal', 'Hard', 'Very hard'];
   final list = ProviderScope.containerOf(context, listen: false).read(stringsProvider).ru ? ru : en;
-  return list[index.clamp(0, list.length - 1)];
+  return list[index.clamp(0, list.length - 1).toInt()];
 }
 
 String localizedMonth(BuildContext context, int month, {bool genitive = true}) {
