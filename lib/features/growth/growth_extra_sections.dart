@@ -98,7 +98,7 @@ class _GrowthExtraSectionsState
       if (!mounted) return;
       setState(() => _loading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Ошибка загрузки: $e')),
+        SnackBar(content: Text(tr(context, 'Ошибка загрузки: $e', 'Loading error: $e'))),
       );
     }
   }
@@ -154,7 +154,7 @@ class _GrowthExtraSectionsState
       text: goal?['current']?.toString() ?? '0',
     );
     final unit = TextEditingController(
-      text: goal?['unit'] as String? ?? 'раз',
+      text: goal?['unit'] as String? ?? tr(context, 'раз', 'times'),
     );
 
     final formKey = GlobalKey<FormState>();
@@ -164,7 +164,7 @@ class _GrowthExtraSectionsState
       builder: (dialogContext) => AlertDialog(
         backgroundColor: card,
         title: Text(
-          goal == null ? 'Новая цель' : 'Изменить цель',
+          goal == null ? tr(context, 'Новая цель', 'New goal') : tr(context, 'Изменить цель', 'Edit goal'),
           style: TextStyle(color: text),
         ),
         content: Form(
@@ -173,14 +173,14 @@ class _GrowthExtraSectionsState
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _field(title, tr(context, 'Название', 'Name'), required: true),
+                _field(title, tr(context, tr(context, 'Название', 'Name'), 'Name'), required: true),
                 const SizedBox(height: 10),
-                _field(target, 'Целевое значение',
+                _field(target, tr(context, 'Целевое значение', 'Target value'),
                     number: true, required: true),
                 const SizedBox(height: 10),
-                _field(current, 'Уже выполнено', number: true),
+                _field(current, tr(context, 'Уже выполнено', 'Already completed'), number: true),
                 const SizedBox(height: 10),
-                _field(unit, 'Единица измерения'),
+                _field(unit, tr(context, 'Единица измерения', 'Unit')),
               ],
             ),
           ),
@@ -188,7 +188,7 @@ class _GrowthExtraSectionsState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text(tr(context, 'Отмена', 'Cancel')),
+            child: const Text(tr(context, tr(context, 'Отмена', 'Cancel'), 'Cancel')),
           ),
           FilledButton(
             onPressed: () async {
@@ -214,11 +214,11 @@ class _GrowthExtraSectionsState
                 target: t,
                 current: c,
                 unit: unit.text.trim().isEmpty
-                    ? 'раз'
+                    ? tr(context, 'раз', 'times')
                     : unit.text.trim(),
               );
             },
-            child: const Text(tr(context, 'Сохранить', 'Save')),
+            child: const Text(tr(context, tr(context, 'Сохранить', 'Save'), 'Save')),
           ),
         ],
       ),
@@ -249,7 +249,7 @@ class _GrowthExtraSectionsState
       validator: (value) {
         if (required &&
             (value == null || value.trim().isEmpty)) {
-          return 'Заполни поле';
+          return tr(context, 'Заполни поле', 'Fill in the field');
         }
 
         if (number && value != null && value.isNotEmpty) {
@@ -258,7 +258,7 @@ class _GrowthExtraSectionsState
           );
 
           if (parsed == null || parsed < 0) {
-            return 'Некорректное число';
+            return tr(context, 'Некорректное число', 'Invalid number');
           }
         }
 
@@ -346,7 +346,7 @@ class _GrowthExtraSectionsState
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Text('Сон в часах',
+                  Text(tr(context, 'Сон в часах', 'Sleep in hours'),
                       style: TextStyle(color: muted)),
                   TextField(
                     controller: sleep,
@@ -355,41 +355,41 @@ class _GrowthExtraSectionsState
                             decimal: true),
                     style: TextStyle(color: text),
                     decoration: const InputDecoration(
-                      hintText: 'Например, 8.0',
+                      hintText: tr(context, 'Например, 8.0', 'For example, 8.0'),
                     ),
                   ),
                   const SizedBox(height: 18),
                   _rating(
-                    'Настроение',
+                    tr(context, 'Настроение', 'Mood'),
                     mood,
                     (v) => setSheetState(() => mood = v),
                   ),
                   const SizedBox(height: 16),
                   _rating(
-                    'Энергия',
+                    tr(context, 'Энергия', 'Energy'),
                     energy,
                     (v) => setSheetState(() => energy = v),
                   ),
                   const SizedBox(height: 18),
-                  Text('Заметка',
+                  Text(tr(context, 'Заметка', 'Note'),
                       style: TextStyle(color: muted)),
                   TextField(
                     controller: note,
                     maxLines: 3,
                     style: TextStyle(color: text),
                     decoration: const InputDecoration(
-                      hintText: 'Что произошло за день?',
+                      hintText: tr(context, 'Что произошло за день?', 'What happened today?'),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text('Итог дня',
+                  Text(tr(context, 'Итог дня', 'Daily reflection'),
                       style: TextStyle(color: muted)),
                   TextField(
                     controller: summary,
                     maxLines: 3,
                     style: TextStyle(color: text),
                     decoration: const InputDecoration(
-                      hintText: 'Что получилось? Что улучшить?',
+                      hintText: tr(context, 'Что получилось? Что улучшить?', 'What went well? What can improve?'),
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -407,7 +407,7 @@ class _GrowthExtraSectionsState
                               .showSnackBar(
                             const SnackBar(
                               content: Text(
-                                'Сон должен быть от 0 до 24 часов.',
+                                tr(context, 'Сон должен быть от 0 до 24 часов.', 'Sleep must be between 0 and 24 hours.'),
                               ),
                             ),
                           );
@@ -438,7 +438,7 @@ class _GrowthExtraSectionsState
 
                         await _load();
                       },
-                      child: const Text(tr(context, 'Сохранить', 'Save')),
+                      child: const Text(tr(context, tr(context, 'Сохранить', 'Save'), 'Save')),
                     ),
                   ),
                 ],
@@ -538,7 +538,7 @@ class _GrowthExtraSectionsState
                 children: [
                   Expanded(
                     child: Text(
-                      'Недельные цели',
+                      tr(context, 'Недельные цели', 'Weekly goals'),
                       style: TextStyle(
                         color: text,
                         fontSize: 17,
@@ -562,7 +562,7 @@ class _GrowthExtraSectionsState
               const SizedBox(height: 14),
               if (_goals.isEmpty)
                 Text(
-                  'На эту неделю целей пока нет.',
+                  tr(context, 'На эту неделю целей пока нет.', 'No goals for this week yet.'),
                   style: TextStyle(color: muted, fontSize: 12),
                 ),
               for (final goal in _goals)
@@ -579,7 +579,7 @@ class _GrowthExtraSectionsState
                 children: [
                   Expanded(
                     child: Text(
-                      'Сон, настроение и энергия',
+                      tr(context, 'Сон, настроение и энергия', 'Sleep, mood and energy'),
                       style: TextStyle(
                         color: text,
                         fontSize: 17,
@@ -595,28 +595,28 @@ class _GrowthExtraSectionsState
               ),
               _infoRow(
                 Icons.bedtime_outlined,
-                'Сон',
+                tr(context, 'Сон', 'Sleep'),
                 _day['sleep_minutes'] == null
-                    ? 'Нет записи'
+                    ? tr(context, 'Нет записи', 'No entry')
                     : '${((_day['sleep_minutes'] as num) / 60).toStringAsFixed(1)} ч',
               ),
               _infoRow(
                 Icons.mood_outlined,
-                'Настроение',
+                tr(context, 'Настроение', 'Mood'),
                 _day['mood'] == null
                     ? '—'
                     : '${_day['mood']}/5',
               ),
               _infoRow(
                 Icons.bolt_outlined,
-                'Энергия',
+                tr(context, 'Энергия', 'Energy'),
                 _day['energy'] == null
                     ? '—'
                     : '${_day['energy']}/5',
               ),
               if ((_day['note'] as String? ?? '').isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Text('Заметка',
+                Text(tr(context, 'Заметка', 'Note'),
                     style: TextStyle(color: muted, fontSize: 11)),
                 const SizedBox(height: 4),
                 Text(_day['note'] as String,
@@ -624,7 +624,7 @@ class _GrowthExtraSectionsState
               ],
               if ((_day['summary'] as String? ?? '').isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Text('Итог дня',
+                Text(tr(context, 'Итог дня', 'Daily reflection'),
                     style: TextStyle(color: muted, fontSize: 11)),
                 const SizedBox(height: 4),
                 Text(_day['summary'] as String,
@@ -673,11 +673,11 @@ class _GrowthExtraSectionsState
                 itemBuilder: (_) => const [
                   PopupMenuItem(
                     value: 'edit',
-                    child: Text(tr(context, 'Изменить', 'Edit')),
+                    child: Text(tr(context, tr(context, 'Изменить', 'Edit'), 'Edit')),
                   ),
                   PopupMenuItem(
                     value: 'delete',
-                    child: Text(tr(context, 'Удалить', 'Delete')),
+                    child: Text(tr(context, tr(context, 'Удалить', 'Delete'), 'Delete')),
                   ),
                 ],
               ),
@@ -712,7 +712,7 @@ class _GrowthExtraSectionsState
               ),
               const SizedBox(width: 8),
               Text(
-                '${(progress * 100).round()}% выполнено',
+                tr(context, '${(progress * 100).round()}% выполнено', '${(progress * 100).round()}% completed'),
                 style: TextStyle(color: muted, fontSize: 10),
               ),
             ],
