@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -1339,66 +1338,6 @@ class TodayScreen extends ConsumerWidget {
     note.dispose();
   }
 
-  Widget _timeWheel({
-    required BuildContext context,
-    required String label,
-    required TimeOfDay? value,
-    required Color accent,
-    required ValueChanged<TimeOfDay> onChanged,
-  }) {
-    final initial = value ?? const TimeOfDay(hour: 22, minute: 0);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _border(context)),
-      ),
-      child: Column(
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: _muted(context),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 6),
-          SizedBox(
-            height: 132,
-            child: CupertinoTheme(
-              data: CupertinoThemeData(
-                brightness: Theme.of(context).brightness,
-                primaryColor: accent,
-              ),
-              child: CupertinoDatePicker(
-                mode: CupertinoDatePickerMode.time,
-                use24hFormat: true,
-                initialDateTime: DateTime(
-                  2024,
-                  1,
-                  1,
-                  initial.hour,
-                  initial.minute,
-                ),
-                onDateTimeChanged: (date) {
-                  onChanged(
-                    TimeOfDay(
-                      hour: date.hour,
-                      minute: date.minute,
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _ratingSelector({
     required BuildContext context,
     required String title,
@@ -1458,27 +1397,6 @@ class TodayScreen extends ConsumerWidget {
         ),
       ],
     );
-  }
-
-  TimeOfDay? _parseTime(String? value) {
-    if (value == null || !value.contains(':')) return null;
-
-    final parts = value.split(':');
-    if (parts.length != 2) return null;
-
-    final hour = int.tryParse(parts[0]);
-    final minute = int.tryParse(parts[1]);
-
-    if (hour == null ||
-        minute == null ||
-        hour < 0 ||
-        hour > 23 ||
-        minute < 0 ||
-        minute > 59) {
-      return null;
-    }
-
-    return TimeOfDay(hour: hour, minute: minute);
   }
 
   String _formatTime(TimeOfDay time) {
