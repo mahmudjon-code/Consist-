@@ -106,7 +106,7 @@ class QuickTasksScreen extends ConsumerWidget {
                   title: Text(task.title),
                   subtitle: Text(
                     '$category · $difficulty · '
-                    '${task.minutes} мин',
+                    tr(context, '${task.minutes} мин', '${task.minutes} min'),
                   ),
                   trailing: PopupMenuButton<String>(
                     onSelected: (value) {
