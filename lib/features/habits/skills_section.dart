@@ -210,22 +210,22 @@ class _SkillsSectionState extends ConsumerState<SkillsSection> {
           const SizedBox(height:8),
           Wrap(spacing:12,runSpacing:5,children:[
             _mini(context,Icons.local_fire_department_outlined,_ru?_streak(logs).toString()+tr(context, ' дн. подряд', ' days in a row'):_streak(logs).toString()+' day streak'),
-            _mini(context,Icons.timer_outlined,_ru?_minutes(logs).toString()+' мин':_minutes(logs).toString()+' min'),
-            _mini(context,Icons.event_available_outlined,_ru?days.toString()+' дней практики':days.toString()+' practice days'),
+            _mini(context,Icons.timer_outlined,_ru?_minutes(logs).toString()+tr(context, ' мин', ' min'):_minutes(logs).toString()+' min'),
+            _mini(context,Icons.event_available_outlined,_ru?days.toString()+tr(context, ' дней практики', ' practice days'):days.toString()+' practice days'),
           ]),
           const SizedBox(height:10),
           Row(children:[
             Expanded(child:Text(_ru?stageRu[stage]:stageEn[stage],style:Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight:FontWeight.w700,color:scheme.primary))),
-            Text(_ru?'$minutes / ${targets[stage]} мин':'$minutes / ${targets[stage]} min',style:Theme.of(context).textTheme.labelSmall),
+            Text(_ru?tr(context, '$minutes / ${targets[stage]} мин', '$minutes / ${targets[stage]} min'):'$minutes / ${targets[stage]} min',style:Theme.of(context).textTheme.labelSmall),
           ]),
           const SizedBox(height:5),
           ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:stageProgress,minHeight:6,backgroundColor:scheme.outlineVariant)),
           const SizedBox(height:10),
-          SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>_practice(skill),icon:const Icon(Icons.add_task_rounded),label:Text(_ru?'Записать занятие':'Log practice'))),
+          SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>_practice(skill),icon:const Icon(Icons.add_task_rounded),label:Text(_ru?tr(context, 'Записать занятие', 'Log practice'):'Log practice'))),
         ]));
       }),
       const SizedBox(height:8),
-      Text(_ru?'Навыки, которые стоит освоить':'Useful skills to build',style:theme.textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w800)),
+      Text(_ru?tr(context, 'Навыки, которые стоит освоить', 'Skills worth learning'):'Useful skills to build',style:theme.textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w800)),
       const SizedBox(height:7),
       ...suggestions.map((item)=>Container(margin:const EdgeInsets.only(bottom:7),padding:const EdgeInsets.all(11),decoration:BoxDecoration(color:scheme.surface,borderRadius:BorderRadius.circular(13),border:Border.all(color:scheme.outlineVariant)),child:Row(children:[
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -233,12 +233,12 @@ class _SkillsSectionState extends ConsumerState<SkillsSection> {
           const SizedBox(height:3),
           Text(_ru?item['desc']!:item['descEn']!,style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurface.withOpacity(.65))),
           const SizedBox(height:3),
-          Text((_ru?item['cat']:item['catEn'])!+' · '+item['min']!+(_ru?' мин':' min'),style:theme.textTheme.labelSmall?.copyWith(color:scheme.primary)),
+          Text((_ru?item['cat']:item['catEn'])!+' · '+item['min']!+(_ru?tr(context, ' мин', ' min'):' min'),style:theme.textTheme.labelSmall?.copyWith(color:scheme.primary)),
         ])),
         IconButton(onPressed:_saving?null:()=>_addSkill(item),icon:const Icon(Icons.add_circle_outline_rounded),color:scheme.primary),
       ]))),
       const SizedBox(height:6),
-      Text(_ru?'Начни с 1–3 навыков. Регулярная практика полезнее длинного списка.':'Start with 1–3 skills. Consistent practice beats a long list.',style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurface.withOpacity(.65))),
+      Text(_ru?tr(context, 'Начни с 1–3 навыков. Регулярная практика полезнее длинного списка.', 'Start with 1–3 skills. Consistent practice is more useful than a long list.'):'Start with 1–3 skills. Consistent practice beats a long list.',style:theme.textTheme.bodySmall?.copyWith(color:scheme.onSurface.withOpacity(.65))),
     ]);
   }
 
