@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/strings.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/app_database.dart';
@@ -172,7 +173,7 @@ class _GrowthExtraSectionsState
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _field(title, 'Название', required: true),
+                _field(title, tr(context, 'Название', 'Name'), required: true),
                 const SizedBox(height: 10),
                 _field(target, 'Целевое значение',
                     number: true, required: true),
@@ -187,7 +188,7 @@ class _GrowthExtraSectionsState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Отмена'),
+            child: const Text(tr(context, 'Отмена', 'Cancel')),
           ),
           FilledButton(
             onPressed: () async {
@@ -217,7 +218,7 @@ class _GrowthExtraSectionsState
                     : unit.text.trim(),
               );
             },
-            child: const Text('Сохранить'),
+            child: const Text(tr(context, 'Сохранить', 'Save')),
           ),
         ],
       ),
@@ -437,7 +438,7 @@ class _GrowthExtraSectionsState
 
                         await _load();
                       },
-                      child: const Text('Сохранить'),
+                      child: const Text(tr(context, 'Сохранить', 'Save')),
                     ),
                   ),
                 ],
@@ -672,11 +673,11 @@ class _GrowthExtraSectionsState
                 itemBuilder: (_) => const [
                   PopupMenuItem(
                     value: 'edit',
-                    child: Text('Изменить'),
+                    child: Text(tr(context, 'Изменить', 'Edit')),
                   ),
                   PopupMenuItem(
                     value: 'delete',
-                    child: Text('Удалить'),
+                    child: Text(tr(context, 'Удалить', 'Delete')),
                   ),
                 ],
               ),
