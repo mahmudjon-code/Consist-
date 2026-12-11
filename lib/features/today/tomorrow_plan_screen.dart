@@ -62,16 +62,9 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
     }
   }
 
-  String _dateLabel() {
+  String _dateLabel(BuildContext context) {
     final date = DateTime.now().add(const Duration(days: 1));
-
-    const months = [
-      'января', 'февраля', 'марта', 'апреля',
-      'мая', 'июня', 'июля', 'августа',
-      'сентября', 'октября', 'ноября', 'декабря',
-    ];
-
-    return '${date.day} ${months[date.month - 1]}';
+    return '${date.day} ${localizedMonth(context, date.month)}';
   }
 
   @override
@@ -179,7 +172,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
           child: Text(
             '${categoryLabel(context, task.category)} · '
             '${difficultyLabel(context, task.difficulty)} · '
-            tr(context, '${task.minutes} мин', '${task.minutes} min'),
+            tr(context, tr(context, '${task.minutes} мин', '${task.minutes} min'), '${task.minutes} min'),
             style: TextStyle(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -241,7 +234,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
                   (task) => ListTile(
                     leading: const Icon(Icons.flash_on_outlined),
                     title: Text(task.title),
-                    subtitle: Text(tr(context, '${task.minutes} минут', '${task.minutes} minutes')),
+                    subtitle: Text(tr(context, tr(context, '${task.minutes} минут', '${task.minutes} minutes'), '${task.minutes} minutes')),
                     onTap: () => Navigator.pop(context, task),
                   ),
                 ),
@@ -363,7 +356,7 @@ class _TomorrowPlanScreenState extends State<TomorrowPlanScreen> {
                       min: 5,
                       max: 240,
                       divisions: 47,
-                      label: '$minutes мин',
+                      label: tr(context, '$minutes мин', '$minutes min'),
                       onChanged: (value) {
                         setSheetState(() {
                           minutes = value.round();
