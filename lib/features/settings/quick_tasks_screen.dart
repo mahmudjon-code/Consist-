@@ -27,6 +27,7 @@ class QuickTasksScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(stringsProvider);
     final tasks = ref.watch(quickTasksProvider);
     final notifier = ref.read(quickTasksProvider.notifier);
     final scheme = Theme.of(context).colorScheme;
