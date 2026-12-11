@@ -30,12 +30,12 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
   late DateTime _visibleMonth;
 
   static const List<String> _categoryNames = [
-    'Без категории',
-    'Учёба',
-    _t('Спорт', 'Sport'),
-    'Работа',
-    'Здоровье',
-    'Другое',
+    _t('Без категории', 'Uncategorized'),
+    _t('Учёба', 'Study'),
+    _t(_t('Спорт', 'Sport'), 'Sport'),
+    _t('Работа', 'Work'),
+    _t('Здоровье', 'Health'),
+    _t('Другое', 'Other'),
   ];
 
   Color get _accent => Theme.of(context).colorScheme.primary;
@@ -291,7 +291,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Ошибка загрузки статистики: $error',
+            _t('Ошибка загрузки статистики: $error', 'Could not load statistics: $error'),
           ),
         ),
       );
@@ -453,19 +453,19 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
   // =============================================================
 
   String _monthName(int month) {
-    const names = [
-      'Январь',
-      'Февраль',
-      'Март',
-      'Апрель',
-      'Май',
-      'Июнь',
-      'Июль',
-      'Август',
-      'Сентябрь',
-      'Октябрь',
-      'Ноябрь',
-      'Декабрь',
+    final names = [
+      _t('Январь', 'January'),
+      _t('Февраль', 'February'),
+      _t('Март', 'March'),
+      _t('Апрель', 'April'),
+      _t('Май', 'May'),
+      _t('Июнь', 'June'),
+      _t('Июль', 'July'),
+      _t('Август', 'August'),
+      _t('Сентябрь', 'September'),
+      _t('Октябрь', 'October'),
+      _t('Ноябрь', 'November'),
+      _t('Декабрь', 'December'),
     ];
 
     return names[month - 1];
@@ -473,13 +473,13 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
 
   String _weekday(DateTime date) {
     const names = [
-      'Пн',
-      'Вт',
-      'Ср',
-      'Чт',
-      'Пт',
-      'Сб',
-      'Вс',
+      _t('Пн', 'Mon'),
+      _t('Вт', 'Tue'),
+      _t('Ср', 'Wed'),
+      _t('Чт', 'Thu'),
+      _t('Пт', 'Fri'),
+      _t('Сб', 'Sat'),
+      _t('Вс', 'Sun'),
     ];
 
     return names[date.weekday - 1];
@@ -506,7 +506,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          _t('Рост', 'Growth'),
+          _t(_t('Рост', 'Growth'), 'Growth'),
           style: TextStyle(
             color: _text,
             fontSize: 29,
@@ -516,7 +516,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
         ),
         const SizedBox(height: 5),
         Text(
-          _t('Твой прогресс в цифрах и днях.', 'Your progress in numbers and days.'),
+          _t(_t('Твой прогресс в цифрах и днях.', 'Your progress in numbers and days.'), 'Your progress in numbers and days.'),
           style: TextStyle(
             color: _muted,
             fontSize: 13,
@@ -540,9 +540,9 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
       ),
       child: Row(
         children: [
-          _periodButton(7, _t('7 дней', '7 days')),
-          _periodButton(30, _t('30 дней', '30 days')),
-          _periodButton(90, _t('90 дней', '90 days')),
+          _periodButton(7, _t(_t('7 дней', '7 days'), '7 days')),
+          _periodButton(30, _t(_t('30 дней', '30 days'), '30 days')),
+          _periodButton(90, _t(_t('90 дней', '90 days'), '90 days')),
         ],
       ),
     );
@@ -612,7 +612,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          _t('Два направления прогресса', 'Two areas of progress'),
+          _t(_t('Два направления прогресса', 'Two areas of progress'), 'Two areas of progress'),
           style: TextStyle(
             color: _text,
             fontSize: 17,
@@ -625,9 +625,9 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
             Expanded(
               child: _independentProgressCard(
                 icon: Icons.task_alt_rounded,
-                title: _t('Задачи', 'Tasks'),
+                title: _t(_t('Задачи', 'Tasks'), 'Tasks'),
                 value: '${stats.completedTasks}/${stats.totalTasks}',
-                subtitle: _t('Выполнено за $_periodDays дней', 'Completed in $_periodDays days'),
+                subtitle: _t(_t('Выполнено за $_periodDays дней', 'Completed in $_periodDays days'), 'Completed in $_periodDays days'),
                 progress: taskProgress,
                 color: _accent,
               ),
@@ -636,9 +636,9 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
             Expanded(
               child: _independentProgressCard(
                 icon: Icons.fitness_center_rounded,
-                title: _t('Спорт', 'Sport'),
+                title: _t(_t('Спорт', 'Sport'), 'Sport'),
                 value: '$sportDays/$_periodDays',
-                subtitle: _t('$sportRecords записей', '$sportRecords records'),
+                subtitle: _t(_t('$sportRecords записей', '$sportRecords records'), '$sportRecords records'),
                 progress: sportProgress,
                 color: const Color(0xFF20B7C9),
               ),
@@ -738,31 +738,31 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
       children: [
         _summaryCard(
           Icons.trending_up_rounded,
-          _t('Продуктивность', 'Productivity'),
+          _t(_t('Продуктивность', 'Productivity'), 'Productivity'),
           '${productivity.round()}%',
-          _t('${stats.completedTasks} из ${stats.totalTasks} задач', '${stats.completedTasks} of ${stats.totalTasks} tasks'),
+          _t(_t('${stats.completedTasks} из ${stats.totalTasks} задач', '${stats.completedTasks} of ${stats.totalTasks} tasks'), '${stats.completedTasks} of ${stats.totalTasks} tasks'),
         ),
         _summaryCard(
           Icons.calendar_month_rounded,
-          _t('Активные дни', 'Active days'),
+          _t(_t('Активные дни', 'Active days'), 'Active days'),
           '${stats.activeDays}/${_periodDays}',
-          _t('Дней с активностью', 'Days with activity'),
+          _t(_t('Дней с активностью', 'Days with activity'), 'Days with activity'),
         ),
         _summaryCard(
           Icons.check_circle_outline_rounded,
-          _t('Выполнено задач', 'Completed tasks'),
+          _t(_t('Выполнено задач', 'Completed tasks'), 'Completed tasks'),
           '${stats.completedTasks}',
-          _t('За выбранный период', 'For the selected period'),
+          _t(_t('За выбранный период', 'For the selected period'), 'For the selected period'),
         ),
         _summaryCard(
           Icons.bedtime_outlined,
-          _t('Средний сон', 'Average sleep'),
+          _t(_t('Средний сон', 'Average sleep'), 'Average sleep'),
           _averageSleep == 0
               ? '—'
               : '${(_averageSleep / 60).toStringAsFixed(1)} ч',
           stats.sleepCount == 0
-              ? _t('Нет записей о сне', 'No sleep records')
-              : _t('${stats.sleepCount} дней с записью', '${stats.sleepCount} days recorded'),
+              ? _t(_t('Нет записей о сне', 'No sleep records'), 'No sleep records')
+              : _t(_t('${stats.sleepCount} дней с записью', '${stats.sleepCount} days recorded'), '${stats.sleepCount} days recorded'),
         ),
       ],
     );
@@ -844,12 +844,12 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
     final hasPrevious = previous.totalTasks > 0;
 
     final changeText = !hasPrevious
-        ? _t('Недостаточно данных за прошлый период', 'Not enough data for the previous period')
+        ? _t(_t('Недостаточно данных за прошлый период', 'Not enough data for the previous period'), 'Not enough data for the previous period')
         : change > 0
             ? '+${change.toStringAsFixed(1)} п.п.'
             : change < 0
                 ? '${change.toStringAsFixed(1)} п.п.'
-                : _t('Без изменений', 'No change');
+                : _t(_t('Без изменений', 'No change'), 'No change');
 
     final changeColor = !hasPrevious
         ? _muted
@@ -870,7 +870,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            _t('Сравнение периодов', 'Period comparison'),
+            _t(_t('Сравнение периодов', 'Period comparison'), 'Period comparison'),
             style: TextStyle(
               color: _text,
               fontSize: 16,
@@ -882,13 +882,13 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
             children: [
               Expanded(
                 child: _comparisonValue(
-                  _t('Текущий период', 'Current period'),
+                  _t(_t('Текущий период', 'Current period'), 'Current period'),
                   '${currentPercent.round()}%',
                 ),
               ),
               Expanded(
                 child: _comparisonValue(
-                  _t('Предыдущий период', 'Previous period'),
+                  _t(_t('Предыдущий период', 'Previous period'), 'Previous period'),
                   hasPrevious
                       ? '${previousPercent.round()}%'
                       : '—',
@@ -968,7 +968,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            _t('Результаты дней', 'Daily results'),
+            _t(_t('Результаты дней', 'Daily results'), 'Daily results'),
             style: TextStyle(
               color: _text,
               fontSize: 16,
@@ -978,21 +978,21 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
           const SizedBox(height: 14),
           _dayResultRow(
             Icons.emoji_events_outlined,
-            _t('Лучший день', 'Best day'),
+            _t(_t('Лучший день', 'Best day'), 'Best day'),
             _shortDate(stats.bestDate),
             stats.bestDate == null
-                ? _t('Нет данных', 'No data')
-                : _t('${stats.bestPercent.round()}% задач', '${stats.bestPercent.round()}% of tasks'),
+                ? _t(_t('Нет данных', 'No data'), 'No data')
+                : _t(_t('${stats.bestPercent.round()}% задач', '${stats.bestPercent.round()}% of tasks'), '${stats.bestPercent.round()}% of tasks'),
             const Color(0xFF34D399),
           ),
           const SizedBox(height: 12),
           _dayResultRow(
             Icons.trending_down_rounded,
-            _t('Слабейший день', 'Lowest day'),
+            _t(_t('Слабейший день', 'Lowest day'), 'Lowest day'),
             _shortDate(stats.worstDate),
             stats.worstDate == null
-                ? _t('Нет данных', 'No data')
-                : _t('${stats.worstPercent.round()}% задач', '${stats.worstPercent.round()}% of tasks'),
+                ? _t(_t('Нет данных', 'No data'), 'No data')
+                : _t(_t('${stats.worstPercent.round()}% задач', '${stats.worstPercent.round()}% of tasks'), '${stats.worstPercent.round()}% of tasks'),
             const Color(0xFFF59E0B),
           ),
         ],
@@ -1083,11 +1083,11 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
   String get _metricUnit {
     switch (_metric) {
       case 'focus':
-        return _t('Минуты фокусировки', 'Focus minutes');
+        return _t(_t('Минуты фокусировки', 'Focus minutes'), 'Focus minutes');
       case 'sport':
-        return _t('Спортивные записи', 'Workout records');
+        return _t(_t('Спортивные записи', 'Workout records'), 'Workout records');
       default:
-        return _t('Количество выполненных задач за день', 'Number of completed tasks per day');
+        return _t(_t('Количество выполненных задач за день', 'Number of completed tasks per day'), 'Number of completed tasks per day');
     }
   }
 
@@ -1111,7 +1111,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            _t('Динамика активности', 'Activity trend'),
+            _t(_t('Динамика активности', 'Activity trend'), 'Activity trend'),
             style: TextStyle(
               color: _text,
               fontSize: 17,
@@ -1131,9 +1131,9 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
             spacing: 7,
             runSpacing: 7,
             children: [
-              _metricChip('tasks', _t('Задачи', 'Tasks')),
+              _metricChip('tasks', _t(_t('Задачи', 'Tasks'), 'Tasks')),
               _metricChip('focus', 'Фокус'),
-              _metricChip('sport', _t('Спорт', 'Sport')),
+              _metricChip('sport', _t(_t('Спорт', 'Sport'), 'Sport')),
             ],
           ),
           const SizedBox(height: 18),
@@ -1511,7 +1511,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
           ),
           const SizedBox(height: 7),
           Row(
-            children: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+            children: [_t('Пн', 'Mon'), _t('Вт', 'Tue'), _t('Ср', 'Wed'), _t('Чт', 'Thu'), _t('Пт', 'Fri'), _t('Сб', 'Sat'), _t('Вс', 'Sun')]
                 .map(
                   (name) => Expanded(
                     child: Center(
@@ -1673,7 +1673,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
           const SizedBox(height: 14),
           _detailRow(
             Icons.task_alt_rounded,
-            _t('Задачи', 'Tasks'),
+            _t(_t('Задачи', 'Tasks'), 'Tasks'),
             '${day.tasksDone} из ${day.tasksTotal}',
           ),
           _detailRow(
@@ -1683,7 +1683,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
           ),
           _detailRow(
             Icons.fitness_center_rounded,
-            _t('Спортивные записи', 'Workout records'),
+            _t(_t('Спортивные записи', 'Workout records'), 'Workout records'),
             '${day.sportRecords}',
           ),
           _detailRow(
@@ -1800,7 +1800,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
           const SizedBox(height: 24),
 
           Text(
-            _t('Календарь активности', 'Activity calendar'),
+            _t(_t('Календарь активности', 'Activity calendar'), 'Activity calendar'),
             style: TextStyle(
               color: _text,
               fontSize: 19,
