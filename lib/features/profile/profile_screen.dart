@@ -991,7 +991,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               icon: Icons.task_alt_rounded,
               title: tr(context, 'Выполнено задач', 'Completed tasks'),
               value: '${_stats.completedTasks}',
-              subtitle: tr(context, 'Из ${_stats.totalTasks} задач', 'of ${_stats.totalTasks} tasks'),
+              subtitle: tr(context, tr(context, 'Из ${_stats.totalTasks} задач', 'of ${_stats.totalTasks} tasks'), 'of ${_stats.totalTasks} tasks'),
             ),
             _statCard(
               icon: Icons.local_fire_department_rounded,
@@ -1003,13 +1003,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               icon: Icons.calendar_month_rounded,
               title: tr(context, 'Активные дни', 'Active days'),
               value: '${_stats.recordedDays}',
-              subtitle: tr(context, 'С сохранённой активностью', 'With recorded activity'),
+              subtitle: tr(context, tr(context, 'С сохранённой активностью', 'With recorded activity'), 'With recorded activity'),
             ),
             _statCard(
               icon: Icons.trending_up_rounded,
-              title: tr(context, 'Средняя продуктивность', 'Average productivity'),
+              title: tr(context, tr(context, 'Средняя продуктивность', 'Average productivity'), 'Average productivity'),
               value: '${_stats.averageProductivity.round()}%',
-              subtitle: tr(context, 'Среднее по дням с задачами', 'Average across days with tasks'),
+              subtitle: tr(context, tr(context, 'Среднее по дням с задачами', 'Average across days with tasks'), 'Average across days with tasks'),
             ),
           ],
         ),
@@ -1027,7 +1027,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   const SizedBox(width: 9),
                   Expanded(
                     child: Text(
-                      tr(context, 'Общее время фокусировки', 'Total focus time'),
+                      tr(context, tr(context, 'Общее время фокусировки', 'Total focus time'), 'Total focus time'),
                       style: TextStyle(
                         color: _text,
                         fontWeight: FontWeight.w700,
@@ -1062,7 +1062,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      tr(context, 'Общий процент выполнения задач', 'Overall task completion rate'),
+                      tr(context, tr(context, 'Общий процент выполнения задач', 'Overall task completion rate'), 'Overall task completion rate'),
                       style: TextStyle(
                         color: _muted,
                         fontSize: 10,
@@ -1152,45 +1152,45 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionTitle(
-          tr(context, 'Личные рекорды', 'Personal records'),
-          subtitle: tr(context, 'Твои лучшие результаты', 'Your best results'),
+          tr(context, tr(context, 'Личные рекорды', 'Personal records'), 'Personal records'),
+          subtitle: tr(context, tr(context, 'Твои лучшие результаты', 'Your best results'), 'Your best results'),
         ),
         _panel(
           child: Column(
             children: [
               _recordRow(
                 icon: Icons.emoji_events_outlined,
-                title: tr(context, 'Самая длинная серия', 'Longest streak'),
-                value: tr(context, '${_stats.longestStreak} дн.', '${_stats.longestStreak} days'),
-                date: tr(context, 'За всё время', 'All time'),
+                title: tr(context, tr(context, 'Самая длинная серия', 'Longest streak'), 'Longest streak'),
+                value: tr(context, tr(context, '${_stats.longestStreak} дн.', '${_stats.longestStreak} days'), '${_stats.longestStreak} days'),
+                date: tr(context, tr(context, 'За всё время', 'All time'), 'All time'),
               ),
               Divider(color: _border, height: 1),
               _recordRow(
                 icon: Icons.stars_outlined,
-                title: tr(context, 'Лучший день по продуктивности', 'Most productive day'),
+                title: tr(context, tr(context, 'Лучший день по продуктивности', 'Most productive day'), 'Most productive day'),
                 value: '${_stats.bestPercent.round()}%',
                 date: _formatDate(_stats.bestPercentDate),
               ),
               Divider(color: _border, height: 1),
               _recordRow(
                 icon: Icons.task_alt_rounded,
-                title: tr(context, 'Больше всего задач за день', 'Most tasks in one day'),
+                title: tr(context, tr(context, 'Больше всего задач за день', 'Most tasks in one day'), 'Most tasks in one day'),
                 value: '${_stats.bestTaskDay}',
                 date: _formatDate(_stats.bestTaskDate),
               ),
               Divider(color: _border, height: 1),
               _recordRow(
                 icon: Icons.timer_rounded,
-                title: tr(context, 'Рекорд фокусировки за день', 'Longest focus day'),
+                title: tr(context, tr(context, 'Рекорд фокусировки за день', 'Longest focus day'), 'Longest focus day'),
                 value: _formatDuration(_stats.bestFocusDay),
                 date: _formatDate(_stats.bestFocusDate),
               ),
               Divider(color: _border, height: 1),
               _recordRow(
                 icon: Icons.check_circle_outline,
-                title: tr(context, 'Идеальные дни', 'Perfect days'),
+                title: tr(context, tr(context, 'Идеальные дни', 'Perfect days'), 'Perfect days'),
                 value: '${_stats.perfectDays}',
-                date: tr(context, 'Все задачи выполнены', 'All tasks completed'),
+                date: tr(context, tr(context, 'Все задачи выполнены', 'All tasks completed'), 'All tasks completed'),
               ),
             ],
           ),
@@ -1207,8 +1207,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionTitle(
-          tr(context, 'Достижения', 'Achievements'),
-          subtitle: tr(context, '$unlockedCount из ${_achievementDefinitions.length} наград открыто', '$unlockedCount of ${_achievementDefinitions.length} awards unlocked'),
+          tr(context, tr(context, 'Достижения', 'Achievements'), 'Achievements'),
+          subtitle: tr(context, tr(context, '$unlockedCount из ${_achievementDefinitions.length} наград открыто', '$unlockedCount of ${_achievementDefinitions.length} awards unlocked'), '$unlockedCount of ${_achievementDefinitions.length} awards unlocked'),
         ),
         _panel(
           child: Column(
@@ -1223,7 +1223,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   const SizedBox(width: 9),
                   Expanded(
                     child: Text(
-                      tr(context, 'Коллекция достижений', 'Achievement collection'),
+                      tr(context, tr(context, 'Коллекция достижений', 'Achievement collection'), 'Achievement collection'),
                       style: TextStyle(
                         color: _text,
                         fontWeight: FontWeight.w800,
@@ -1381,7 +1381,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Expanded(
                       child: Text(
                         achievement.unlocked
-                            ? tr(context, 'Открыто', 'Unlocked')
+                            ? tr(context, tr(context, 'Открыто', 'Unlocked'), 'Unlocked')
                             : '${progress.toStringAsFixed(achievement.progress % 1 == 0 ? 0 : 1)} / ${definition.target}',
                         style: TextStyle(
                           color: achievement.unlocked
@@ -1426,7 +1426,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           Expanded(child: Text(tr(context, 'Моя коллекция', 'My collection'), style: TextStyle(color: _text, fontWeight: FontWeight.w800))),
           Text('${_personalAchievements.length}', style: TextStyle(color: _accent, fontWeight: FontWeight.w800)),
           IconButton(onPressed: _addPersonalAchievement, icon: Icon(Icons.add_circle_outline, color: _accent),
-            tooltip: tr(context, 'Добавить достижение', 'Add achievement')),
+            tooltip: tr(context, tr(context, 'Добавить достижение', 'Add achievement'), 'Add achievement')),
         ]),
         if (_personalAchievements.isEmpty)
           Padding(padding: const EdgeInsets.symmetric(vertical: 14),
@@ -1464,8 +1464,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionTitle(
-          tr(context, 'Настройки профиля', 'Profile settings'),
-          subtitle: tr(context, 'Персонализация и отображение данных', 'Personalization and data display'),
+          tr(context, tr(context, 'Настройки профиля', 'Profile settings'), 'Profile settings'),
+          subtitle: tr(context, tr(context, 'Персонализация и отображение данных', 'Personalization and data display'), 'Personalization and data display'),
         ),
         _panel(
           child: SwitchListTile(
@@ -1473,7 +1473,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             value: _showStatistics,
             activeColor: _accent,
             title: Text(
-              tr(context, 'Показывать статистику', 'Show statistics'),
+              tr(context, tr(context, 'Показывать статистику', 'Show statistics'), 'Show statistics'),
               style: TextStyle(
                 color: _text,
                 fontSize: 13,
@@ -1481,7 +1481,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ),
             subtitle: Text(
-              tr(context, 'Скрывает или показывает блок общей статистики.', 'Show or hide the overall statistics section.'),
+              tr(context, tr(context, 'Скрывает или показывает блок общей статистики.', 'Show or hide the overall statistics section.'), 'Show or hide the overall statistics section.'),
               style: TextStyle(
                 color: _muted,
                 fontSize: 10,
