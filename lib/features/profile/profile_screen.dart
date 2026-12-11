@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../../core/strings.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -536,16 +537,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final result = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Изменить имя'),
+        title: const Text(tr(context, 'Изменить имя', 'Edit name')),
         content: TextField(
           controller: controller,
           autofocus: true,
           maxLength: 30,
-          decoration: const InputDecoration(hintText: 'Введите новое имя'),
+          decoration: const InputDecoration(hintText: tr(context, 'Введите новое имя', 'Enter a new name')),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Продолжить')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text(tr(context, 'Отмена', 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text(tr(context, 'Продолжить', 'Continue'))),
         ],
       ),
     );
@@ -555,11 +556,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Подтвердить изменение?'),
-        content: Text('Изменить имя профиля на «$result»?'),
+        title: const Text(tr(context, 'Подтвердить изменение?', 'Confirm changes?')),
+        content: Text(tr(context, 'Изменить имя профиля на «$result»?', 'Change profile name to “$result”?')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Да, изменить')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text(tr(context, 'Отмена', 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text(tr(context, 'Да, изменить', 'Yes, change it'))),
         ],
       ),
     );
@@ -577,7 +578,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Фотография профиля'),
+        title: const Text(tr(context, 'Фотография профиля', 'Profile photo')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -590,7 +591,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             const SizedBox(height: 18),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Изменить фотографию'),
+              title: const Text(tr(context, 'Изменить фотографию', 'Change photo')),
               onTap: () {
                 Navigator.pop(dialogContext);
                 _changeAvatar();
@@ -599,7 +600,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             if (hasAvatar)
               ListTile(
                 leading: const Icon(Icons.delete_outline),
-                title: const Text('Удалить фотографию'),
+                title: const Text(tr(context, 'Удалить фотографию', 'Remove photo')),
                 onTap: () {
                   Navigator.pop(dialogContext);
                   _removeAvatar();
@@ -608,7 +609,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Закрыть')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text(tr(context, 'Закрыть', 'Close'))),
         ],
       ),
     );
@@ -626,18 +627,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Использовать это фото?'),
+          title: const Text(tr(context, 'Использовать это фото?', 'Use this photo?')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               CircleAvatar(radius: 58, backgroundImage: FileImage(File(picked.path))),
               const SizedBox(height: 12),
-              const Text('Фотография будет установлена в профиль.'),
+              const Text(tr(context, 'Фотография будет установлена в профиль.', 'This photo will be set as your profile picture.')),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Подтвердить')),
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text(tr(context, 'Отмена', 'Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text(tr(context, 'Подтвердить', 'Confirm'))),
           ],
         ),
       );
@@ -661,7 +662,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       notifyAppDataChanged();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось изменить фотографию: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(context, 'Не удалось изменить фотографию: $e', 'Could not change photo: $e'))));
     }
   }
 
@@ -669,11 +670,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Удалить фотографию?'),
-        content: const Text('Вместо неё будет отображаться стандартный значок профиля.'),
+        title: const Text(tr(context, 'Удалить фотографию?', 'Remove photo?')),
+        content: const Text(tr(context, 'Вместо неё будет отображаться стандартный значок профиля.', 'The default profile icon will be shown instead.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Удалить')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text(tr(context, 'Отмена', 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text(tr(context, 'Удалить', 'Delete'))),
         ],
       ),
     );
@@ -696,19 +697,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Новое достижение'),
+        title: const Text(tr(context, 'Новое достижение', 'New achievement')),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(controller: titleController, autofocus: true, maxLength: 60,
-              decoration: const InputDecoration(labelText: 'Что ты достиг?')),
+              decoration: const InputDecoration(labelText: tr(context, 'Что ты достиг?', 'What did you achieve?'))),
             const SizedBox(height: 8),
             TextField(controller: descriptionController, maxLength: 160, maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Описание (необязательно)')),
+              decoration: const InputDecoration(labelText: tr(context, 'Описание (необязательно)', 'Description (optional)'))),
           ]),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Добавить')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text(tr(context, 'Отмена', 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text(tr(context, 'Добавить', 'Add'))),
         ],
       ),
     );
@@ -734,11 +735,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Удалить достижение?'),
-        content: Text('«${achievement.title}» будет удалено из профиля.'),
+        title: const Text(tr(context, 'Удалить достижение?', 'Delete achievement?')),
+        content: Text(tr(context, '«${achievement.title}» будет удалено из профиля.', '“${achievement.title}” will be removed from your profile.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Удалить')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text(tr(context, 'Отмена', 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text(tr(context, 'Удалить', 'Delete'))),
         ],
       ),
     );
@@ -765,7 +766,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Не удалось сохранить настройку: $e'),
+          content: Text(tr(context, 'Не удалось сохранить настройку: $e', 'Could not save setting: $e')),
         ),
       );
     }
@@ -866,19 +867,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Expanded(child: Text(_name.isEmpty ? 'Ваш профиль' : _name, maxLines: 1,
+            Expanded(child: Text(_name.isEmpty ? tr(context, 'Ваш профиль', 'Your profile') : _name, maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: _text, fontSize: 19, fontWeight: FontWeight.w800))),
             IconButton(
-              tooltip: 'Изменить имя',
+              tooltip: tr(context, 'Изменить имя', 'Edit name'),
               visualDensity: VisualDensity.compact,
               onPressed: _editName,
               icon: Icon(Icons.edit_outlined, color: _accent, size: 19),
             ),
           ]),
-          Text('Личный профиль', style: TextStyle(color: _muted, fontSize: 11)),
+          Text(tr(context, 'Личный профиль', 'Personal profile'), style: TextStyle(color: _muted, fontSize: 11)),
           const SizedBox(height: 5),
-          Text('Нажми на фотографию, чтобы посмотреть или изменить её.',
+          Text(tr(context, 'Нажми на фотографию, чтобы посмотреть или изменить её.', 'Tap the photo to view or change it.'),
             style: TextStyle(color: _muted, fontSize: 10)),
         ])),
       ]),
@@ -974,8 +975,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionTitle(
-          'Общая статистика',
-          subtitle: 'Результаты за всё время использования',
+          tr(context, 'Общая статистика', 'Overall statistics'),
+          subtitle: tr(context, 'Результаты за всё время использования', 'Results across all time'),
         ),
         GridView.count(
           crossAxisCount: 2,
@@ -987,19 +988,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           children: [
             _statCard(
               icon: Icons.task_alt_rounded,
-              title: 'Выполнено задач',
+              title: tr(context, 'Выполнено задач', 'Completed tasks'),
               value: '${_stats.completedTasks}',
               subtitle: 'Из ${_stats.totalTasks} задач',
             ),
             _statCard(
               icon: Icons.local_fire_department_rounded,
-              title: 'Текущая серия',
+              title: tr(context, 'Текущая серия', 'Current streak'),
               value: '${_stats.currentStreak}',
-              subtitle: 'Дней подряд',
+              subtitle: tr(context, 'Дней подряд', 'Consecutive days'),
             ),
             _statCard(
               icon: Icons.calendar_month_rounded,
-              title: 'Активные дни',
+              title: tr(context, 'Активные дни', 'Active days'),
               value: '${_stats.recordedDays}',
               subtitle: 'С сохранённой активностью',
             ),
@@ -1385,21 +1386,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Widget _personalAchievementsSection() {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _sectionTitle(
-        'Личные достижения',
-        subtitle: 'Привычки, книги и важные результаты, которые ты сам отметил.',
+        tr(context, 'Личные достижения', 'Personal achievements'),
+        subtitle: tr(context, 'Привычки, книги и важные результаты, которые ты сам отметил.', 'Habits, books and important milestones you have recorded.'),
       ),
       _panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Icon(Icons.workspace_premium_rounded, color: _accent, size: 22),
           const SizedBox(width: 9),
-          Expanded(child: Text('Моя коллекция', style: TextStyle(color: _text, fontWeight: FontWeight.w800))),
+          Expanded(child: Text(tr(context, 'Моя коллекция', 'My collection'), style: TextStyle(color: _text, fontWeight: FontWeight.w800))),
           Text('${_personalAchievements.length}', style: TextStyle(color: _accent, fontWeight: FontWeight.w800)),
           IconButton(onPressed: _addPersonalAchievement, icon: Icon(Icons.add_circle_outline, color: _accent),
             tooltip: 'Добавить достижение'),
         ]),
         if (_personalAchievements.isEmpty)
           Padding(padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Text('Здесь будут твои личные победы. Например: «Закончил читать книгу “...”».',
+            child: Text(tr(context, 'Здесь будут твои личные победы. Например: «Закончил читать книгу “...”».', 'Your personal milestones will appear here. For example: “Finished reading a book.”'),
               style: TextStyle(color: _muted, fontSize: 12, height: 1.4)))
         else
           for (var i = 0; i < _personalAchievements.length; i++) ...[
