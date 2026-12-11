@@ -842,7 +842,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                     fontSize: 13,
                   ),
                   decoration: _inputDecoration(_tr('Единица', 'Unit')),
-                  items: const [
+                  items: [
                     DropdownMenuItem(
                       value: 'reps',
                       child: Text(_tr('Повторения', 'Repetitions')),
@@ -1016,7 +1016,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          exercise.name,
+                          _exerciseName(exercise),
                           style: TextStyle(
                             color: _text,
                             fontSize: 13,
