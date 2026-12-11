@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/theme.dart';
+import 'core/strings.dart';
 import 'features/settings/settings_provider.dart';
 import 'features/shell/home_shell.dart';
 
@@ -12,6 +13,7 @@ class ConsistApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final s = settings.valueOrNull;
+    final english = s?.lang == 'en';
     final accent = accentById(s?.accent ?? 'violet');
     final mode = switch (s?.theme) {
       'light' => ThemeMode.light,
@@ -28,7 +30,7 @@ class ConsistApp extends ConsumerWidget {
       home: settings.when(
         data: (_) => const HomeShell(),
         loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
-        error: (e, _) => Scaffold(body: Center(child: Text('Database error: $e'))),
+        error: (e, _) => Scaffold(body: Center(child: Text(english ? 'Database error: $e' : 'Ошибка базы данных: $e'))),
       ),
     );
   }
