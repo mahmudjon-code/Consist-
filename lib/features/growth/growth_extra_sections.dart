@@ -670,7 +670,7 @@ class _GrowthExtraSectionsState
                     await _deleteGoal(goal);
                   }
                 },
-                itemBuilder: (_) => const [
+                itemBuilder: (_) => [
                   PopupMenuItem(
                     value: 'edit',
                     child: Text(tr(context, 'Изменить', 'Edit')),
