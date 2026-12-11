@@ -1279,7 +1279,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
       await action();
 
       if (mounted) {
-        _message(_tr('Сохранено.', 'Saved.'));
+        _message(_tr(tr(context, 'Сохранено.', 'Saved.'), 'Saved.'));
       }
     } catch (error) {
       if (!mounted) return;
@@ -1287,9 +1287,9 @@ class _SportScreenState extends ConsumerState<SportScreen> {
       final message = error.toString().contains(
         'sport_exercise_already_exists',
       )
-          ? _tr('Такое упражнение уже существует.', 'This exercise already exists.')
+          ? _tr(tr(context, 'Такое упражнение уже существует.', 'This exercise already exists.'), 'This exercise already exists.')
           : error.toString().contains('sport_exercise_not_found')
-              ? _tr('Упражнение не найдено.', 'Exercise not found.')
+              ? _tr(tr(context, 'Упражнение не найдено.', 'Exercise not found.'), 'Exercise not found.')
               : '${_tr('Не удалось выполнить действие', 'Action failed')}: $error';
 
       _message(message);
