@@ -975,8 +975,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionTitle(
-          tr(context, tr(context, 'Общая статистика', 'Overall statistics'), 'Overall statistics'),
-          subtitle: tr(context, tr(context, 'Результаты за всё время использования', 'Results across all time'), 'Results across all time'),
+          tr(context, 'Общая статистика', 'Overall statistics'),
+          subtitle: tr(context, 'Результаты за всё время использования', 'Results across all time'),
         ),
         GridView.count(
           crossAxisCount: 2,
@@ -988,7 +988,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           children: [
             _statCard(
               icon: Icons.task_alt_rounded,
-              title: tr(context, tr(context, 'Выполнено задач', 'Completed tasks'), 'Completed tasks'),
+              title: tr(context, 'Выполнено задач', 'Completed tasks'),
               value: '${_stats.completedTasks}',
               subtitle: tr(context, 'Из ${_stats.totalTasks} задач', 'of ${_stats.totalTasks} tasks'),
             ),
