@@ -20,6 +20,8 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
 
     private val channelName = "com.mahmudjon.consist/app_icon"
+    private val jsonPickerRequestCode = 9401
+    private var pendingJsonPickerResult: MethodChannel.Result? = null
     private var focusRingtone: Ringtone? = null
 
     private val aliases = linkedMapOf(
@@ -46,6 +48,25 @@ class MainActivity : FlutterActivity() {
             "com.mahmudjon.consist/backup"
         ).setMethodCallHandler { call, result ->
             when (call.method) {
+                "pickJsonBackup" -> {
+                    if (pendingJsonPickerResult != null) {
+                        result.error("PICKER_BUSY", "A file picker is already open.", null)
+                    } else {
+                        pendingJsonPickerResult = result
+                        try {
+                            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "application/json"
+                                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/json"))
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            startActivityForResult(intent, jsonPickerRequestCode)
+                        } catch (error: Exception) {
+                            pendingJsonPickerResult = null
+                            result.error("JSON_PICKER_FAILED", error.message, null)
+                        }
+                    }
+                }
                 "ensureJsonExtension" -> {
                     val location = call.argument<String>("uri")
                     if (location.isNullOrBlank()) {
@@ -150,7 +171,41 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    @Deprecated("Deprecated in Android API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != jsonPickerRequestCode) return
+        val pending = pendingJsonPickerResult ?: return
+        pendingJsonPickerResult = null
+        if (resultCode != RESULT_OK || data?.data == null) {
+            pending.success(null)
+            return
+        }
+        try {
+            val uri = data.data!!
+            val name = contentResolver.query(
+                uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (index >= 0) cursor.getString(index) else null
+                } else null
+            } ?: uri.lastPathSegment ?: "backup.json"
+            if (!name.lowercase().endsWith(".json")) {
+                pending.error("INVALID_FILE_TYPE", "Please select a .json backup file.", null)
+                return
+            }
+            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: throw IllegalStateException("Could not read the selected JSON file.")
+            pending.success(mapOf("name" to name, "bytes" to bytes))
+        } catch (error: Exception) {
+            pending.error("JSON_READ_FAILED", error.message, null)
+        }
+    }
+
     override fun onDestroy() {
+        pendingJsonPickerResult?.error("ACTIVITY_DESTROYED", "The file picker was interrupted.", null)
+        pendingJsonPickerResult = null
         stopFocusAlarm()
         super.onDestroy()
     }
