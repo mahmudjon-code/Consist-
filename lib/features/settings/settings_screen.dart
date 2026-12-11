@@ -101,10 +101,10 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           SegmentedButton<String>(
-            segments: const [
+            segments: [
               ButtonSegment(
                 value: 'ru',
-                label: Text('Русский'),
+                label: Text(tr(context, 'Русский', 'Russian')),
               ),
               ButtonSegment(
                 value: 'en',
@@ -381,7 +381,7 @@ class SettingsScreen extends ConsumerWidget {
           for (final minutes in options)
             DropdownMenuItem(
               value: minutes,
-              child: Text('$minutes мин'),
+              child: Text(tr(context, '$minutes мин', '$minutes min')),
             ),
         ],
         onChanged: (minutes) {
