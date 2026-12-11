@@ -451,12 +451,12 @@ class TodayScreen extends ConsumerWidget {
 
     final category = task.category >= 0 &&
             task.category < _categories.length
-        ? _categories[task.category]
+        ? categoryLabel(context, task.category)
         : 'Другое';
 
     final difficulty = task.difficulty >= 0 &&
             task.difficulty < _difficulties.length
-        ? _difficulties[task.difficulty]
+        ? difficultyLabel(context, task.difficulty)
         : 'Обычная';
 
     return Dismissible(
@@ -1145,7 +1145,7 @@ class TodayScreen extends ConsumerWidget {
                                 (i) => DropdownMenuItem(
                                   value: i,
                                   child: Text(
-                                    _categories[i],
+                                    categoryLabel(context, i),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -1176,7 +1176,7 @@ class TodayScreen extends ConsumerWidget {
                                 (i) => DropdownMenuItem(
                                   value: i,
                                   child: Text(
-                                    _difficulties[i],
+                                    difficultyLabel(context, i),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
