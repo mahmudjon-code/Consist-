@@ -66,6 +66,7 @@ class BackupService {
     'quick_tasks',
     'carry_queue',
     'habits',
+    'skills',
     'sport_exercises',
     'focus_sessions',
     'runtime_state',
@@ -74,6 +75,7 @@ class BackupService {
     'app_meta',
     'day_tasks',
     'habit_log',
+    'skill_log',
     'sport_entries',
   ];
 
