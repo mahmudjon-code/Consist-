@@ -32,6 +32,7 @@ class BackupService {
     'runtime_state',
     'weekly_goals',
     'achievements',
+    'personal_achievements',
     'app_meta',
   ];
 
@@ -54,6 +55,7 @@ class BackupService {
     'runtime_state',
     'weekly_goals',
     'achievements',
+    'personal_achievements',
     'app_meta',
   ];
 
@@ -72,6 +74,7 @@ class BackupService {
     'runtime_state',
     'weekly_goals',
     'achievements',
+    'personal_achievements',
     'app_meta',
     'day_tasks',
     'habit_log',
@@ -193,8 +196,9 @@ class BackupService {
     for (final table in _tables) {
       final rawRows = data[table];
 
-      if (rawRows == null && backupSchema < 3 &&
-          (table == 'skills' || table == 'skill_log')) {
+      if (rawRows == null && ((backupSchema < 3 &&
+          (table == 'skills' || table == 'skill_log')) ||
+          (backupSchema < 4 && table == 'personal_achievements'))) {
         validatedData[table] = <Map<String, dynamic>>[];
         continue;
       }
