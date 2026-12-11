@@ -12,7 +12,7 @@ class QuickTasksScreen extends ConsumerWidget {
   static const _categories = [
     'Без категории',
     'Учёба',
-    tr(context, 'Спорт', 'Sport'),
+    'Спорт',
     'Работа',
     'Здоровье',
     'Другое',
@@ -59,7 +59,7 @@ class QuickTasksScreen extends ConsumerWidget {
         ),
         data: (items) {
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: Text(
                 tr(context, 'Список пуст.\nДобавь первую быструю задачу.', 'The list is empty.\nAdd your first quick task.'),
                 textAlign: TextAlign.center,
@@ -116,7 +116,7 @@ class QuickTasksScreen extends ConsumerWidget {
                         _deleteTask(context, ref, task);
                       }
                     },
-                    itemBuilder: (_) => const [
+                    itemBuilder: (_) => [
                       PopupMenuItem(
                         value: 'edit',
                         child: Text(tr(context, 'Изменить', 'Edit')),
