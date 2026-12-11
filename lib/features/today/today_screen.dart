@@ -770,7 +770,7 @@ class TodayScreen extends ConsumerWidget {
           if (data.nextBedtime != null) ...[
             const SizedBox(height: 6),
             Text(
-              'На следующую ночь записано: \${data.nextBedtime}',
+              'На следующую ночь записано: ${data.nextBedtime}',
               style: TextStyle(color: _muted(context), fontSize: 12),
             ),
           ],
