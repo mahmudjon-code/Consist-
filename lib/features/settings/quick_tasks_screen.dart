@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import '../../core/strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'quick_tasks_provider.dart';
@@ -11,7 +12,7 @@ class QuickTasksScreen extends ConsumerWidget {
   static const _categories = [
     'Без категории',
     'Учёба',
-    'Спорт',
+    tr(context, 'Спорт', 'Sport'),
     'Работа',
     'Здоровье',
     'Другое',
@@ -32,7 +33,7 @@ class QuickTasksScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Быстрые задачи'),
+        title: const Text(tr(context, 'Быстрые задачи', 'Quick tasks')),
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _editTask(context, ref),
@@ -46,11 +47,11 @@ class QuickTasksScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Не удалось загрузить задачи'),
+              const Text(tr(context, 'Не удалось загрузить задачи', 'Could not load tasks')),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: notifier.refresh,
-                child: const Text('Повторить'),
+                child: const Text(tr(context, 'Повторить', 'Retry')),
               ),
             ],
           ),
@@ -59,7 +60,7 @@ class QuickTasksScreen extends ConsumerWidget {
           if (items.isEmpty) {
             return const Center(
               child: Text(
-                'Список пуст.\nДобавь первую быструю задачу.',
+                tr(context, 'Список пуст.\nДобавь первую быструю задачу.', 'The list is empty.\nAdd your first quick task.'),
                 textAlign: TextAlign.center,
               ),
             );
@@ -117,11 +118,11 @@ class QuickTasksScreen extends ConsumerWidget {
                     itemBuilder: (_) => const [
                       PopupMenuItem(
                         value: 'edit',
-                        child: Text('Изменить'),
+                        child: Text(tr(context, 'Изменить', 'Edit')),
                       ),
                       PopupMenuItem(
                         value: 'delete',
-                        child: Text('Удалить'),
+                        child: Text(tr(context, 'Удалить', 'Delete')),
                       ),
                     ],
                   ),
@@ -160,8 +161,8 @@ class QuickTasksScreen extends ConsumerWidget {
             return AlertDialog(
               title: Text(
                 task == null
-                    ? 'Новая задача'
-                    : 'Редактировать задачу',
+                    ? tr(context, 'Новая задача', 'New task')
+                    : tr(context, 'Редактировать задачу', 'Edit task'),
               ),
               content: Form(
                 key: formKey,
@@ -173,12 +174,12 @@ class QuickTasksScreen extends ConsumerWidget {
                         controller: controller,
                         autofocus: true,
                         decoration: const InputDecoration(
-                          labelText: 'Название',
+                          labelText: tr(context, 'Название', 'Name'),
                         ),
                         validator: (value) {
                           if (value == null ||
                               value.trim().isEmpty) {
-                            return 'Введи название';
+                            return tr(context, 'Введи название', 'Enter a name');
                           }
                           return null;
                         },
@@ -188,7 +189,7 @@ class QuickTasksScreen extends ConsumerWidget {
                         value: category,
                         isExpanded: true,
                         decoration: const InputDecoration(
-                          labelText: 'Категория',
+                          labelText: tr(context, 'Категория', 'Category'),
                         ),
                         items: List.generate(
                           _categories.length,
@@ -210,7 +211,7 @@ class QuickTasksScreen extends ConsumerWidget {
                         value: difficulty,
                         isExpanded: true,
                         decoration: const InputDecoration(
-                          labelText: 'Сложность',
+                          labelText: tr(context, 'Сложность', 'Difficulty'),
                         ),
                         items: List.generate(
                           _difficulties.length,
@@ -232,7 +233,7 @@ class QuickTasksScreen extends ConsumerWidget {
                         controller: minutesController,
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
-                          labelText: 'Время в минутах',
+                          labelText: tr(context, 'Время в минутах', 'Time in minutes'),
                         ),
                         validator: (value) {
                           final minutes = int.tryParse(
@@ -242,7 +243,7 @@ class QuickTasksScreen extends ConsumerWidget {
                           if (minutes == null ||
                               minutes < 0 ||
                               minutes > 1440) {
-                            return 'Укажи число от 0 до 1440';
+                            return tr(context, 'Укажи число от 0 до 1440', 'Enter a number from 0 to 1440');
                           }
 
                           return null;
@@ -256,7 +257,7 @@ class QuickTasksScreen extends ConsumerWidget {
                 TextButton(
                   onPressed: () =>
                       Navigator.pop(dialogContext),
-                  child: const Text('Отмена'),
+                  child: const Text(tr(context, 'Отмена', 'Cancel')),
                 ),
                 FilledButton(
                   onPressed: () async {
@@ -299,14 +300,14 @@ class QuickTasksScreen extends ConsumerWidget {
                             .showSnackBar(
                           SnackBar(
                             content: Text(
-                              'Не удалось сохранить: $error',
+                              tr(context, 'Не удалось сохранить: $error', 'Could not save: $error'),
                             ),
                           ),
                         );
                       }
                     }
                   },
-                  child: const Text('Сохранить'),
+                  child: const Text(tr(context, 'Сохранить', 'Save')),
                 ),
               ],
             );
@@ -327,18 +328,18 @@ class QuickTasksScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Удалить задачу?'),
-        content: Text('«${task.title}» будет удалена из списка.'),
+        title: const Text(tr(context, 'Удалить задачу?', 'Delete task?')),
+        content: Text(tr(context, '«${task.title}» будет удалена из списка.', '“${task.title}” will be removed from the list.')),
         actions: [
           TextButton(
             onPressed: () =>
                 Navigator.pop(dialogContext, false),
-            child: const Text('Отмена'),
+            child: const Text(tr(context, 'Отмена', 'Cancel')),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.pop(dialogContext, true),
-            child: const Text('Удалить'),
+            child: const Text(tr(context, 'Удалить', 'Delete')),
           ),
         ],
       ),
