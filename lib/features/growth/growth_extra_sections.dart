@@ -405,7 +405,7 @@ class _GrowthExtraSectionsState
                             (hours < 0 || hours > 24)) {
                           ScaffoldMessenger.of(context)
                               .showSnackBar(
-                            const SnackBar(
+                            SnackBar(
                               content: Text(
                                 tr(context, 'Сон должен быть от 0 до 24 часов.', 'Sleep must be between 0 and 24 hours.'),
                               ),
