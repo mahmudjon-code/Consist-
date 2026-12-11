@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.media.Ringtone
+import android.media.RingtoneManager
 import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -14,6 +16,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
 
     private val channelName = "com.mahmudjon.consist/app_icon"
+    private var focusRingtone: Ringtone? = null
 
     private val aliases = linkedMapOf(
         "default" to "com.mahmudjon.consist.MainActivityDefault",
@@ -41,6 +44,16 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "getCurrentIcon" -> result.success(getCurrentIcon())
 
+                "startFocusAlarm" -> {
+                    startFocusAlarm()
+                    result.success(true)
+                }
+
+                "stopFocusAlarm" -> {
+                    stopFocusAlarm()
+                    result.success(true)
+                }
+
                 "setAppIcon" -> {
                     val iconId = call.argument<String>("iconId")
                     if (iconId == null || !aliases.containsKey(iconId)) {
@@ -64,6 +77,36 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun startFocusAlarm() {
+        try {
+            stopFocusAlarm()
+            val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            if (alarmUri != null) {
+                focusRingtone = RingtoneManager.getRingtone(this, alarmUri)
+                focusRingtone?.isLooping = true
+                focusRingtone?.play()
+            }
+        } catch (error: Exception) {
+            Log.e("ConsistFocusAlarm", "Unable to start focus alarm", error)
+        }
+    }
+
+    private fun stopFocusAlarm() {
+        try {
+            focusRingtone?.stop()
+        } catch (error: Exception) {
+            Log.e("ConsistFocusAlarm", "Unable to stop focus alarm", error)
+        } finally {
+            focusRingtone = null
+        }
+    }
+
+    override fun onDestroy() {
+        stopFocusAlarm()
+        super.onDestroy()
     }
 
     private fun getCurrentIcon(): String {
