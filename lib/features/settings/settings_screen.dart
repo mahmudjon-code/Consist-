@@ -182,30 +182,6 @@ class SettingsScreen extends ConsumerWidget {
           ),
 
           const SizedBox(height: 32),
-          _sectionTitle(context, tr(context, 'Уведомления', 'Notifications')),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(tr(context, 'Ежедневное напоминание', 'Daily reminder')),
-            subtitle: Text(
-              tr(context, '3–4 напоминания в день в разное время', '3–4 reminders per day at varying times'),
-            ),
-            value: settings.notificationsEnabled,
-            onChanged: (enabled) async {
-              final success =
-                  await notifier.setNotificationsEnabled(enabled);
-
-              if (!context.mounted || success) return;
-
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    tr(context, 'Разреши уведомления для Consist в настройках Android.', 'Allow notifications for Consist in Android settings.'),
-                  ),
-                ),
-              );
-            },
-          ),
           const SizedBox(height: 32),
           _sectionTitle(context, tr(context, 'Данные', 'Data')),
           const SizedBox(height: 8),
