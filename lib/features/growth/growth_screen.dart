@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/data_refresh.dart';
@@ -1132,18 +1134,10 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
   Widget _graph() {
     final dates = _graphDates();
     final values = dates.map(_valueFor).toList();
-
     final maxValue = values.fold<double>(
       0,
       (max, value) => value > max ? value : max,
     );
-    final firstValue = values.isEmpty ? 0.0 : values.first;
-    final lastValue = values.isEmpty ? 0.0 : values.last;
-    final trendIcon = lastValue > firstValue
-        ? Icons.trending_up_rounded
-        : lastValue < firstValue
-            ? Icons.trending_down_rounded
-            : Icons.trending_flat_rounded;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1155,27 +1149,18 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _t('Динамика активности', 'Activity trend'),
-                  style: TextStyle(
-                    color: _text,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            _t('Динамика активности', 'Activity trend'),
+            style: TextStyle(
+              color: _text,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+            ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 5),
           Text(
             _metricUnit,
-            style: TextStyle(
-              color: _muted,
-              fontSize: 11,
-            ),
+            style: TextStyle(color: _muted, fontSize: 12),
           ),
           const SizedBox(height: 15),
           Wrap(
@@ -1189,154 +1174,66 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
           ),
           const SizedBox(height: 18),
           SizedBox(
-            height: 145,
-            child: Stack(
+            height: 205,
+            child: Column(
               children: [
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Icon(
-                      trendIcon,
-                      color: Colors.white,
-                      size: 32,
-                      shadows: const [
-                        Shadow(
-                          color: Color(0xAAFFFFFF),
-                          blurRadius: 8,
-                          offset: Offset(0, 0),
+                SizedBox(
+                  height: 19,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: List.generate(values.length, (index) {
+                      final showLabel = _periodDays == 7 ||
+                          index % (_periodDays == 30 ? 5 : 15) == 0 ||
+                          index == values.length - 1;
+                      return Expanded(
+                        child: Center(
+                          child: Text(
+                            showLabel ? _metricValue(values[index]) : '',
+                            style: TextStyle(
+                              color: _muted,
+                              fontSize: _periodDays == 7 ? 10 : 8,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
-                        Shadow(
-                          color: Color(0x99000000),
-                          blurRadius: 4,
-                          offset: Offset(1, 2),
-                        ),
-                      ],
-                    ),
+                      );
+                    }),
                   ),
                 ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: List.generate(dates.length, (index) {
-                final value = values[index];
-
-                final height = maxValue == 0
-                    ? 3.0
-                    : (value / maxValue * 92)
-                        .clamp(3.0, 92.0)
-                        .toDouble();
-
-                final showLabel = _periodDays == 7 ||
-                    index % 5 == 0 ||
-                    index == dates.length - 1;
-
-                return Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: _periodDays == 7 ? 3 : 0.5,
+                Expanded(
+                  child: CustomPaint(
+                    painter: _Activity3DChartPainter(
+                      values: values,
+                      maxValue: maxValue,
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        if (_periodDays == 7)
-                          Text(
-                            _metricValue(value),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+                SizedBox(
+                  height: 20,
+                  child: Row(
+                    children: List.generate(dates.length, (index) {
+                      final showLabel = _periodDays == 7 ||
+                          index % (_periodDays == 30 ? 5 : 15) == 0 ||
+                          index == dates.length - 1;
+                      return Expanded(
+                        child: Center(
+                          child: Text(
+                            showLabel
+                                ? _periodDays == 7
+                                    ? _weekday(dates[index])
+                                    : '${dates[index].day}'
+                                : '',
                             style: TextStyle(
                               color: _muted,
                               fontSize: 9,
                               fontWeight: FontWeight.w600,
                             ),
-                          )
-                        else
-                          const SizedBox(height: 12),
-                        const SizedBox(height: 7),
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.bottomCenter,
-                            child: Container(
-                              width: _periodDays == 7 ? 23 : null,
-                              constraints: const BoxConstraints(
-                                minWidth: 8,
-                                maxWidth: 24,
-                              ),
-                              height: height,
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: value == 0
-                                      ? [
-                                          _accent.withOpacity(0.20),
-                                          _accent.withOpacity(0.08),
-                                        ]
-                                      : [
-                                          Color.lerp(_accent, Colors.white, 0.24)!,
-                                          _accent,
-                                          Color.lerp(_accent, Colors.black, 0.24)!,
-                                        ],
-                                  stops: value == 0 ? null : const [0, 0.48, 1],
-                                ),
-                                borderRadius: BorderRadius.circular(3),
-                                border: Border.all(
-                                  color: _accent.withOpacity(value == 0 ? 0.18 : 0.65),
-                                  width: 0.7,
-                                ),
-                                boxShadow: value == 0
-                                    ? const []
-                                    : [
-                                        BoxShadow(
-                                          color: _accent.withOpacity(0.20),
-                                          blurRadius: 7,
-                                          offset: const Offset(2, 3),
-                                        ),
-                                      ],
-                              ),
-                              child: value == 0
-                                  ? null
-                                  : Row(
-                                      children: [
-                                        Container(
-                                          width: 3,
-                                          decoration: BoxDecoration(
-                                            color: Colors.white.withOpacity(0.22),
-                                            borderRadius: const BorderRadius.horizontal(
-                                              left: Radius.circular(6),
-                                            ),
-                                          ),
-                                        ),
-                                        const Spacer(),
-                                        Container(
-                                          width: 3,
-                                          decoration: BoxDecoration(
-                                            color: Colors.black.withOpacity(0.10),
-                                            borderRadius: const BorderRadius.horizontal(
-                                              right: Radius.circular(6),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                            ),
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          showLabel
-                              ? _periodDays == 7
-                                  ? _weekday(dates[index])
-                                  : '${dates[index].day}'
-                              : '',
-                          style: TextStyle(
-                            color: _muted,
-                            fontSize: 9,
-                          ),
-                        ),
-                      ],
-                    ),
+                      );
+                    }),
                   ),
-                );
-                  }),
                 ),
               ],
             ),
@@ -1345,10 +1242,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
             const SizedBox(height: 8),
             Text(
               _t('Пока нет данных для этого графика.', 'No data for this chart yet.'),
-              style: TextStyle(
-                color: _muted,
-                fontSize: 12,
-              ),
+              style: TextStyle(color: _muted, fontSize: 12),
             ),
           ],
         ],
@@ -1931,6 +1825,143 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
         ],
       ),
     );
+  }
+}
+
+
+class _Activity3DChartPainter extends CustomPainter {
+  const _Activity3DChartPainter({
+    required this.values,
+    required this.maxValue,
+  });
+
+  final List<double> values;
+  final double maxValue;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty || size.width <= 0 || size.height <= 0) return;
+
+    const baselineGap = 7.0;
+    final baseline = size.height - baselineGap;
+    final topPadding = 13.0;
+    final chartHeight = baseline - topPadding;
+    final slot = size.width / values.length;
+    final barWidth = (slot * (values.length <= 7 ? 0.58 : 0.62))
+        .clamp(3.0, 22.0)
+        .toDouble();
+    final depth = (barWidth * 0.24).clamp(2.0, 6.0).toDouble();
+
+    final baselinePaint = Paint()
+      ..color = const Color(0xFF78909C).withOpacity(0.24)
+      ..strokeWidth = 1;
+    canvas.drawLine(
+      Offset(0, baseline),
+      Offset(size.width, baseline),
+      baselinePaint,
+    );
+
+    final points = <Offset>[];
+    for (var i = 0; i < values.length; i++) {
+      final value = values[i];
+      final normalized = maxValue <= 0 ? 0.025 : (value / maxValue).clamp(0.025, 1.0);
+      final barHeight = chartHeight * normalized;
+      final centerX = slot * (i + 0.5);
+      final left = centerX - barWidth / 2;
+      final top = baseline - barHeight;
+
+      final front = Rect.fromLTWH(left, top, barWidth, barHeight);
+      final frontPaint = Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF56D8F2),
+            Color(0xFF168FD0),
+            Color(0xFF07539B),
+          ],
+          stops: [0, 0.52, 1],
+        ).createShader(front);
+      final side = Path()
+        ..moveTo(front.right, top)
+        ..lineTo(front.right + depth, top - depth * 0.72)
+        ..lineTo(front.right + depth, baseline - depth * 0.72)
+        ..lineTo(front.right, baseline)
+        ..close();
+      final sidePaint = Paint()..color = const Color(0xFF063D78);
+      final topFace = Path()
+        ..moveTo(left, top)
+        ..lineTo(left + depth, top - depth * 0.72)
+        ..lineTo(front.right + depth, top - depth * 0.72)
+        ..lineTo(front.right, top)
+        ..close();
+      final topPaint = Paint()..color = const Color(0xFF8CEBFA);
+
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(front, const Radius.circular(2.5)),
+        frontPaint,
+      );
+      canvas.drawPath(side, sidePaint);
+      canvas.drawPath(topFace, topPaint);
+
+      final highlight = Paint()
+        ..color = Colors.white.withOpacity(value <= 0 ? 0.04 : 0.22)
+        ..strokeWidth = 1.2;
+      canvas.drawLine(
+        Offset(left + 2, top + 3),
+        Offset(left + 2, baseline - 2),
+        highlight,
+      );
+
+      points.add(Offset(centerX, top - depth * 0.72 - 5));
+    }
+
+    if (points.length >= 2) {
+      final trendPath = Path()..moveTo(points.first.dx, points.first.dy);
+      for (var i = 1; i < points.length; i++) {
+        final previous = points[i - 1];
+        final current = points[i];
+        final midX = (previous.dx + current.dx) / 2;
+        trendPath.lineTo(midX, previous.dy);
+        trendPath.lineTo(current.dx, current.dy);
+      }
+
+      final linePaint = Paint()
+        ..color = const Color(0xFF25BDEB)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      canvas.drawPath(trendPath, linePaint);
+
+      final last = points.last;
+      final before = points[points.length - 2];
+      final direction = last - before;
+      final angle = direction.direction;
+      const arrowLength = 11.0;
+      const arrowWidth = 6.5;
+      final tip = last + Offset(math.cos(angle), math.sin(angle)) * 8;
+      final base = tip - Offset(math.cos(angle), math.sin(angle)) * arrowLength;
+      final normal = Offset(-math.sin(angle), math.cos(angle)) * arrowWidth;
+      final arrow = Path()
+        ..moveTo(tip.dx, tip.dy)
+        ..lineTo(base.dx + normal.dx, base.dy + normal.dy)
+        ..lineTo(base.dx - normal.dx, base.dy - normal.dy)
+        ..close();
+      canvas.drawPath(arrow, Paint()..color = const Color(0xFF25BDEB));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _Activity3DChartPainter oldDelegate) {
+    if (oldDelegate.maxValue != maxValue ||
+        oldDelegate.values.length != values.length) {
+      return true;
+    }
+    for (var i = 0; i < values.length; i++) {
+      if (oldDelegate.values[i] != values[i]) return true;
+    }
+    return false;
   }
 }
 
