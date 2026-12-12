@@ -31,15 +31,23 @@ class NotificationService {
     _initialized = true;
   }
 
-  /// Requests Android's notification permission only after the user has
-  /// explicitly chosen to enable reminders in the in-app consent dialog.
-  static Future<bool> requestPermission() async {
+  /// Returns the current Android notification permission state.
+  static Future<bool> notificationsAreEnabled() async {
     await initialize();
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
+    final enabled = await android?.areNotificationsEnabled();
+    return enabled ?? false;
+  }
+
+  /// Never requests permission again when Android has already granted it.
+  static Future<bool> requestPermission() async {
+    await initialize();
+    if (await notificationsAreEnabled()) return true;
+
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
     final granted = await android?.requestNotificationsPermission();
-    // On Android versions before runtime notification permission, null means
-    // that no permission prompt is required.
     return granted ?? true;
   }
 
