@@ -1917,19 +1917,45 @@ class _Activity3DChartPainter extends CustomPainter {
     }
 
     if (points.length >= 2) {
+      // A gently smoothed trend line follows the tops of the 3D columns.
       final trendPath = Path()..moveTo(points.first.dx, points.first.dy);
       for (var i = 1; i < points.length; i++) {
         final previous = points[i - 1];
         final current = points[i];
-        final midX = (previous.dx + current.dx) / 2;
-        trendPath.lineTo(midX, previous.dy);
-        trendPath.lineTo(current.dx, current.dy);
+        final mid = Offset(
+          (previous.dx + current.dx) / 2,
+          (previous.dy + current.dy) / 2,
+        );
+        trendPath.quadraticBezierTo(
+          previous.dx,
+          previous.dy,
+          mid.dx,
+          mid.dy,
+        );
+        if (i == points.length - 1) {
+          trendPath.quadraticBezierTo(
+            current.dx,
+            current.dy,
+            current.dx,
+            current.dy,
+          );
+        }
       }
 
-      final linePaint = Paint()
-        ..color = const Color(0xFF25BDEB)
+      // Soft halo keeps the white line readable over the blue bars.
+      final glowPaint = Paint()
+        ..color = Colors.white.withOpacity(0.20)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.2
+        ..strokeWidth = 7
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
+      canvas.drawPath(trendPath, glowPaint);
+
+      final linePaint = Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.4
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round;
       canvas.drawPath(trendPath, linePaint);
@@ -1938,9 +1964,9 @@ class _Activity3DChartPainter extends CustomPainter {
       final before = points[points.length - 2];
       final direction = last - before;
       final angle = direction.direction;
-      const arrowLength = 11.0;
+      const arrowLength = 12.0;
       const arrowWidth = 6.5;
-      final tip = last + Offset(math.cos(angle), math.sin(angle)) * 8;
+      final tip = last + Offset(math.cos(angle), math.sin(angle)) * 7;
       final base = tip - Offset(math.cos(angle), math.sin(angle)) * arrowLength;
       final normal = Offset(-math.sin(angle), math.cos(angle)) * arrowWidth;
       final arrow = Path()
@@ -1948,7 +1974,12 @@ class _Activity3DChartPainter extends CustomPainter {
         ..lineTo(base.dx + normal.dx, base.dy + normal.dy)
         ..lineTo(base.dx - normal.dx, base.dy - normal.dy)
         ..close();
-      canvas.drawPath(arrow, Paint()..color = const Color(0xFF25BDEB));
+      canvas.drawPath(
+        arrow,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.fill,
+      );
     }
   }
 
