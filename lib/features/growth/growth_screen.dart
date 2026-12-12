@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../core/data_refresh.dart';
@@ -1220,18 +1218,68 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
                           child: Align(
                             alignment: Alignment.bottomCenter,
                             child: Container(
-                              width: _periodDays == 7 ? 19 : null,
+                              width: _periodDays == 7 ? 23 : null,
                               constraints: const BoxConstraints(
-                                minWidth: 3,
-                                maxWidth: 14,
+                                minWidth: 4,
+                                maxWidth: 18,
                               ),
                               height: height,
                               decoration: BoxDecoration(
-                                color: _accent.withOpacity(
-                                  value == 0 ? 0.13 : 0.85,
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: value == 0
+                                      ? [
+                                          _accent.withOpacity(0.20),
+                                          _accent.withOpacity(0.08),
+                                        ]
+                                      : [
+                                          Color.lerp(_accent, Colors.white, 0.24)!,
+                                          _accent,
+                                          Color.lerp(_accent, Colors.black, 0.24)!,
+                                        ],
+                                  stops: value == 0 ? null : const [0, 0.48, 1],
                                 ),
-                                borderRadius: BorderRadius.circular(5),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: _accent.withOpacity(value == 0 ? 0.18 : 0.65),
+                                  width: 0.7,
+                                ),
+                                boxShadow: value == 0
+                                    ? const []
+                                    : [
+                                        BoxShadow(
+                                          color: _accent.withOpacity(0.20),
+                                          blurRadius: 7,
+                                          offset: const Offset(2, 3),
+                                        ),
+                                      ],
                               ),
+                              child: value == 0
+                                  ? null
+                                  : Row(
+                                      children: [
+                                        Container(
+                                          width: 3,
+                                          decoration: BoxDecoration(
+                                            color: Colors.white.withOpacity(0.22),
+                                            borderRadius: const BorderRadius.horizontal(
+                                              left: Radius.circular(6),
+                                            ),
+                                          ),
+                                        ),
+                                        const Spacer(),
+                                        Container(
+                                          width: 3,
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withOpacity(0.10),
+                                            borderRadius: const BorderRadius.horizontal(
+                                              right: Radius.circular(6),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                             ),
                           ),
                         ),
@@ -1252,16 +1300,6 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
                   ),
                 );
                   }),
-                ),
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: CustomPaint(
-                      painter: _GrowthTrendPainter(
-                        values: values,
-                        color: _accent,
-                      ),
-                    ),
-                  ),
                 ),
               ],
             ),
@@ -1937,88 +1975,4 @@ class _CategoryStats {
   int total = 0;
   int completed = 0;
   int completedMinutes = 0;
-}
-
-
-class _GrowthTrendPainter extends CustomPainter {
-  const _GrowthTrendPainter({
-    required this.values,
-    required this.color,
-  });
-
-  final List<double> values;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (values.length < 2) return;
-
-    final maxValue = values.fold<double>(
-      0,
-      (current, value) => math.max(current, value).toDouble(),
-    );
-
-    final points = <Offset>[];
-    final plotTop = 22.0;
-    final plotBottom = size.height - 24.0;
-    final plotHeight = plotBottom - plotTop;
-
-    for (var i = 0; i < values.length; i++) {
-      final x = size.width * (i + 0.5) / values.length;
-      final normalized = maxValue <= 0 ? 0.0 : values[i] / maxValue;
-      final y = plotBottom - normalized * (plotHeight - 4);
-      points.add(Offset(x, y));
-    }
-
-    final linePaint = Paint()
-      ..color = color
-      ..strokeWidth = 2.4
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..style = PaintingStyle.stroke;
-
-    final path = Path()..moveTo(points.first.dx, points.first.dy);
-    for (final point in points.skip(1)) {
-      path.lineTo(point.dx, point.dy);
-    }
-    canvas.drawPath(path, linePaint);
-
-    final dotPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-    for (final point in points) {
-      canvas.drawCircle(point, 2.8, dotPaint);
-    }
-
-    final last = points.last;
-    final previous = points[points.length - 2];
-    final angle = math.atan2(last.dy - previous.dy, last.dx - previous.dx);
-    const arrowLength = 9.0;
-    const arrowWidth = 5.0;
-    final tip = last;
-    final base = Offset(
-      tip.dx - arrowLength * math.cos(angle),
-      tip.dy - arrowLength * math.sin(angle),
-    );
-    final left = Offset(
-      base.dx + arrowWidth * math.sin(angle),
-      base.dy - arrowWidth * math.cos(angle),
-    );
-    final right = Offset(
-      base.dx - arrowWidth * math.sin(angle),
-      base.dy + arrowWidth * math.cos(angle),
-    );
-
-    final arrow = Path()
-      ..moveTo(tip.dx, tip.dy)
-      ..lineTo(left.dx, left.dy)
-      ..lineTo(right.dx, right.dy)
-      ..close();
-    canvas.drawPath(arrow, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(covariant _GrowthTrendPainter oldDelegate) {
-    return oldDelegate.values != values || oldDelegate.color != color;
-  }
 }
