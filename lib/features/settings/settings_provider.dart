@@ -225,16 +225,6 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
           english: current.lang == 'en',
         );
 
-        final scheduled = true;
-        if (!scheduled) {
-          await _repo.set('notifications_enabled', 'false');
-          state = AsyncData(
-            state.valueOrNull!.copyWith(
-              notificationsEnabled: false,
-            ),
-          );
-          return false;
-        }
       }
     }
 
