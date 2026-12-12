@@ -73,7 +73,7 @@ class NotificationService {
       ];
 
       if (random.nextInt(100) < 35) {
-        windows.add((20, 0, 90)); // optional fourth reminder
+        windows.add((20, 30, 90)); // optional fourth reminder
       }
 
       for (var slot = 0; slot < windows.length; slot++) {
