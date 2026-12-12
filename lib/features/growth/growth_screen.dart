@@ -1864,7 +1864,7 @@ class _Activity3DChartPainter extends CustomPainter {
     final points = <Offset>[];
     for (var i = 0; i < values.length; i++) {
       final value = values[i];
-      final normalized = maxValue <= 0 ? 0.025 : (value / maxValue).clamp(0.025, 1.0);
+      final normalized = (maxValue <= 0 ? 0.025 : (value / maxValue).clamp(0.025, 1.0)).toDouble();
       final barHeight = chartHeight * normalized;
       final centerX = slot * (i + 0.5);
       final left = centerX - barWidth / 2;
