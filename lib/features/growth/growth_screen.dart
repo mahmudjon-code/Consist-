@@ -1137,6 +1137,13 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
       0,
       (max, value) => value > max ? value : max,
     );
+    final firstValue = values.isEmpty ? 0.0 : values.first;
+    final lastValue = values.isEmpty ? 0.0 : values.last;
+    final trendIcon = lastValue > firstValue
+        ? Icons.trending_up_rounded
+        : lastValue < firstValue
+            ? Icons.trending_down_rounded
+            : Icons.trending_flat_rounded;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1148,13 +1155,36 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            _t('Динамика активности', 'Activity trend'),
-            style: TextStyle(
-              color: _text,
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _t('Динамика активности', 'Activity trend'),
+                  style: TextStyle(
+                    color: _text,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Icon(
+                trendIcon,
+                color: Colors.white,
+                size: 27,
+                shadows: const [
+                  Shadow(
+                    color: Color(0xAAFFFFFF),
+                    blurRadius: 7,
+                    offset: Offset(0, 0),
+                  ),
+                  Shadow(
+                    color: Color(0x99000000),
+                    blurRadius: 3,
+                    offset: Offset(1, 2),
+                  ),
+                ],
+              ),
+            ],
           ),
           const SizedBox(height: 4),
           Text(
@@ -1220,8 +1250,8 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
                             child: Container(
                               width: _periodDays == 7 ? 23 : null,
                               constraints: const BoxConstraints(
-                                minWidth: 4,
-                                maxWidth: 18,
+                                minWidth: 8,
+                                maxWidth: 24,
                               ),
                               height: height,
                               decoration: BoxDecoration(
@@ -1240,7 +1270,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
                                         ],
                                   stops: value == 0 ? null : const [0, 0.48, 1],
                                 ),
-                                borderRadius: BorderRadius.circular(6),
+                                borderRadius: BorderRadius.circular(3),
                                 border: Border.all(
                                   color: _accent.withOpacity(value == 0 ? 0.18 : 0.65),
                                   width: 0.7,
