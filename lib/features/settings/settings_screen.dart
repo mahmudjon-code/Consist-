@@ -188,7 +188,7 @@ class SettingsScreen extends ConsumerWidget {
             contentPadding: EdgeInsets.zero,
             title: Text(tr(context, 'Ежедневное напоминание', 'Daily reminder')),
             subtitle: Text(
-              tr(context, 'Напоминать проверить планы и задачи', 'Remind me to review plans and tasks'),
+              tr(context, '3–4 напоминания в день в разное время', '3–4 reminders per day at varying times'),
             ),
             value: settings.notificationsEnabled,
             onChanged: (enabled) async {
@@ -206,46 +206,6 @@ class SettingsScreen extends ConsumerWidget {
               );
             },
           ),
-          const Divider(height: 1),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.access_time),
-            title: Text(tr(context, 'Время напоминания', 'Reminder time')),
-            subtitle: Text(
-              TimeOfDay(
-                hour: settings.notificationHour,
-                minute: settings.notificationMinute,
-              ).format(context),
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () async {
-              final picked = await showTimePicker(
-                context: context,
-                initialTime: TimeOfDay(
-                  hour: settings.notificationHour,
-                  minute: settings.notificationMinute,
-                ),
-              );
-
-              if (picked == null || !context.mounted) return;
-
-              final success = await notifier.setNotificationTime(
-                hour: picked.hour,
-                minute: picked.minute,
-              );
-
-              if (!context.mounted || success) return;
-
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    tr(context, 'Не удалось включить напоминание. Проверь разрешения Android.', 'Could not enable reminders. Check Android permissions.'),
-                  ),
-                ),
-              );
-            },
-          ),
-
           const SizedBox(height: 32),
           _sectionTitle(context, tr(context, 'Данные', 'Data')),
           const SizedBox(height: 8),
