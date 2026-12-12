@@ -14,6 +14,9 @@ import '../profile/profile_screen.dart';
 import '../settings/settings_screen.dart';
 import '../sport/sport_screen.dart';
 import '../today/today_screen.dart';
+import '../settings/notification_service.dart';
+import '../settings/settings_provider.dart';
+import '../../data/settings_repository.dart';
 
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
@@ -50,6 +53,61 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
         _refreshAll();
       }
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _showNotificationConsent();
+    });
+  }
+
+  Future<void> _showNotificationConsent() async {
+    final repository = SettingsRepository();
+    final saved = await repository.all();
+    if (!mounted || saved['notifications_prompted'] == 'true') return;
+
+    if (saved['notifications_enabled'] == 'true') {
+      await repository.set('notifications_prompted', 'true');
+      return;
+    }
+
+    final english = !ref.read(stringsProvider).ru;
+    final accepted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(english ? 'Enable reminders?' : 'Включить уведомления?'),
+        content: Text(
+          english
+              ? 'Consist can send 3 daily reminders, with a possible fourth reminder, to help you review your plans and progress. Times and messages will vary.'
+              : 'Consist может отправлять 3 напоминания в день, иногда — четвёртое, чтобы помогать проверять планы и прогресс. Время и текст напоминаний будут меняться.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(english ? 'Not now' : 'Не сейчас'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(english ? 'Enable' : 'Включить'),
+          ),
+        ],
+      ),
+    );
+
+    await repository.set('notifications_prompted', 'true');
+    if (!mounted || accepted != true) return;
+
+    final enabled =
+        await ref.read(settingsProvider.notifier).setNotificationsEnabled(true);
+    if (!enabled && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            english
+                ? 'Notification permission was not granted. You can enable it in Android settings.'
+                : 'Разрешение на уведомления не получено. Их можно включить в настройках Android.',
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -57,6 +115,14 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
     if (state == AppLifecycleState.resumed) {
       _lastDateKey = _dateKey();
       _refreshAll();
+      final settings = ref.read(settingsProvider).valueOrNull;
+      if (settings?.notificationsEnabled == true) {
+        unawaited(
+          NotificationService.scheduleSmartReminders(
+            english: settings!.lang == 'en',
+          ),
+        );
+      }
     }
   }
 
