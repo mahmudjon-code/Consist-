@@ -29,6 +29,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
   int _index = 0;
   Timer? _dayTimer;
   String _lastDateKey = '';
+  bool _notificationConsentStarted = false;
 
   String _dateKey() {
     final now = DateTime.now();
@@ -59,6 +60,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
   }
 
   Future<void> _showNotificationConsent() async {
+    if (_notificationConsentStarted) return;
+    _notificationConsentStarted = true;
+
     final repository = SettingsRepository();
     final saved = await repository.all();
     if (!mounted || saved['notifications_prompted'] == 'true') return;
@@ -67,6 +71,22 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
       await repository.set('notifications_prompted', 'true');
       return;
     }
+
+    // If Android permission was granted previously, silently restore the
+    // app preference and schedule reminders instead of showing another dialog.
+    final alreadyAllowed =
+        await NotificationService.notificationsAreEnabled();
+    if (!mounted) return;
+    if (alreadyAllowed) {
+      await repository.set('notifications_prompted', 'true');
+      await ref.read(settingsProvider.notifier).setNotificationsEnabled(true);
+      return;
+    }
+
+    // Persist the one-time decision before opening UI, so rebuilding or
+    // returning from Android settings cannot trigger the question again.
+    await repository.set('notifications_prompted', 'true');
+    if (!mounted) return;
 
     final english = !ref.read(stringsProvider).ru;
     final accepted = await showDialog<bool>(
@@ -92,7 +112,6 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
       ),
     );
 
-    await repository.set('notifications_prompted', 'true');
     if (!mounted || accepted != true) return;
 
     final enabled =
