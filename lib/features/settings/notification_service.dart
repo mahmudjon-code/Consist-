@@ -15,7 +15,7 @@ class NotificationService {
   static const int _idBase = 1000000;
   static const int _idEnd = 1040000;
   static const int _legacyDailyReminderId = 1001;
-  static const int _daysAhead = 14;
+  static const int _daysAhead = 30;
 
   static Future<void> initialize() async {
     if (_initialized) return;
