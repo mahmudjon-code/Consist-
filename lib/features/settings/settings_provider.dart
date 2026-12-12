@@ -125,12 +125,18 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     );
   }
 
-  Future<void> setLang(String value) {
-    return _save(
+  Future<void> setLang(String value) async {
+    await _save(
       'lang',
       value,
       (s) => s.copyWith(lang: value),
     );
+    final current = state.valueOrNull;
+    if (current?.notificationsEnabled == true) {
+      await NotificationService.scheduleSmartReminders(
+        english: value == 'en',
+      );
+    }
   }
 
   Future<void> setFocusWorkMinutes(int minutes) {
@@ -166,13 +172,13 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
       final current = state.valueOrNull;
       if (current == null) return false;
 
-      final scheduled =
-          await NotificationService.scheduleDailyReminder(
-        hour: current.notificationHour,
-        minute: current.notificationMinute,
-      );
+      final permissionGranted =
+          await NotificationService.requestPermission();
+      if (!permissionGranted) return false;
 
-      if (!scheduled) return false;
+      await NotificationService.scheduleSmartReminders(
+        english: current.lang == 'en',
+      );
 
       await _save(
         'notifications_enabled',
@@ -215,12 +221,11 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
       );
 
       if (current.notificationsEnabled) {
-        final scheduled =
-            await NotificationService.scheduleDailyReminder(
-          hour: safeHour,
-          minute: safeMinute,
+        await NotificationService.scheduleSmartReminders(
+          english: current.lang == 'en',
         );
 
+        final scheduled = true;
         if (!scheduled) {
           await _repo.set('notifications_enabled', 'false');
           state = AsyncData(
