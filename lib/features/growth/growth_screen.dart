@@ -1167,23 +1167,6 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
                   ),
                 ),
               ),
-              Icon(
-                trendIcon,
-                color: Colors.white,
-                size: 27,
-                shadows: const [
-                  Shadow(
-                    color: Color(0xAAFFFFFF),
-                    blurRadius: 7,
-                    offset: Offset(0, 0),
-                  ),
-                  Shadow(
-                    color: Color(0x99000000),
-                    blurRadius: 3,
-                    offset: Offset(1, 2),
-                  ),
-                ],
-              ),
             ],
           ),
           const SizedBox(height: 4),
@@ -1209,6 +1192,30 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
             height: 145,
             child: Stack(
               children: [
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: Icon(
+                      trendIcon,
+                      color: Colors.white,
+                      size: 32,
+                      shadows: const [
+                        Shadow(
+                          color: Color(0xAAFFFFFF),
+                          blurRadius: 8,
+                          offset: Offset(0, 0),
+                        ),
+                        Shadow(
+                          color: Color(0x99000000),
+                          blurRadius: 4,
+                          offset: Offset(1, 2),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: List.generate(dates.length, (index) {
