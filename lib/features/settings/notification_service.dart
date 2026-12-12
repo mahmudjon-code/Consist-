@@ -65,6 +65,7 @@ class NotificationService {
           .add(Duration(days: offset));
       final seed = date.year * 10000 + date.month * 100 + date.day;
       final random = Random(seed);
+      final dayIndex = date.millisecondsSinceEpoch ~/ 86400000;
 
       final windows = <(int, int, int)>[
         (8, 30, 120),   // morning: 08:30–10:29
@@ -94,7 +95,7 @@ class NotificationService {
 
         if (!scheduled.isAfter(now)) continue;
 
-        final message = _message(english, slot, random);
+        final message = _message(english, slot, dayIndex);
         final details = NotificationDetails(
           android: AndroidNotificationDetails(
             'consist_smart_reminders',
@@ -106,7 +107,6 @@ class NotificationService {
           ),
         );
 
-        final dayIndex = date.millisecondsSinceEpoch ~/ 86400000;
         final id = _idBase + ((dayIndex % 10000) * 4) + slot;
 
         await _plugin.zonedSchedule(
@@ -126,7 +126,7 @@ class NotificationService {
   static (String, String) _message(
     bool english,
     int slot,
-    Random random,
+    int dayIndex,
   ) {
     const morningRu = [
       ('Новый день — новый шаг', 'Выбери одну важную задачу и начни с небольшого действия.'),
@@ -191,7 +191,7 @@ class NotificationService {
                 : slot == 2
                     ? eveningRu
                     : extraRu);
-    return pool[random.nextInt(pool.length)];
+    return pool[(dayIndex + slot * 2) % pool.length];
   }
 
   static Future<void> cancelDailyReminder() async {
