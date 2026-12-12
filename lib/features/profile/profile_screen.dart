@@ -880,8 +880,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ]),
           Text(tr(context, 'Личный профиль', 'Personal profile'), style: TextStyle(color: _muted, fontSize: 11)),
           const SizedBox(height: 5),
-          Text(tr(context, 'Нажми на фотографию, чтобы посмотреть или изменить её.', 'Tap the photo to view or change it.'),
-            style: TextStyle(color: _muted, fontSize: 10)),
+          Text(
+            tr(context, 'Нажми на фотографию, чтобы посмотреть или изменить её.', 'Tap the photo to view or change it.'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            softWrap: true,
+            style: TextStyle(color: _muted, fontSize: 10, height: 1.25),
+          ),
         ])),
       ]),
     );
@@ -925,9 +930,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           const SizedBox(height: 3),
           Text(
             subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            softWrap: true,
             style: TextStyle(
               color: _muted,
               fontSize: 10,
+              height: 1.2,
             ),
           ),
         ],
@@ -949,7 +958,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
-          childAspectRatio: 1.45,
+          childAspectRatio: 1.25,
           children: [
             _statCard(
               icon: Icons.task_alt_rounded,
