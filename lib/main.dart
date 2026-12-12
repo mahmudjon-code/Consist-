@@ -15,14 +15,8 @@ Future<void> main() async {
     final settings = await SettingsRepository().all();
 
     if (settings['notifications_enabled'] == 'true') {
-      final hour =
-          int.tryParse(settings['notification_hour'] ?? '8') ?? 8;
-      final minute =
-          int.tryParse(settings['notification_minute'] ?? '0') ?? 0;
-
-      await NotificationService.scheduleDailyReminder(
-        hour: hour,
-        minute: minute,
+      await NotificationService.scheduleSmartReminders(
+        english: settings['lang'] == 'en',
       );
     }
   } catch (_) {
