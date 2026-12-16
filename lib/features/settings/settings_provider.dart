@@ -15,6 +15,8 @@ class SettingsState {
     required this.notificationsEnabled,
     required this.notificationHour,
     required this.notificationMinute,
+    required this.focusSound,
+    required this.focusCustomSoundUri,
   });
 
   final String accent;
@@ -28,6 +30,8 @@ class SettingsState {
   final bool notificationsEnabled;
   final int notificationHour;
   final int notificationMinute;
+  final String focusSound;
+  final String focusCustomSoundUri;
 
   SettingsState copyWith({
     String? accent,
@@ -39,6 +43,8 @@ class SettingsState {
     bool? notificationsEnabled,
     int? notificationHour,
     int? notificationMinute,
+    String? focusSound,
+    String? focusCustomSoundUri,
   }) {
     return SettingsState(
       accent: accent ?? this.accent,
@@ -55,6 +61,8 @@ class SettingsState {
           notificationHour ?? this.notificationHour,
       notificationMinute:
           notificationMinute ?? this.notificationMinute,
+      focusSound: focusSound ?? this.focusSound,
+      focusCustomSoundUri: focusCustomSoundUri ?? this.focusCustomSoundUri,
     );
   }
 }
@@ -81,6 +89,8 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
           _readInt(m['notification_hour'], 8, 0, 23),
       notificationMinute:
           _readInt(m['notification_minute'], 0, 0, 59),
+      focusSound: m['focus_sound'] ?? 'alarm',
+      focusCustomSoundUri: m['focus_custom_sound_uri'] ?? '',
     );
   }
 
@@ -137,6 +147,22 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
         english: value == 'en',
       );
     }
+  }
+
+  Future<void> setFocusSound(String sound) {
+    return _save(
+      'focus_sound',
+      sound,
+      (s) => s.copyWith(focusSound: sound),
+    );
+  }
+
+  Future<void> setFocusCustomSoundUri(String uri) {
+    return _save(
+      'focus_custom_sound_uri',
+      uri,
+      (s) => s.copyWith(focusCustomSoundUri: uri),
+    );
   }
 
   Future<void> setFocusWorkMinutes(int minutes) {
