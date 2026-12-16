@@ -92,6 +92,43 @@ class SportData {
         .fold<double>(0, (sum, entry) => sum + entry.amount);
   }
 
+  /// Number of distinct calendar days with a saved entry in the last 30 days.
+  int activeDaysForExercise(String exerciseId, {int days = 30}) {
+    final todayDate = DateTime.tryParse(today);
+    if (todayDate == null) return 0;
+    final start = todayDate.subtract(Duration(days: days - 1));
+    return entries
+        .where((entry) {
+          if (entry.exerciseId != exerciseId) return false;
+          final date = DateTime.tryParse(entry.date);
+          return date != null && !date.isBefore(start) &&
+              !date.isAfter(todayDate);
+        })
+        .map((entry) => entry.date)
+        .toSet()
+        .length;
+  }
+
+  /// Highest single-day total in the last 30 days for this exercise.
+  double bestDayForExercise(String exerciseId, {int days = 30}) {
+    final todayDate = DateTime.tryParse(today);
+    if (todayDate == null) return 0;
+    final start = todayDate.subtract(Duration(days: days - 1));
+    final totals = <String, double>{};
+    for (final entry in entries) {
+      if (entry.exerciseId != exerciseId) continue;
+      final date = DateTime.tryParse(entry.date);
+      if (date == null || date.isBefore(start) || date.isAfter(todayDate)) {
+        continue;
+      }
+      totals[entry.date] = (totals[entry.date] ?? 0) + entry.amount;
+    }
+    return totals.values.fold<double>(
+      0,
+      (best, value) => value > best ? value : best,
+    );
+  }
+
   double totalForDate(String date) {
     return entries
         .where((entry) => entry.date == date)
@@ -288,13 +325,32 @@ class SportRepository {
     );
   }
 
+  /// A workout entry can only be deleted on the calendar day it was created.
+  /// The repository enforces this too, so old entries cannot be removed by
+  /// calling the provider directly or from another screen.
   Future<void> deleteEntry(int entryId) async {
     final db = await AppDatabase.instance.database;
+    final today = todayKey();
 
-    await db.delete(
-      'sport_entries',
-      where: 'id = ?',
-      whereArgs: [entryId],
-    );
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'sport_entries',
+        columns: ['date'],
+        where: 'id = ?',
+        whereArgs: [entryId],
+        limit: 1,
+      );
+
+      if (rows.isEmpty) return;
+      if (rows.first['date'] != today) {
+        throw StateError('sport_entry_not_today');
+      }
+
+      await txn.delete(
+        'sport_entries',
+        where: 'id = ? AND date = ?',
+        whereArgs: [entryId, today],
+      );
+    });
   }
 }
