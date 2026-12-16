@@ -683,6 +683,8 @@ class TodayScreen extends ConsumerWidget {
           taskTitle: task.title,
           initialWorkMinutes: workMinutes,
           initialBreakMinutes: breakMinutes,
+          initialFocusSound: settings?.focusSound ?? 'alarm',
+          initialCustomSoundUri: settings?.focusCustomSoundUri ?? '',
           onSave: (seconds) =>
               notifier.addFocusSeconds(task.id, seconds),
         );
