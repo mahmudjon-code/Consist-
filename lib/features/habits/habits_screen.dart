@@ -8,6 +8,7 @@ import '../../core/data_refresh.dart';
 import '../../core/strings.dart';
 import '../../data/app_database.dart';
 import 'skills_section.dart';
+import '../settings/notification_service.dart';
 
 class HabitsScreen extends ConsumerStatefulWidget {
   const HabitsScreen({super.key});
@@ -76,6 +77,22 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
 
       if (!mounted) return;
 
+      final habitNamesForAlerts = <String>[];
+      for (final habit in habits) {
+        final id = habit['id'] as String;
+        final name = habit['name'] as String? ?? '';
+        if (!(history[todayKey()]?.contains(id) ?? false) &&
+            _streakFromHistory(id, history) > 0) {
+          habitNamesForAlerts.add(name);
+        }
+      }
+      unawaited(
+        NotificationService.scheduleHabitStreakReminders(
+          habitNames: habitNamesForAlerts,
+          english: !ref.read(stringsProvider).ru,
+        ),
+      );
+
       setState(() {
         _habits = habits;
         _history = history;
@@ -113,6 +130,20 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       }
 
       notifyAppDataChanged();
+      final pendingHabitNames = <String>[];
+      for (final habit in _habits) {
+        final habitId = habit['id'] as String;
+        final done = habitId == id ? !wasCompleted : _completed.contains(habitId);
+        if (!done && _currentStreak(habitId) > 0) {
+          pendingHabitNames.add(habit['name'] as String? ?? '');
+        }
+      }
+      unawaited(
+        NotificationService.scheduleHabitStreakReminders(
+          habitNames: pendingHabitNames,
+          english: !ref.read(stringsProvider).ru,
+        ),
+      );
       if (!mounted) return;
 
       setState(() {
@@ -284,23 +315,69 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     }
   }
 
-  int _currentStreak(String id) {
-    final now = DateTime.now();
-    var day = DateTime(now.year, now.month, now.day);
+  List<DateTime> _completedDates(String id, Map<String, Set<String>> history) {
+    final dates = <DateTime>[];
+    for (final entry in history.entries) {
+      if (!entry.value.contains(id)) continue;
+      final parts = entry.key.split('-');
+      if (parts.length != 3) continue;
+      dates.add(DateTime(
+        int.parse(parts[0]),
+        int.parse(parts[1]),
+        int.parse(parts[2]),
+      ));
+    }
+    dates.sort();
+    return dates;
+  }
 
-    if (!(_history[dateKey(day)]?.contains(id) ?? false)) {
-      day = day.subtract(const Duration(days: 1));
+  int _streakFromHistory(String id, Map<String, Set<String>> history) {
+    final dates = _completedDates(id, history);
+    if (dates.isEmpty) return 0;
+
+    final today = DateTime.now();
+    final todayDate = DateTime(today.year, today.month, today.day);
+    final last = dates.last;
+    final daysSinceLast = todayDate.difference(last).inDays;
+    // Two consecutive missed days are protected. On the third missed day,
+    // the current streak ends unless the habit has been completed again.
+    if (daysSinceLast > 3) return 0;
+
+    var streak = 1;
+    DateTime previous = dates.first;
+    DateTime? lastFreezeUsed;
+
+    for (var i = 1; i < dates.length; i++) {
+      final current = dates[i];
+      final gap = current.difference(previous).inDays;
+      if (gap == 1) {
+        streak++;
+      } else if (gap >= 2 &&
+          gap <= 3 &&
+          (lastFreezeUsed == null ||
+              current.difference(lastFreezeUsed).inDays >= 14)) {
+        // The gap represents one or two protected days. A protection period
+        // can be used only once in any 14-day interval.
+        streak += gap;
+        lastFreezeUsed = previous.add(const Duration(days: 1));
+      } else {
+        streak = 1;
+        lastFreezeUsed = null;
+      }
+      previous = current;
     }
 
-    var streak = 0;
-
-    while (_history[dateKey(day)]?.contains(id) ?? false) {
-      streak++;
-      day = day.subtract(const Duration(days: 1));
+    final currentGap = todayDate.difference(previous).inDays;
+    if (currentGap >= 2 &&
+        currentGap <= 3 &&
+        (lastFreezeUsed == null ||
+            todayDate.difference(lastFreezeUsed).inDays >= 14)) {
+      streak += currentGap - 1;
     }
-
     return streak;
   }
+
+  int _currentStreak(String id) => _streakFromHistory(id, _history);
 
   int _bestStreak(String id) {
     final dates = <DateTime>[];
