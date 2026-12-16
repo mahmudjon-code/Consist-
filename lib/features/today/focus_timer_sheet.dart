@@ -69,10 +69,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
     final hours = totalSeconds ~/ 3600;
     final minutes = (totalSeconds % 3600) ~/ 60;
     final seconds = totalSeconds % 60;
-    if (hours > 0) {
-      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-    }
-    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+    return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 
   String get _time => _finished
@@ -386,7 +383,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                           _time,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 48,
+                            fontSize: 34,
                             fontWeight: FontWeight.w700,
                             fontFeatures: [
                               FontFeature.tabularFigures(),
