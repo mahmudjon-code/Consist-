@@ -135,6 +135,18 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+                "openNotificationSettings" -> {
+                    try {
+                        val intent = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                            putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                        }
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (error: Exception) {
+                        result.error("NOTIFICATION_SETTINGS_FAILED", error.message, null)
+                    }
+                }
+
                 "stopFocusAlarm" -> {
                     stopFocusAlarm()
                     result.success(true)
