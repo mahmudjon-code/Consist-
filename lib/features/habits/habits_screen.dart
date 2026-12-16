@@ -90,7 +90,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
             pendingHabitNames.add(name);
           }
           final daysSince = _daysSinceLastCompletion(id, history);
-          if (daysSince >= 2 && daysSince <= 3) {
+          if (daysSince == 3) {
             protectionEndingNames.add(name);
           }
         }
