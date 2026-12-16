@@ -2,6 +2,11 @@ package com.mahmudjon.consist
 
 import android.content.ComponentName
 import android.content.Intent
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.media.AudioAttributes
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
@@ -21,6 +26,8 @@ class MainActivity : FlutterActivity() {
 
     private val channelName = "com.mahmudjon.consist/app_icon"
     private val jsonPickerRequestCode = 9401
+    private val focusSoundPickerRequestCode = 9402
+    private var pendingFocusSoundResult: MethodChannel.Result? = null
     private var pendingJsonPickerResult: MethodChannel.Result? = null
     private var focusRingtone: Ringtone? = null
 
@@ -92,8 +99,39 @@ class MainActivity : FlutterActivity() {
                 "getCurrentIcon" -> result.success(getCurrentIcon())
 
                 "startFocusAlarm" -> {
-                    startFocusAlarm()
+                    val sound = call.argument<String>("sound") ?: "alarm"
+                    val customUri = call.argument<String>("customUri")
+                    startFocusAlarm(sound, customUri, showNotification = true)
                     result.success(true)
+                }
+
+                "previewFocusAlarm" -> {
+                    val sound = call.argument<String>("sound") ?: "alarm"
+                    val customUri = call.argument<String>("customUri")
+                    startFocusAlarm(sound, customUri, showNotification = false)
+                    result.success(true)
+                }
+
+                "pickFocusSound" -> {
+                    if (pendingFocusSoundResult != null) {
+                        result.error("PICKER_BUSY", "An audio picker is already open.", null)
+                    } else {
+                        pendingFocusSoundResult = result
+                        try {
+                            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "audio/*"
+                                addFlags(
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                                )
+                            }
+                            startActivityForResult(intent, focusSoundPickerRequestCode)
+                        } catch (error: Exception) {
+                            pendingFocusSoundResult = null
+                            result.error("AUDIO_PICKER_FAILED", error.message, null)
+                        }
+                    }
                 }
 
                 "stopFocusAlarm" -> {
@@ -148,18 +186,99 @@ class MainActivity : FlutterActivity() {
         if (!file.renameTo(target)) throw IllegalStateException("Could not rename the backup to .json.")
         return target.absolutePath
     }
-    private fun startFocusAlarm() {
+    private fun resolveFocusSound(sound: String, customUri: String?): Uri? {
+        if (sound == "custom" && !customUri.isNullOrBlank()) {
+            return Uri.parse(customUri)
+        }
+        val type = when (sound) {
+            "notification" -> RingtoneManager.TYPE_NOTIFICATION
+            "ringtone" -> RingtoneManager.TYPE_RINGTONE
+            else -> RingtoneManager.TYPE_ALARM
+        }
+        return RingtoneManager.getDefaultUri(type)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+    }
+
+    private fun startFocusAlarm(
+        sound: String,
+        customUri: String?,
+        showNotification: Boolean
+    ) {
         try {
             stopFocusAlarm()
-            val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            if (alarmUri != null) {
-                focusRingtone = RingtoneManager.getRingtone(this, alarmUri)
-                focusRingtone?.isLooping = true
+            val soundUri = resolveFocusSound(sound, customUri)
+            if (soundUri != null) {
+                focusRingtone = RingtoneManager.getRingtone(this, soundUri)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                    focusRingtone?.isLooping = true
+                }
                 focusRingtone?.play()
+                if (showNotification) showFocusFinishedNotification(soundUri)
             }
         } catch (error: Exception) {
             Log.e("ConsistFocusAlarm", "Unable to start focus alarm", error)
+        }
+    }
+
+    private fun showFocusFinishedNotification(soundUri: Uri) {
+        try {
+            val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            val channelId = "consist_focus_alarm_" + soundUri.toString().hashCode().toUInt().toString()
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                if (manager.getNotificationChannel(channelId) == null) {
+                    val channel = NotificationChannel(
+                        channelId,
+                        "Focus session finished",
+                        NotificationManager.IMPORTANCE_HIGH
+                    ).apply {
+                        description = "Alert when a Consist focus session is finished"
+                        setSound(
+                            soundUri,
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ALARM)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .build()
+                        )
+                        enableVibration(true)
+                        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    }
+                    manager.createNotificationChannel(channel)
+                }
+            }
+
+            val openApp = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            val pending = PendingIntent.getActivity(
+                this,
+                9403,
+                openApp,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val builder = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                Notification.Builder(this, channelId)
+            } else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(this)
+            }
+            builder
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle("Consist · Focus")
+                .setContentText("Focus session finished")
+                .setContentIntent(pending)
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setPriority(Notification.PRIORITY_MAX)
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setWhen(System.currentTimeMillis() + 1000L)
+                .setUsesChronometer(true)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                builder.setChronometerCountDown(true)
+            }
+            manager.notify(9404, builder.build())
+        } catch (error: Exception) {
+            Log.e("ConsistFocusAlarm", "Unable to show focus notification", error)
         }
     }
 
@@ -170,12 +289,36 @@ class MainActivity : FlutterActivity() {
             Log.e("ConsistFocusAlarm", "Unable to stop focus alarm", error)
         } finally {
             focusRingtone = null
+            try {
+                (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(9404)
+            } catch (_: Exception) {
+            }
         }
     }
 
     @Deprecated("Deprecated in Android API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == focusSoundPickerRequestCode) {
+            val pending = pendingFocusSoundResult ?: return
+            pendingFocusSoundResult = null
+            if (resultCode != RESULT_OK || data?.data == null) {
+                pending.success(null)
+                return
+            }
+            try {
+                val uri = data.data!!
+                val flags = data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+                if (flags != 0) {
+                    contentResolver.takePersistableUriPermission(uri, flags)
+                }
+                pending.success(uri.toString())
+            } catch (error: Exception) {
+                pending.error("AUDIO_URI_FAILED", error.message, null)
+            }
+            return
+        }
+
         if (requestCode != jsonPickerRequestCode) return
         val pending = pendingJsonPickerResult ?: return
         pendingJsonPickerResult = null
@@ -208,6 +351,8 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         pendingJsonPickerResult?.error("ACTIVITY_DESTROYED", "The file picker was interrupted.", null)
         pendingJsonPickerResult = null
+        pendingFocusSoundResult?.error("ACTIVITY_DESTROYED", "The audio picker was interrupted.", null)
+        pendingFocusSoundResult = null
         stopFocusAlarm()
         super.onDestroy()
     }
