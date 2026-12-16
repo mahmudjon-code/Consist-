@@ -258,6 +258,17 @@ class MainActivity : FlutterActivity() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
+            val stopIntent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra("stopFocusAlarmFromNotification", true)
+            }
+            val stopPending = PendingIntent.getActivity(
+                this,
+                9405,
+                stopIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
             val builder = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                 Notification.Builder(this, channelId)
             } else {
@@ -275,6 +286,11 @@ class MainActivity : FlutterActivity() {
                 .setAutoCancel(false)
                 .setWhen(System.currentTimeMillis() + 1000L)
                 .setUsesChronometer(true)
+                .addAction(
+                    android.R.drawable.ic_menu_close_clear_cancel,
+                    if (english) "Dismiss" else "Остановить",
+                    stopPending
+                )
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
                 builder.setChronometerCountDown(true)
             }
@@ -347,6 +363,24 @@ class MainActivity : FlutterActivity() {
             pending.success(mapOf("name" to name, "bytes" to bytes))
         } catch (error: Exception) {
             pending.error("JSON_READ_FAILED", error.message, null)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleFocusNotificationAction(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        handleFocusNotificationAction(intent)
+    }
+
+    private fun handleFocusNotificationAction(intent: Intent?) {
+        if (intent?.getBooleanExtra("stopFocusAlarmFromNotification", false) == true) {
+            stopFocusAlarm()
+            intent.removeExtra("stopFocusAlarmFromNotification")
         }
     }
 
