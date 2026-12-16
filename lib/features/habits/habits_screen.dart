@@ -1,3 +1,4 @@
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -371,7 +372,10 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         lastFreezeUsed = previous.add(const Duration(days: 1));
       } else {
         streak = 1;
-        lastFreezeUsed = null;
+        if (lastFreezeUsed != null &&
+            current.difference(lastFreezeUsed).inDays >= 14) {
+          lastFreezeUsed = null;
+        }
       }
       previous = current;
     }
@@ -410,13 +414,28 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     var best = 0;
     var current = 0;
     DateTime? previous;
+    DateTime? lastFreezeUsed;
 
     for (final day in dates) {
-      if (previous != null &&
-          day.difference(previous).inDays == 1) {
-        current++;
-      } else {
+      if (previous == null) {
         current = 1;
+      } else {
+        final gap = day.difference(previous).inDays;
+        if (gap == 1) {
+          current++;
+        } else if (gap >= 2 &&
+            gap <= 3 &&
+            (lastFreezeUsed == null ||
+                day.difference(lastFreezeUsed).inDays >= 14)) {
+          current += gap;
+          lastFreezeUsed = previous.add(const Duration(days: 1));
+        } else {
+          current = 1;
+          if (lastFreezeUsed != null &&
+              day.difference(lastFreezeUsed).inDays >= 14) {
+            lastFreezeUsed = null;
+          }
+        }
       }
 
       if (current > best) best = current;
