@@ -49,7 +49,32 @@ class NotificationService {
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     final granted = await android?.requestNotificationsPermission();
-    return granted ?? true;
+    return granted ?? false;
+  }
+
+  static Future<bool> showTestNotification({required bool english}) async {
+    await initialize();
+    if (!await notificationsAreEnabled()) return false;
+    final body = english
+        ? 'Consist notifications are working correctly.'
+        : 'Уведомления Consist работают корректно.';
+    await _plugin.show(
+      2099999,
+      english ? 'Consist notification test' : 'Проверка уведомлений Consist',
+      body,
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          _reminderChannelId,
+          'Consist reminders',
+          channelDescription: 'Personal reminders from Consist',
+          importance: Importance.high,
+          priority: Priority.high,
+          playSound: true,
+          sound: const RawResourceAndroidNotificationSound('consist_chime'),
+        ),
+      ),
+    );
+    return true;
   }
 
   /// Schedules three daily reminders and an optional fourth one.
