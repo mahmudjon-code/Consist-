@@ -205,6 +205,79 @@ class NotificationService {
     return pool[(dayIndex + slot * 2) % pool.length];
   }
 
+  static const int _streakReminderIdBase = 2000000;
+  static const int _streakReminderDays = 14;
+
+  /// Keeps a rolling two-week set of habit streak reminders scheduled.
+  /// Today's reminder is sent only for habits still incomplete today;
+  /// future reminders are refreshed whenever the user opens the app.
+  static Future<void> scheduleHabitStreakReminders({
+    required List<String> habitNames,
+    required List<String> pendingTodayNames,
+    required bool english,
+  }) async {
+    await initialize();
+    for (var offset = 0; offset < _streakReminderDays; offset++) {
+      await _plugin.cancel(_streakReminderIdBase + offset);
+    }
+    if (habitNames.isEmpty) return;
+
+    final now = tz.TZDateTime.now(tz.local);
+    for (var offset = 0; offset < _streakReminderDays; offset++) {
+      final names = offset == 0 ? pendingTodayNames : habitNames;
+      if (names.isEmpty) continue;
+
+      final date = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day + offset,
+        19,
+        30,
+      );
+      if (!date.isAfter(now)) continue;
+
+      final first = names.take(2).join(', ');
+      final extra = names.length > 2
+          ? (english ? ' and ${names.length - 2} more' : ' и ещё ${names.length - 2}')
+          : '';
+      final title = offset == 0
+          ? (english ? 'Protect your habit streak' : 'Сохрани серию привычек')
+          : (english ? 'A quick habit check-in' : 'Проверь свои привычки');
+      final body = offset == 0
+          ? (english
+              ? 'Your streak is still protected. Check in today: $first$extra.'
+              : 'Твоя серия пока защищена. Отметь привычки сегодня: $first$extra.')
+          : (english
+              ? 'Take a moment to check your habits and keep your progress going.'
+              : 'Найди минуту, чтобы отметить привычки и сохранить прогресс.');
+
+      final details = NotificationDetails(
+        android: AndroidNotificationDetails(
+          'consist_streak_reminders_v1',
+          'Habit streak reminders',
+          channelDescription: 'Reminders to protect ongoing habit streaks',
+          importance: Importance.high,
+          priority: Priority.high,
+          playSound: true,
+          sound: const RawResourceAndroidNotificationSound('consist_chime'),
+          styleInformation: BigTextStyleInformation(body),
+        ),
+      );
+
+      await _plugin.zonedSchedule(
+        _streakReminderIdBase + offset,
+        title,
+        body,
+        date,
+        details,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    }
+  }
+
   static Future<void> cancelDailyReminder() async {
     await initialize();
     final pending = await _plugin.pendingNotificationRequests();
