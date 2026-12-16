@@ -155,6 +155,14 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: Text(tr(context, 'Отправить тестовый сигнал на телефон', 'Send a test alert to this phone')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () async {
+              // If Android permission is already enabled, repair the saved
+              // app preference and rebuild the 30-day schedule before testing.
+              final permissionGranted =
+                  await NotificationService.notificationsAreEnabled();
+              if (permissionGranted) {
+                await ref.read(settingsProvider.notifier)
+                    .setNotificationsEnabled(true);
+              }
               final delivered = await NotificationService.showTestNotification(
                 english: settings.lang == 'en',
               );
