@@ -84,6 +84,7 @@ class NotificationService {
     required bool english,
   }) async {
     await initialize();
+    if (!await notificationsAreEnabled()) return;
 
     final pending = await _plugin.pendingNotificationRequests();
     for (final item in pending) {
@@ -242,6 +243,7 @@ class NotificationService {
     required bool english,
   }) async {
     await initialize();
+    if (!await notificationsAreEnabled()) return;
     for (var offset = 0; offset < _streakReminderDays; offset++) {
       await _plugin.cancel(_streakReminderIdBase + offset);
     }
