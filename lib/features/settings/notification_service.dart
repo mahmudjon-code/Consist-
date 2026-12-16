@@ -273,8 +273,8 @@ class NotificationService {
           : (english ? 'A quick habit check-in' : 'Проверь свои привычки');
       final body = offset == 0
           ? (english
-              ? 'Your streak is still protected. Check in today: $first$extra.'
-              : 'Твоя серия пока защищена. Отметь привычки сегодня: $first$extra.')
+              ? 'Check in today to keep your habit streak going: $first$extra.'
+              : 'Не забудь сегодня отметить привычки, чтобы сохранить серию: $first$extra.')
           : (english
               ? 'Take a moment to check your habits and keep your progress going.'
               : 'Найди минуту, чтобы отметить привычки и сохранить прогресс.');
