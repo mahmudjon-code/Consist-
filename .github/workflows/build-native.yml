@@ -163,6 +163,39 @@ jobs:
               xml_declaration=True
           )
 
+          # Create an original Consist chime as an Android raw notification sound.
+          mkdir -p android/app/src/main/res/raw
+          python3 - <<'PY'
+          import math
+          import struct
+          import wave
+          from pathlib import Path
+
+          rate = 44100
+          duration = 1.25
+          notes = [(880, 0.00, 0.28), (1174, 0.30, 0.28), (1568, 0.62, 0.48)]
+          samples = []
+          for i in range(int(rate * duration)):
+              t = i / rate
+              value = 0.0
+              for freq, start, length in notes:
+                  local = t - start
+                  if 0 <= local < length:
+                      fade_in = min(1.0, local / 0.018)
+                      fade_out = min(1.0, (length - local) / 0.08)
+                      envelope = max(0.0, min(fade_in, fade_out))
+                      value += 0.22 * envelope * math.sin(2 * math.pi * freq * local)
+              samples.append(struct.pack("<h", int(max(-1, min(1, value)) * 32767)))
+
+          output = Path("android/app/src/main/res/raw/consist_chime.wav")
+          with wave.open(str(output), "wb") as audio:
+              audio.setnchannels(1)
+              audio.setsampwidth(2)
+              audio.setframerate(rate)
+              audio.writeframes(b"".join(samples))
+          print("Generated original Consist notification chime.")
+          PY
+
           print("Android notification configuration completed.")
           PY
 
