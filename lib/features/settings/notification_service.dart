@@ -48,8 +48,10 @@ class NotificationService {
 
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
-    final granted = await android?.requestNotificationsPermission();
-    return granted ?? false;
+    await android?.requestNotificationsPermission();
+    // Read the real OS state after the permission dialog closes. Some plugin
+    // or Android combinations may return null from the request method.
+    return await android?.areNotificationsEnabled() ?? false;
   }
 
   static Future<bool> showTestNotification({required bool english}) async {
