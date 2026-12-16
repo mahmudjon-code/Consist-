@@ -694,6 +694,15 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${_tr('Тренировочных дней за 30 дней', 'Training days in 30 days')}: ${data.activeDaysForExercise(exercise.id)} · ${_tr('Максимум за день', 'Best day')}: ${_formatAmount(exercise, data.bestDayForExercise(exercise.id))}',
+                      style: TextStyle(
+                        color: _muted,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1040,15 +1049,16 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  IconButton(
-                    tooltip: tr(context, 'Удалить запись', 'Delete entry'),
-                    onPressed: () => _deleteEntry(entry),
-                    icon: Icon(
-                      Icons.close_rounded,
-                      color: _muted,
-                      size: 18,
+                  if (entry.date == data.today)
+                    IconButton(
+                      tooltip: tr(context, 'Удалить запись за сегодня', 'Delete today\'s entry'),
+                      onPressed: () => _deleteEntry(entry),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        color: _muted,
+                        size: 18,
+                      ),
                     ),
-                  ),
                 ],
               ),
             );
@@ -1290,7 +1300,9 @@ class _SportScreenState extends ConsumerState<SportScreen> {
           ? tr(context, 'Такое упражнение уже существует.', 'This exercise already exists.')
           : error.toString().contains('sport_exercise_not_found')
               ? tr(context, 'Упражнение не найдено.', 'Exercise not found.')
-              : '${_tr('Не удалось выполнить действие', 'Action failed')}: $error';
+              : error.toString().contains('sport_entry_not_today')
+                  ? tr(context, 'Старые записи нельзя удалять. Удаление доступно только сегодня.', 'Older workout entries cannot be deleted. Deletion is available only today.')
+                  : '${_tr('Не удалось выполнить действие', 'Action failed')}: $error';
 
       _message(message);
     }
