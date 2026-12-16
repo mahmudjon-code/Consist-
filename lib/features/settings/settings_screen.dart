@@ -133,6 +133,23 @@ class SettingsScreen extends ConsumerWidget {
 
           ListTile(
             contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.settings_outlined),
+            title: Text(tr(context, 'Настройки уведомлений Android', 'Android notification settings')),
+            subtitle: Text(tr(context, 'Проверить разрешение и звук Consist', 'Check Consist permission and sound')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              try {
+                await _focusSoundChannel.invokeMethod<void>('openNotificationSettings');
+              } on PlatformException catch (error) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(error.message ?? 'Could not open Android settings')),
+                );
+              }
+            },
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.notifications_active_outlined),
             title: Text(tr(context, 'Проверить уведомления', 'Test notifications')),
             subtitle: Text(tr(context, 'Отправить тестовый сигнал на телефон', 'Send a test alert to this phone')),
