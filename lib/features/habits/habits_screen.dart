@@ -512,6 +512,15 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
           value: progress, minHeight: 6, color: accent, backgroundColor: scheme.outlineVariant,
         )),
+        const SizedBox(height: 5),
+        Text(
+          ru
+              ? 'Защита серии: до 2 пропущенных дней один раз в 14 дней.'
+              : 'Streak protection: up to 2 missed days once every 14 days.',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.onSurface.withOpacity(0.58),
+          ),
+        ),
         const SizedBox(height: 6),
         Text(
           current >= 365
