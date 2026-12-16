@@ -12,12 +12,16 @@ class FocusTimerSheet extends StatefulWidget {
     required this.initialWorkMinutes,
     required this.initialBreakMinutes,
     required this.onSave,
+    required this.initialFocusSound,
+    required this.initialCustomSoundUri,
   });
 
   final String taskTitle;
   final int initialWorkMinutes;
   final int initialBreakMinutes;
   final Future<void> Function(int seconds) onSave;
+  final String initialFocusSound;
+  final String initialCustomSoundUri;
 
   @override
   State<FocusTimerSheet> createState() => _FocusTimerSheetState();
@@ -42,6 +46,8 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
   bool _saving = false;
   bool _finished = false;
   bool _alarmPlaying = false;
+  bool _isStopwatch = false;
+  int _overtimeSeconds = 0;
 
   @override
   void initState() {
@@ -57,23 +63,32 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
     _remaining = _duration;
   }
 
-  String get _time {
-    final minutes = (_remaining ~/ 60).toString().padLeft(2, '0');
-    final seconds = (_remaining % 60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
+  String _formatTime(int totalSeconds) {
+    final hours = totalSeconds ~/ 3600;
+    final minutes = (totalSeconds % 3600) ~/ 60;
+    final seconds = totalSeconds % 60;
+    if (hours > 0) {
+      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+    }
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 
+  String get _time => _finished
+      ? '-${_formatTime(_overtimeSeconds)}'
+      : _formatTime(_isStopwatch ? _elapsed : _remaining);
+
   double get _progress {
+    if (_isStopwatch) return 1;
     if (_duration <= 0) return 0;
     return 1 - (_remaining / _duration);
   }
 
   void _start() {
-    if (_running || _remaining <= 0) return;
+    if (_running || (!_isStopwatch && _remaining <= 0) || _finished) return;
 
     setState(() {
       _running = true;
-      _saved = false;
+      if (_elapsed == 0) _saved = false;
       _finished = false;
     });
 
@@ -85,33 +100,32 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
           return;
         }
 
+        if (_isStopwatch && !_isBreak) {
+          setState(() => _elapsed++);
+          return;
+        }
+
         if (_remaining <= 1) {
           timer.cancel();
           _timer = null;
 
           setState(() {
             _remaining = 0;
-
-            if (!_isBreak) {
-              _elapsed = _duration;
-            }
-
+            if (!_isBreak) _elapsed = _duration;
             _running = false;
             _finished = true;
+            _overtimeSeconds = 0;
           });
 
-          _save();
+          unawaited(_save());
           unawaited(_startAlarm());
-
+          _startOvertimeCounter();
           return;
         }
 
         setState(() {
           _remaining--;
-
-          if (!_isBreak) {
-            _elapsed++;
-          }
+          if (!_isBreak) _elapsed++;
         });
       },
     );
@@ -119,7 +133,13 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
 
   Future<void> _startAlarm() async {
     try {
-      await _alarmChannel.invokeMethod<void>('startFocusAlarm');
+      await _alarmChannel.invokeMethod<void>(
+        'startFocusAlarm',
+        {
+          'sound': widget.initialFocusSound,
+          'customUri': widget.initialCustomSoundUri,
+        },
+      );
       if (mounted) setState(() => _alarmPlaying = true);
     } on PlatformException {
       if (mounted) {
@@ -135,6 +155,38 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
       // The timer UI must remain usable even if native audio is unavailable.
     }
     if (mounted) setState(() => _alarmPlaying = false);
+  }
+
+  void _startOvertimeCounter() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || !_finished) {
+        timer.cancel();
+        return;
+      }
+      setState(() => _overtimeSeconds++);
+    });
+  }
+
+  Future<void> _finishStopwatch() async {
+    if (!_isStopwatch || _finished || _elapsed <= 0) return;
+    _pause();
+    setState(() {
+      _finished = true;
+      _overtimeSeconds = 0;
+    });
+    await _save();
+    await _startAlarm();
+    if (mounted) _startOvertimeCounter();
+  }
+
+  void _selectMode(bool stopwatch) {
+    if (_running || _elapsed > 0 || _finished) return;
+    setState(() {
+      _isStopwatch = stopwatch;
+      _remaining = _duration;
+      _overtimeSeconds = 0;
+    });
   }
 
   void _pause() {
@@ -188,6 +240,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
     setState(() {
       _remaining = _duration;
       _elapsed = 0;
+      _overtimeSeconds = 0;
       _saved = true;
       _finished = false;
     });
@@ -201,6 +254,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
       _duration = _workDuration;
       _remaining = _duration;
       _finished = false;
+      _overtimeSeconds = 0;
       _saved = false;
     });
   }
@@ -288,7 +342,27 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                   fontSize: 14,
                 ),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 18),
+              SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(
+                    value: false,
+                    label: Text(tr(context, 'По времени', 'Countdown')),
+                    icon: const Icon(Icons.timer_outlined),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    label: Text(tr(context, 'Без лимита', 'Open timer')),
+                    icon: const Icon(Icons.av_timer_rounded),
+                  ),
+                ],
+                selected: {_isStopwatch},
+                onSelectionChanged: (selection) => _selectMode(selection.first),
+                style: ButtonStyle(
+                  foregroundColor: WidgetStatePropertyAll(Colors.white),
+                ),
+              ),
+              const SizedBox(height: 18),
               SizedBox(
                 width: 220,
                 height: 220,
@@ -297,7 +371,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                   children: [
                     SizedBox.expand(
                       child: CircularProgressIndicator(
-                        value: _progress,
+                        value: _isStopwatch ? null : _progress,
                         strokeWidth: 9,
                         strokeCap: StrokeCap.round,
                         backgroundColor: _surface,
@@ -345,7 +419,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                 ),
               ),
               const SizedBox(height: 26),
-              if (!_isBreak)
+              if (!_isBreak && !_isStopwatch)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -357,6 +431,22 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                   ],
                 ),
               const SizedBox(height: 24),
+              if (_isStopwatch && !_finished && _elapsed > 0) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _finishStopwatch,
+                    icon: const Icon(Icons.check_circle_outline_rounded),
+                    label: Text(tr(context, 'Завершить фокусировку', 'Finish focus session')),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: accent,
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               Row(
                 children: [
                   Expanded(
@@ -378,11 +468,13 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: _finished
-                          ? (_isBreak ? _returnToWork : _startBreak)
-                          : _running
-                              ? _pause
-                              : _start,
+                      onPressed: _isStopwatch
+                          ? (_running ? _pause : (_finished ? _close : _start))
+                          : _finished
+                              ? (_isBreak ? _returnToWork : _startBreak)
+                              : _running
+                                  ? _pause
+                                  : _start,
                       icon: Icon(
                         _finished
                             ? (_isBreak ? Icons.work_outline : Icons.coffee)
@@ -391,11 +483,17 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                                 : Icons.play_arrow,
                       ),
                       label: Text(
-                        _finished
-                            ? (_isBreak ? tr(context, 'К фокусу', 'Back to focus') : tr(context, 'Начать перерыв', 'Start break'))
-                            : _running
-                                ? tr(context, 'Пауза', 'Paused')
-                                : tr(context, 'Начать', 'Start'),
+                        _isStopwatch
+                            ? (_finished
+                                ? tr(context, 'Закрыть', 'Close')
+                                : _running
+                                    ? tr(context, 'Пауза', 'Pause')
+                                    : tr(context, 'Продолжить', 'Resume'))
+                            : _finished
+                                ? (_isBreak ? tr(context, 'К фокусу', 'Back to focus') : tr(context, 'Начать перерыв', 'Start break'))
+                                : _running
+                                    ? tr(context, 'Пауза', 'Pause')
+                                    : tr(context, 'Начать', 'Start'),
                       ),
                       style: FilledButton.styleFrom(
                         backgroundColor: accent,
@@ -458,7 +556,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
           ),
           padding: const EdgeInsets.symmetric(vertical: 11),
         ),
-        child: Text('$minutes мин'),
+        child: Text(tr(context, '$minutes мин', '$minutes min')),
       ),
     );
   }
