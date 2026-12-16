@@ -101,7 +101,8 @@ class MainActivity : FlutterActivity() {
                 "startFocusAlarm" -> {
                     val sound = call.argument<String>("sound") ?: "alarm"
                     val customUri = call.argument<String>("customUri")
-                    startFocusAlarm(sound, customUri, showNotification = true)
+                    val english = call.argument<Boolean>("english") ?: false
+                    startFocusAlarm(sound, customUri, showNotification = true, english = english)
                     result.success(true)
                 }
 
@@ -202,7 +203,8 @@ class MainActivity : FlutterActivity() {
     private fun startFocusAlarm(
         sound: String,
         customUri: String?,
-        showNotification: Boolean
+        showNotification: Boolean,
+        english: Boolean = false
     ) {
         try {
             stopFocusAlarm()
@@ -213,14 +215,14 @@ class MainActivity : FlutterActivity() {
                     focusRingtone?.isLooping = true
                 }
                 focusRingtone?.play()
-                if (showNotification) showFocusFinishedNotification(soundUri)
+                if (showNotification) showFocusFinishedNotification(soundUri, english)
             }
         } catch (error: Exception) {
             Log.e("ConsistFocusAlarm", "Unable to start focus alarm", error)
         }
     }
 
-    private fun showFocusFinishedNotification(soundUri: Uri) {
+    private fun showFocusFinishedNotification(soundUri: Uri, english: Boolean) {
         try {
             val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
             val channelId = "consist_focus_alarm_" + soundUri.toString().hashCode().toUInt().toString()
@@ -264,8 +266,8 @@ class MainActivity : FlutterActivity() {
             }
             builder
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setContentTitle("Consist · Focus")
-                .setContentText("Focus session finished")
+                .setContentTitle(if (english) "Consist · Focus" else "Consist · Фокусировка")
+                .setContentText(if (english) "Focus session finished" else "Фокусировка завершена")
                 .setContentIntent(pending)
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setPriority(Notification.PRIORITY_MAX)
