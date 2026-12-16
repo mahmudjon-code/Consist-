@@ -80,6 +80,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
 
       final activeHabitNames = <String>[];
       final pendingHabitNames = <String>[];
+      final protectionEndingNames = <String>[];
       for (final habit in habits) {
         final id = habit['id'] as String;
         final name = habit['name'] as String? ?? '';
@@ -88,12 +89,17 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
           if (!(history[todayKey()]?.contains(id) ?? false)) {
             pendingHabitNames.add(name);
           }
+          final daysSince = _daysSinceLastCompletion(id, history);
+          if (daysSince >= 2 && daysSince <= 3) {
+            protectionEndingNames.add(name);
+          }
         }
       }
       unawaited(
         NotificationService.scheduleHabitStreakReminders(
           habitNames: activeHabitNames,
           pendingTodayNames: pendingHabitNames,
+          protectionEndingNames: protectionEndingNames,
           english: !ref.read(stringsProvider).ru,
         ),
       );
@@ -137,6 +143,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       notifyAppDataChanged();
       final activeHabitNames = <String>[];
       final pendingHabitNames = <String>[];
+      final protectionEndingNames = <String>[];
       for (final habit in _habits) {
         final habitId = habit['id'] as String;
         final name = habit['name'] as String? ?? '';
@@ -145,12 +152,17 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         if (streak > 0 || (habitId == id && !wasCompleted)) {
           activeHabitNames.add(name);
           if (!done) pendingHabitNames.add(name);
+          final daysSince = _daysSinceLastCompletion(habitId, _history);
+          if (daysSince >= 2 && daysSince <= 3) {
+            protectionEndingNames.add(name);
+          }
         }
       }
       unawaited(
         NotificationService.scheduleHabitStreakReminders(
           habitNames: activeHabitNames,
           pendingTodayNames: pendingHabitNames,
+          protectionEndingNames: protectionEndingNames,
           english: !ref.read(stringsProvider).ru,
         ),
       );
@@ -390,6 +402,17 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       }
     }
     return streak;
+  }
+
+  int _daysSinceLastCompletion(
+    String id,
+    Map<String, Set<String>> history,
+  ) {
+    final dates = _completedDates(id, history);
+    if (dates.isEmpty) return 999999;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return today.difference(dates.last).inDays;
   }
 
   int _currentStreak(String id) => _streakFromHistory(id, _history);
