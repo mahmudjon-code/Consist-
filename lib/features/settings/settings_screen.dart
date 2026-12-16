@@ -13,6 +13,7 @@ import 'backup_service.dart';
 import 'quick_tasks_provider.dart';
 import 'quick_tasks_screen.dart';
 import 'settings_provider.dart';
+import 'notification_service.dart';
 
 class SettingsScreen extends ConsumerWidget {
   static const MethodChannel _focusSoundChannel =
@@ -127,6 +128,29 @@ class SettingsScreen extends ConsumerWidget {
             selected: {settings.lang},
             onSelectionChanged: (v) {
               notifier.setLang(v.first);
+            },
+          ),
+
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.notifications_active_outlined),
+            title: Text(tr(context, 'Проверить уведомления', 'Test notifications')),
+            subtitle: Text(tr(context, 'Отправить тестовый сигнал на телефон', 'Send a test alert to this phone')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              final delivered = await NotificationService.showTestNotification(
+                english: settings.lang == 'en',
+              );
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    delivered
+                        ? tr(context, 'Тестовое уведомление отправлено.', 'Test notification sent.')
+                        : tr(context, 'Уведомления отключены в Android. Разреши их в настройках приложения.', 'Android notifications are disabled. Enable them in app settings.'),
+                  ),
+                ),
+              );
             },
           ),
 
