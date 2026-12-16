@@ -232,11 +232,9 @@ class NotificationService {
   }
 
   static const int _streakReminderIdBase = 2000000;
-  static const int _streakReminderDays = 14;
 
-  /// Keeps a rolling two-week set of habit streak reminders scheduled.
-  /// Today's reminder is sent only for habits still incomplete today;
-  /// future reminders are refreshed whenever the user opens the app.
+  /// Sends targeted alerts only when a habit streak is using its two-day grace.
+  /// The next-morning alert is refreshed/cancelled when the user checks in.
   static Future<void> scheduleHabitStreakReminders({
     required List<String> habitNames,
     required List<String> pendingTodayNames,
@@ -245,71 +243,52 @@ class NotificationService {
   }) async {
     await initialize();
     if (!await notificationsAreEnabled()) return;
-    for (var offset = 0; offset < _streakReminderDays; offset++) {
-      await _plugin.cancel(_streakReminderIdBase + offset);
-    }
-    if (habitNames.isEmpty) return;
+    await _plugin.cancel(_streakReminderIdBase);
+    await _plugin.cancel(_streakReminderIdBase + 1);
+    if (protectionEndingNames.isEmpty) return;
 
     final now = tz.TZDateTime.now(tz.local);
-    for (var offset = 0; offset < _streakReminderDays; offset++) {
-      final names = offset == 0 ? pendingTodayNames : habitNames;
-      if (names.isEmpty) continue;
+    final names = protectionEndingNames.take(2).join(', ');
+    final extra = protectionEndingNames.length > 2
+        ? (english ? ' and ${protectionEndingNames.length - 2} more' : ' и ещё ${protectionEndingNames.length - 2}')
+        : '';
+    final alerts = [
+      (
+        tz.TZDateTime(tz.local, now.year, now.month, now.day, 19, 30),
+        english ? 'Last day to protect your streak' : 'Последний день защиты серии',
+        english
+            ? 'Complete these habits today to keep your streak: $names$extra.'
+            : 'Отметь сегодня эти привычки, чтобы сохранить серию: $names$extra.',
+      ),
+      (
+        tz.TZDateTime(tz.local, now.year, now.month, now.day + 1, 8, 30),
+        english ? 'Your streak protection has ended' : 'Защита серии закончилась',
+        english
+            ? 'Check your habits and start building your streak again today.'
+            : 'Проверь привычки и начни восстанавливать серию сегодня.',
+      ),
+    ];
 
-      final date = tz.TZDateTime(
-        tz.local,
-        now.year,
-        now.month,
-        now.day + offset,
-        19,
-        30,
-      );
+    for (var i = 0; i < alerts.length; i++) {
+      final (date, title, body) = alerts[i];
       if (!date.isAfter(now)) continue;
-
-      final first = names.take(2).join(', ');
-      final extra = names.length > 2
-          ? (english ? ' and ${names.length - 2} more' : ' и ещё ${names.length - 2}')
-          : '';
-      final protectionEnding = offset == 0 && protectionEndingNames.isNotEmpty;
-      final endingNames = protectionEndingNames.take(2).join(', ');
-      final endingExtra = protectionEndingNames.length > 2
-          ? (english ? ' and ${protectionEndingNames.length - 2} more' : ' и ещё ${protectionEndingNames.length - 2}')
-          : '';
-      final title = protectionEnding
-          ? (english ? 'Your streak protection is ending' : 'Защита серии заканчивается')
-          : offset == 0
-              ? (english ? 'Protect your habit streak' : 'Сохрани серию привычек')
-              : (english ? 'A quick habit check-in' : 'Проверь свои привычки');
-      final body = protectionEnding
-          ? (english
-              ? 'Check these habits today to keep your streak: $endingNames$endingExtra.'
-              : 'Отметь сегодня эти привычки, чтобы сохранить серию: $endingNames$endingExtra.')
-          : offset == 0
-              ? (english
-                  ? 'Check in today to keep your habit streak going: $first$extra.'
-                  : 'Не забудь сегодня отметить привычки, чтобы сохранить серию: $first$extra.')
-              : (english
-                  ? 'Take a moment to check your habits and keep your progress going.'
-                  : 'Найди минуту, чтобы отметить привычки и сохранить прогресс.');
-
-      final details = NotificationDetails(
-        android: AndroidNotificationDetails(
-          'consist_streak_reminders_v1',
-          'Habit streak reminders',
-          channelDescription: 'Reminders to protect ongoing habit streaks',
-          importance: Importance.high,
-          priority: Priority.high,
-          playSound: true,
-          sound: const RawResourceAndroidNotificationSound('consist_chime'),
-          styleInformation: BigTextStyleInformation(body),
-        ),
-      );
-
       await _plugin.zonedSchedule(
-        _streakReminderIdBase + offset,
+        _streakReminderIdBase + i,
         title,
         body,
         date,
-        details,
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            'consist_streak_reminders_v1',
+            'Habit streak reminders',
+            channelDescription: 'Reminders when habit streak protection is expiring',
+            importance: Importance.high,
+            priority: Priority.high,
+            playSound: true,
+            sound: const RawResourceAndroidNotificationSound('consist_chime'),
+            styleInformation: BigTextStyleInformation(body),
+          ),
+        ),
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
