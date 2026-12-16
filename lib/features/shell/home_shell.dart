@@ -65,7 +65,15 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
 
     final repository = SettingsRepository();
     final saved = await repository.all();
-    if (!mounted || saved['notifications_prompted'] == 'true') return;
+    if (!mounted) return;
+
+    if (saved['notifications_prompted'] == 'true') {
+      if (saved['notifications_enabled'] != 'true' &&
+          await NotificationService.notificationsAreEnabled()) {
+        await ref.read(settingsProvider.notifier).setNotificationsEnabled(true);
+      }
+      return;
+    }
 
     if (saved['notifications_enabled'] == 'true') {
       await repository.set('notifications_prompted', 'true');
@@ -136,11 +144,13 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
       _refreshAll();
       final settings = ref.read(settingsProvider).valueOrNull;
       if (settings?.notificationsEnabled == true) {
-        unawaited(
-          NotificationService.scheduleSmartReminders(
-            english: settings!.lang == 'en',
-          ),
-        );
+        unawaited(() async {
+          if (await NotificationService.notificationsAreEnabled()) {
+            await NotificationService.scheduleSmartReminders(
+              english: settings!.lang == 'en',
+            );
+          }
+        }());
       }
     }
   }
