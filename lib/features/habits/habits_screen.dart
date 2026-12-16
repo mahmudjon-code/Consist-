@@ -77,18 +77,22 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
 
       if (!mounted) return;
 
-      final habitNamesForAlerts = <String>[];
+      final activeHabitNames = <String>[];
+      final pendingHabitNames = <String>[];
       for (final habit in habits) {
         final id = habit['id'] as String;
         final name = habit['name'] as String? ?? '';
-        if (!(history[todayKey()]?.contains(id) ?? false) &&
-            _streakFromHistory(id, history) > 0) {
-          habitNamesForAlerts.add(name);
+        if (_streakFromHistory(id, history) > 0) {
+          activeHabitNames.add(name);
+          if (!(history[todayKey()]?.contains(id) ?? false)) {
+            pendingHabitNames.add(name);
+          }
         }
       }
       unawaited(
         NotificationService.scheduleHabitStreakReminders(
-          habitNames: habitNamesForAlerts,
+          habitNames: activeHabitNames,
+          pendingTodayNames: pendingHabitNames,
           english: !ref.read(stringsProvider).ru,
         ),
       );
@@ -130,17 +134,22 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       }
 
       notifyAppDataChanged();
+      final activeHabitNames = <String>[];
       final pendingHabitNames = <String>[];
       for (final habit in _habits) {
         final habitId = habit['id'] as String;
+        final name = habit['name'] as String? ?? '';
         final done = habitId == id ? !wasCompleted : _completed.contains(habitId);
-        if (!done && _currentStreak(habitId) > 0) {
-          pendingHabitNames.add(habit['name'] as String? ?? '');
+        final streak = _currentStreak(habitId);
+        if (streak > 0 || (habitId == id && !wasCompleted)) {
+          activeHabitNames.add(name);
+          if (!done) pendingHabitNames.add(name);
         }
       }
       unawaited(
         NotificationService.scheduleHabitStreakReminders(
-          habitNames: pendingHabitNames,
+          habitNames: activeHabitNames,
+          pendingTodayNames: pendingHabitNames,
           english: !ref.read(stringsProvider).ru,
         ),
       );
