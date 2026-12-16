@@ -381,11 +381,13 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     }
 
     final currentGap = todayDate.difference(previous).inDays;
-    if (currentGap >= 2 &&
-        currentGap <= 3 &&
-        (lastFreezeUsed == null ||
-            todayDate.difference(lastFreezeUsed).inDays >= 14)) {
-      streak += currentGap - 1;
+    if (currentGap >= 2 && currentGap <= 3) {
+      if (lastFreezeUsed == null ||
+          todayDate.difference(lastFreezeUsed).inDays >= 14) {
+        streak += currentGap - 1;
+      } else {
+        return 0;
+      }
     }
     return streak;
   }
