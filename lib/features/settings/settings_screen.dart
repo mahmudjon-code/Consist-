@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/strings.dart';
@@ -14,6 +15,8 @@ import 'quick_tasks_screen.dart';
 import 'settings_provider.dart';
 
 class SettingsScreen extends ConsumerWidget {
+  static const MethodChannel _focusSoundChannel =
+      MethodChannel('com.mahmudjon.consist/app_icon');
   const SettingsScreen({super.key});
 
   @override
@@ -168,6 +171,57 @@ class SettingsScreen extends ConsumerWidget {
             onChanged: notifier.setFocusBreakMinutes,
           ),
 
+          const SizedBox(height: 12),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.music_note_rounded),
+            title: Text(tr(context, 'Звук завершения фокусировки', 'Focus completion sound')),
+            subtitle: Text({
+              'alarm': tr(context, 'Будильник', 'Alarm'),
+              'notification': tr(context, 'Уведомление', 'Notification'),
+              'ringtone': tr(context, 'Мелодия звонка', 'Ringtone'),
+              'custom': tr(context, 'Свой звук', 'Custom sound'),
+            }[settings.focusSound] ?? tr(context, 'Будильник', 'Alarm')),
+            trailing: DropdownButton<String>(
+              value: const ['alarm', 'notification', 'ringtone', 'custom']
+                      .contains(settings.focusSound)
+                  ? settings.focusSound
+                  : 'alarm',
+              underline: const SizedBox.shrink(),
+              items: [
+                DropdownMenuItem(value: 'alarm', child: Text(tr(context, 'Будильник', 'Alarm'))),
+                DropdownMenuItem(value: 'notification', child: Text(tr(context, 'Уведомление', 'Notification'))),
+                DropdownMenuItem(value: 'ringtone', child: Text(tr(context, 'Мелодия', 'Ringtone'))),
+                DropdownMenuItem(value: 'custom', child: Text(tr(context, 'Свой', 'Custom'))),
+              ],
+              onChanged: (value) async {
+                if (value == null) return;
+                if (value == 'custom') {
+                  await _pickFocusSound(context, ref);
+                } else {
+                  await notifier.setFocusSound(value);
+                }
+              },
+            ),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.folder_open_rounded),
+            title: Text(tr(context, 'Выбрать свой аудиофайл', 'Choose your audio file')),
+            subtitle: Text(
+              settings.focusCustomSoundUri.isEmpty
+                  ? tr(context, 'Выбери звук из памяти телефона', 'Choose a sound from your phone')
+                  : tr(context, 'Свой звук выбран', 'Custom sound selected'),
+            ),
+            onTap: () => _pickFocusSound(context, ref),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.play_circle_outline_rounded),
+            title: Text(tr(context, 'Проверить звук', 'Preview sound')),
+            onTap: () => _previewFocusSound(context, settings.focusSound, settings.focusCustomSoundUri),
+          ),
+
           const SizedBox(height: 32),
           _sectionTitle(context, tr(context, 'Планирование', 'Planning')),
           const SizedBox(height: 8),
@@ -213,6 +267,55 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _pickFocusSound(BuildContext context, WidgetRef ref) async {
+    try {
+      final uri = await _focusSoundChannel.invokeMethod<String>('pickFocusSound');
+      if (!context.mounted || uri == null || uri.isEmpty) return;
+      await ref.read(settingsProvider.notifier).setFocusCustomSoundUri(uri);
+      await ref.read(settingsProvider.notifier).setFocusSound('custom');
+    } on PlatformException catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr(context, 'Не удалось выбрать звук: ${error.message}', 'Could not select sound: ${error.message}'))),
+      );
+    }
+  }
+
+  Future<void> _previewFocusSound(
+    BuildContext context,
+    String sound,
+    String customUri,
+  ) async {
+    try {
+      await _focusSoundChannel.invokeMethod<void>(
+        'previewFocusAlarm',
+        {'sound': sound, 'customUri': customUri},
+      );
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(tr(context, 'Проверка звука', 'Sound preview')),
+          content: Text(tr(context, 'Звук воспроизводится. Остановить?', 'The sound is playing. Stop it?')),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                await _focusSoundChannel.invokeMethod<void>('stopFocusAlarm');
+                if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+              },
+              child: Text(tr(context, 'Остановить', 'Stop')),
+            ),
+          ],
+        ),
+      );
+    } on PlatformException catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr(context, 'Не удалось воспроизвести звук: ${error.message}', 'Could not play sound: ${error.message}'))),
+      );
+    }
   }
 
   Future<void> _createBackup(BuildContext context, WidgetRef ref) async {
