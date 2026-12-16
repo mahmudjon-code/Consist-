@@ -163,6 +163,9 @@ jobs:
               xml_declaration=True
           )
 
+          print("Android notification configuration completed.")
+          PY
+
           # Create an original Consist chime as an Android raw notification sound.
           mkdir -p android/app/src/main/res/raw
           python3 - <<'PY'
@@ -194,9 +197,6 @@ jobs:
               audio.setframerate(rate)
               audio.writeframes(b"".join(samples))
           print("Generated original Consist notification chime.")
-          PY
-
-          print("Android notification configuration completed.")
           PY
 
       - name: Enable Android Core Library Desugaring
