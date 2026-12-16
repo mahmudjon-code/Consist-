@@ -14,6 +14,7 @@ class FocusTimerSheet extends StatefulWidget {
     required this.onSave,
     required this.initialFocusSound,
     required this.initialCustomSoundUri,
+    required this.english,
   });
 
   final String taskTitle;
@@ -22,6 +23,7 @@ class FocusTimerSheet extends StatefulWidget {
   final Future<void> Function(int seconds) onSave;
   final String initialFocusSound;
   final String initialCustomSoundUri;
+  final bool english;
 
   @override
   State<FocusTimerSheet> createState() => _FocusTimerSheetState();
@@ -138,6 +140,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
         {
           'sound': widget.initialFocusSound,
           'customUri': widget.initialCustomSoundUri,
+          'english': widget.english,
         },
       );
       if (mounted) setState(() => _alarmPlaying = true);
@@ -358,9 +361,6 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                 ],
                 selected: {_isStopwatch},
                 onSelectionChanged: (selection) => _selectMode(selection.first),
-                style: ButtonStyle(
-                  foregroundColor: WidgetStatePropertyAll(Colors.white),
-                ),
               ),
               const SizedBox(height: 18),
               SizedBox(
