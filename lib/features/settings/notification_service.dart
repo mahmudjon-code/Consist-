@@ -240,6 +240,7 @@ class NotificationService {
   static Future<void> scheduleHabitStreakReminders({
     required List<String> habitNames,
     required List<String> pendingTodayNames,
+    required List<String> protectionEndingNames,
     required bool english,
   }) async {
     await initialize();
@@ -268,16 +269,27 @@ class NotificationService {
       final extra = names.length > 2
           ? (english ? ' and ${names.length - 2} more' : ' и ещё ${names.length - 2}')
           : '';
-      final title = offset == 0
-          ? (english ? 'Protect your habit streak' : 'Сохрани серию привычек')
-          : (english ? 'A quick habit check-in' : 'Проверь свои привычки');
-      final body = offset == 0
+      final protectionEnding = offset == 0 && protectionEndingNames.isNotEmpty;
+      final endingNames = protectionEndingNames.take(2).join(', ');
+      final endingExtra = protectionEndingNames.length > 2
+          ? (english ? ' and ${protectionEndingNames.length - 2} more' : ' и ещё ${protectionEndingNames.length - 2}')
+          : '';
+      final title = protectionEnding
+          ? (english ? 'Your streak protection is ending' : 'Защита серии заканчивается')
+          : offset == 0
+              ? (english ? 'Protect your habit streak' : 'Сохрани серию привычек')
+              : (english ? 'A quick habit check-in' : 'Проверь свои привычки');
+      final body = protectionEnding
           ? (english
-              ? 'Check in today to keep your habit streak going: $first$extra.'
-              : 'Не забудь сегодня отметить привычки, чтобы сохранить серию: $first$extra.')
-          : (english
-              ? 'Take a moment to check your habits and keep your progress going.'
-              : 'Найди минуту, чтобы отметить привычки и сохранить прогресс.');
+              ? 'Check these habits today to keep your streak: $endingNames$endingExtra.'
+              : 'Отметь сегодня эти привычки, чтобы сохранить серию: $endingNames$endingExtra.')
+          : offset == 0
+              ? (english
+                  ? 'Check in today to keep your habit streak going: $first$extra.'
+                  : 'Не забудь сегодня отметить привычки, чтобы сохранить серию: $first$extra.')
+              : (english
+                  ? 'Take a moment to check your habits and keep your progress going.'
+                  : 'Найди минуту, чтобы отметить привычки и сохранить прогресс.');
 
       final details = NotificationDetails(
         android: AndroidNotificationDetails(
