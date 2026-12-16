@@ -195,8 +195,10 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
 
   Future<bool> setNotificationsEnabled(bool enabled) async {
     if (enabled) {
-      final current = state.valueOrNull;
-      if (current == null) return false;
+      // The first consent dialog can run before this AsyncNotifier has
+      // finished loading preferences. Await its initial value instead of
+      // silently failing and permanently consuming the one-time prompt.
+      final current = state.valueOrNull ?? await future;
 
       final permissionGranted =
           await NotificationService.requestPermission();
