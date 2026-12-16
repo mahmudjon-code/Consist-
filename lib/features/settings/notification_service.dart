@@ -16,7 +16,7 @@ class NotificationService {
   static const int _idEnd = 1040000;
   static const int _legacyDailyReminderId = 1001;
   static const int _daysAhead = 30;
-  static const String _reminderChannelId = 'consist_smart_reminders_v2';
+  static const String _reminderChannelId = 'consist_smart_reminders_v3';
 
   static Future<void> initialize() async {
     if (_initialized) return;
