@@ -1271,7 +1271,8 @@ class TodayScreen extends ConsumerWidget {
                           child: Text(tr(context, 'Активно: $active', 'Active: $active')),
                         ),
                         const SizedBox(height: 8),
-                        Flexible(
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 320),
                           child: ListView(
                             shrinkWrap: true,
                             children: [
