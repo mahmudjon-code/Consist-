@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/strings.dart';
@@ -78,7 +79,7 @@ class _NotificationSoundSettingsScreenState
         customUri: _selection.customUri,
       );
       if (mounted) setState(() => _previewing = true);
-    } on PlatformException catch (error) {
+    } on PlatformException {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
