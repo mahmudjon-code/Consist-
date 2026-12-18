@@ -14,6 +14,7 @@ import 'quick_tasks_provider.dart';
 import 'quick_tasks_screen.dart';
 import 'settings_provider.dart';
 import 'notification_service.dart';
+import 'app_icon_settings_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   static const MethodChannel _focusSoundChannel =
@@ -131,6 +132,21 @@ class SettingsScreen extends ConsumerWidget {
             },
           ),
 
+          const SizedBox(height: 18),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.apps_rounded),
+            title: Text(tr(context, 'Иконка приложения', 'App icon')),
+            subtitle: Text(tr(context, 'Выбрать значок Consist', 'Choose the Consist launcher icon')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AppIconSettingsScreen(),
+                ),
+              );
+            },
+          ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.settings_outlined),
