@@ -635,9 +635,13 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: _card,
-        borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: _border),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [_card, _surface],
+        ),
+        borderRadius: BorderRadius.circular(21),
+        border: Border.all(color: _accent.withOpacity(0.16)),
       ),
       child: Column(
         children: [
@@ -696,11 +700,11 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${_tr('Тренировочных дней за 30 дней', 'Training days in 30 days')}: ${data.activeDaysForExercise(exercise.id)} · ${_tr('Максимум за день', 'Best day')}: ${_formatAmount(exercise, data.bestDayForExercise(exercise.id))}',
+                      '${_tr('За последние 7 дней', 'Last 7 days')}: ${_formatAmount(exercise, data.totalForExerciseLastDays(exercise.id))}',
                       style: TextStyle(
                         color: _muted,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -726,6 +730,40 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                   ),
                 ),
             ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: _accent.withOpacity(0.07),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _accent.withOpacity(0.12)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.calendar_view_week_rounded, color: _accent, size: 17),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${_tr('За 7 дней', '7-day total')}: ${_formatAmount(exercise, data.totalForExerciseLastDays(exercise.id))}',
+                    style: TextStyle(
+                      color: _text,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${data.activeDaysForExercise(exercise.id)} ${_tr('дн.', 'days')}',
+                  style: TextStyle(
+                    color: _accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 13),
           if (exercise.usesReps)
