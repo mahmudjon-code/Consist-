@@ -223,7 +223,10 @@ class TodayRepository {
     final now = DateTime.now();
     final date = _dateKey(now);
 
-    await _ensureDay(db, date);
+    await db.transaction((txn) async {
+      await _ensureDay(txn, date);
+      await _materializeDailyTasks(txn, date);
+    });
 
     final day = await db.query(
       'days',
@@ -259,36 +262,122 @@ class TodayRepository {
     );
   }
 
+  Future<void> _materializeDailyTasks(
+    DatabaseExecutor db,
+    String date,
+  ) async {
+    final templates = await db.query(
+      'task_templates',
+      where: 'enabled = 1',
+      orderBy: 'position ASC',
+    );
+
+    for (final template in templates) {
+      final templateId = template['id'] as String;
+      final existing = await db.query(
+        'day_tasks',
+        columns: ['id'],
+        where: 'date = ? AND source_template_id = ?',
+        whereArgs: [date, templateId],
+        limit: 1,
+      );
+      if (existing.isNotEmpty) continue;
+
+      final count = Sqflite.firstIntValue(
+        await db.rawQuery(
+          'SELECT COUNT(*) FROM day_tasks WHERE date = ?',
+          [date],
+        ),
+      ) ?? 0;
+
+      await db.insert('day_tasks', {
+        'id': 'daily_${templateId}_$date',
+        'date': date,
+        'title': template['title'],
+        'difficulty': template['difficulty'],
+        'category': template['category'],
+        'done': 0,
+        'starred': 0,
+        'minutes': template['minutes'],
+        'focus_seconds': 0,
+        'position': count,
+        'category_key': template['category_key'],
+        'source_template_id': templateId,
+        'created_at': DateTime.now().toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+  }
+
+  Future<List<Map<String, Object?>>> loadDailyTemplates() async {
+    final db = await AppDatabase.instance.database;
+    return db.query('task_templates', orderBy: 'position ASC');
+  }
+
+  Future<void> setDailyTemplateEnabled(
+    String id,
+    bool enabled,
+  ) async {
+    final db = await AppDatabase.instance.database;
+    await db.update(
+      'task_templates',
+      {'enabled': enabled ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   Future<void> addTask({
     required String title,
     required int difficulty,
     required int category,
     required int minutes,
+    bool repeatDaily = false,
   }) async {
     final db = await AppDatabase.instance.database;
     final date = todayKey();
 
-    await _ensureDay(db, date);
+    await db.transaction((txn) async {
+      await _ensureDay(txn, date);
 
-    final count = Sqflite.firstIntValue(
-      await db.rawQuery(
-        'SELECT COUNT(*) FROM day_tasks WHERE date = ?',
-        [date],
-      ),
-    ) ?? 0;
+      String? templateId;
+      if (repeatDaily) {
+        templateId = DateTime.now().microsecondsSinceEpoch.toString();
+        await txn.insert('task_templates', {
+          'id': templateId,
+          'title': title.trim(),
+          'difficulty': difficulty,
+          'category': category,
+          'minutes': minutes,
+          'position': Sqflite.firstIntValue(
+                await txn.rawQuery('SELECT COUNT(*) FROM task_templates'),
+              ) ?? 0,
+          'enabled': 1,
+        });
+      }
 
-    await db.insert('day_tasks', {
-      'id': DateTime.now().microsecondsSinceEpoch.toString(),
-      'date': date,
-      'title': title.trim(),
-      'difficulty': difficulty,
-      'category': category,
-      'done': 0,
-      'starred': 0,
-      'minutes': minutes,
-      'focus_seconds': 0,
-      'position': count,
-      'created_at': DateTime.now().toIso8601String(),
+      final count = Sqflite.firstIntValue(
+        await txn.rawQuery(
+          'SELECT COUNT(*) FROM day_tasks WHERE date = ?',
+          [date],
+        ),
+      ) ?? 0;
+
+      await txn.insert('day_tasks', {
+        'id': templateId == null
+            ? DateTime.now().microsecondsSinceEpoch.toString()
+            : 'daily_${templateId}_$date',
+        'date': date,
+        'title': title.trim(),
+        'difficulty': difficulty,
+        'category': category,
+        'done': 0,
+        'starred': 0,
+        'minutes': minutes,
+        'focus_seconds': 0,
+        'position': count,
+        'source_template_id': templateId,
+        'created_at': DateTime.now().toIso8601String(),
+      });
     });
   }
 
