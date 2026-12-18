@@ -32,14 +32,25 @@ class TodayNotifier extends AsyncNotifier<TodayData> {
     required int difficulty,
     required int category,
     required int minutes,
+    bool repeatDaily = false,
   }) async {
     await _repository.addTask(
       title: title,
       difficulty: difficulty,
       category: category,
       minutes: minutes,
+      repeatDaily: repeatDaily,
     );
 
+    await refresh();
+  }
+
+  Future<List<Map<String, Object?>>> loadDailyTemplates() {
+    return _repository.loadDailyTemplates();
+  }
+
+  Future<void> setDailyTemplateEnabled(String id, bool enabled) async {
+    await _repository.setDailyTemplateEnabled(id, enabled);
     await refresh();
   }
 
