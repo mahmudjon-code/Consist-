@@ -1,3 +1,4 @@
+import '../../core/strings.dart';
 import 'package:flutter/material.dart';
 
 import 'app_icon_service.dart';
@@ -56,7 +57,7 @@ class _AppIconSettingsScreenState extends State<AppIconSettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Изменить иконку?'),
+        title: Text(tr(context, 'Изменить иконку?', 'Change app icon?')),
         content: const Text(
           'Consist применит выбранную иконку и закроется. '
           'После этого новый значок должен появиться в меню приложений.',
@@ -64,11 +65,11 @@ class _AppIconSettingsScreenState extends State<AppIconSettingsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Отмена'),
+            child: Text(tr(context, 'Отмена', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Change'),
+            child: Text(tr(context, 'Изменить', 'Apply')),
           ),
         ],
       ),
@@ -79,10 +80,13 @@ class _AppIconSettingsScreenState extends State<AppIconSettingsScreen> {
     setState(() => _changing = true);
 
     final result = await AppIconService.setAppIcon(_pendingIcon);
+    final verifiedIcon = result == 'OK'
+        ? await AppIconService.getCurrentIcon()
+        : _currentIcon;
 
     if (!mounted) return;
 
-    if (result == 'OK') {
+    if (result == 'OK' && verifiedIcon == _pendingIcon) {
       setState(() {
         _currentIcon = _pendingIcon;
         _changing = false;
@@ -92,7 +96,7 @@ class _AppIconSettingsScreenState extends State<AppIconSettingsScreen> {
         const SnackBar(
           duration: Duration(seconds: 2),
           content: Text(
-            'Иконка изменена. Consist сейчас закроется.',
+            tr(context, 'Иконка подтверждена Android. Consist сейчас закроется.', 'Android confirmed the icon. Consist will now close.'),
           ),
         ),
       );
@@ -102,12 +106,12 @@ class _AppIconSettingsScreenState extends State<AppIconSettingsScreen> {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Не удалось изменить иконку'),
-          content: SelectableText(result),
+          title: Text(tr(context, 'Не удалось изменить иконку', 'Could not change app icon')),
+          content: SelectableText(result == 'OK' ? tr(context, 'Android не подтвердил выбранную иконку после переключения.', 'Android did not confirm the selected icon after switching.') : result),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Закрыть'),
+              child: Text(tr(context, 'Закрыть', 'Close')),
             ),
           ],
         ),
@@ -127,7 +131,7 @@ class _AppIconSettingsScreenState extends State<AppIconSettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Иконка приложения'),
+        title: Text(tr(context, 'Иконка приложения', 'App icon')),
       ),
       body: Column(
         children: [
@@ -192,7 +196,7 @@ class _AppIconSettingsScreenState extends State<AppIconSettingsScreen> {
                         const SizedBox(height: 8),
                         if (isCurrent)
                           Text(
-                            'Текущая',
+                            tr(context, 'Текущая', 'Current'),
                             style: TextStyle(
                               color: scheme.primary,
                               fontSize: 12,
@@ -235,7 +239,7 @@ class _AppIconSettingsScreenState extends State<AppIconSettingsScreen> {
                           ),
                         )
                       : const Icon(Icons.check),
-                  label: Text(_changing ? 'Применение...' : 'Change'),
+                  label: Text(_changing ? tr(context, 'Применение...', 'Applying...') : tr(context, 'Применить', 'Apply')),
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
