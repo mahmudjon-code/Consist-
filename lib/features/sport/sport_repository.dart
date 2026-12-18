@@ -92,8 +92,22 @@ class SportData {
         .fold<double>(0, (sum, entry) => sum + entry.amount);
   }
 
-  /// Number of distinct calendar days with a saved entry in the last 30 days.
-  int activeDaysForExercise(String exerciseId, {int days = 30}) {
+  /// Total amount recorded on the last [days] calendar days, including today.
+  double totalForExerciseLastDays(String exerciseId, {int days = 7}) {
+    final todayDate = DateTime.tryParse(today);
+    if (todayDate == null) return 0;
+    final start = todayDate.subtract(Duration(days: days - 1));
+    return entries.where((entry) {
+      if (entry.exerciseId != exerciseId) return false;
+      final date = DateTime.tryParse(entry.date);
+      return date != null &&
+          !date.isBefore(start) &&
+          !date.isAfter(todayDate);
+    }).fold<double>(0, (sum, entry) => sum + entry.amount);
+  }
+
+  /// Number of distinct training days on the last [days] calendar days.
+  int activeDaysForExercise(String exerciseId, {int days = 7}) {
     final todayDate = DateTime.tryParse(today);
     if (todayDate == null) return 0;
     final start = todayDate.subtract(Duration(days: days - 1));
@@ -101,32 +115,13 @@ class SportData {
         .where((entry) {
           if (entry.exerciseId != exerciseId) return false;
           final date = DateTime.tryParse(entry.date);
-          return date != null && !date.isBefore(start) &&
+          return date != null &&
+              !date.isBefore(start) &&
               !date.isAfter(todayDate);
         })
         .map((entry) => entry.date)
         .toSet()
         .length;
-  }
-
-  /// Highest single-day total in the last 30 days for this exercise.
-  double bestDayForExercise(String exerciseId, {int days = 30}) {
-    final todayDate = DateTime.tryParse(today);
-    if (todayDate == null) return 0;
-    final start = todayDate.subtract(Duration(days: days - 1));
-    final totals = <String, double>{};
-    for (final entry in entries) {
-      if (entry.exerciseId != exerciseId) continue;
-      final date = DateTime.tryParse(entry.date);
-      if (date == null || date.isBefore(start) || date.isAfter(todayDate)) {
-        continue;
-      }
-      totals[entry.date] = (totals[entry.date] ?? 0) + entry.amount;
-    }
-    return totals.values.fold<double>(
-      0,
-      (best, value) => value > best ? value : best,
-    );
   }
 
   double totalForDate(String date) {
