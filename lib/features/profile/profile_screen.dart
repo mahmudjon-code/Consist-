@@ -338,7 +338,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           final completedHabits = habitDoneByDate[date] ?? 0;
           components.add((
             score: (completedHabits / activeHabitCount * 100)
-                .clamp(0.0, 100.0),
+                .clamp(0.0, 100.0).toDouble(),
             weight: 0.25,
           ));
         }
@@ -350,7 +350,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         final sleepMinutes = sleepByDate[date];
         if (sleepMinutes != null && sleepMinutes > 0) {
           components.add((
-            score: (sleepMinutes / 420 * 100).clamp(0.0, 100.0),
+            score: (sleepMinutes / 420 * 100).clamp(0.0, 100.0).toDouble(),
             weight: 0.15,
           ));
         }
