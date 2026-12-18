@@ -15,6 +15,8 @@ import 'quick_tasks_screen.dart';
 import 'settings_provider.dart';
 import 'notification_service.dart';
 import 'app_icon_settings_screen.dart';
+import 'notification_sound_screen.dart';
+import 'notification_sound.dart';
 
 class SettingsScreen extends ConsumerWidget {
   static const MethodChannel _focusSoundChannel =
@@ -162,6 +164,34 @@ class SettingsScreen extends ConsumerWidget {
                   SnackBar(content: Text(error.message ?? 'Could not open Android settings')),
                 );
               }
+            },
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.music_note_rounded),
+            title: Text(tr(context, 'Звук уведомлений', 'Notification sound')),
+            subtitle: Text(
+              settings.notificationSoundId == 'custom'
+                  ? tr(context, 'Свой аудиофайл', 'Custom audio file')
+                  : (notificationSoundOptions
+                          .where((sound) => sound.id == settings.notificationSoundId)
+                          .map((sound) => sound.titleEn)
+                          .isEmpty
+                      ? 'Calm'
+                      : notificationSoundOptions
+                          .firstWhere((sound) => sound.id == settings.notificationSoundId)
+                          .titleEn),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => NotificationSoundSettingsScreen(
+                    initialSoundId: settings.notificationSoundId,
+                    initialCustomUri: settings.notificationCustomSoundUri,
+                  ),
+                ),
+              );
             },
           ),
           ListTile(

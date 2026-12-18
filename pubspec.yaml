@@ -2,7 +2,7 @@
 name: consist
 description: Consist - personal daily operating system.
 publish_to: "none"
-version: 0.1.0+1
+version: 1.5.0+15
 
 environment:
   sdk: ">=3.3.0 <4.0.0"

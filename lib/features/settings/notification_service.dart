@@ -1,9 +1,14 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
+
+import '../../data/settings_repository.dart';
+import 'notification_sound.dart';
+import 'notification_sound_bridge.dart';
 
 class NotificationService {
   NotificationService._();
@@ -16,7 +21,6 @@ class NotificationService {
   static const int _idEnd = 1040000;
   static const int _legacyDailyReminderId = 1001;
   static const int _daysAhead = 30;
-  static const String _reminderChannelId = 'consist_smart_reminders_v3';
 
   static Future<void> initialize() async {
     if (_initialized) return;
@@ -54,9 +58,77 @@ class NotificationService {
     return await android?.areNotificationsEnabled() ?? false;
   }
 
+  static Future<NotificationSoundSelection> _selectedSound() async {
+    final values = await SettingsRepository().all();
+    final selection = NotificationSoundSelection.fromSettings(
+      soundId: values['notification_sound_id'],
+      customUri: values['notification_custom_sound_uri'],
+    );
+    if (selection.isCustom &&
+        !await NotificationSoundBridge.canReadCustomAudio(selection.customUri)) {
+      return const NotificationSoundSelection();
+    }
+    return selection;
+  }
+
+  static AndroidNotificationDetails _androidDetails({
+    required NotificationSoundSelection selection,
+    required String channelCategory,
+    required String channelName,
+    required String channelDescription,
+    String? body,
+    bool onlyAlertOnce = false,
+  }) {
+    final AndroidNotificationSound sound = selection.isCustom
+        ? UriAndroidNotificationSound(selection.customUri)
+        : RawResourceAndroidNotificationSound(selection.resourceName);
+    return AndroidNotificationDetails(
+      selection.channelId(channelCategory),
+      channelName,
+      channelDescription: channelDescription,
+      importance: Importance.high,
+      priority: Priority.high,
+      category: AndroidNotificationCategory.reminder,
+      visibility: NotificationVisibility.private,
+      onlyAlertOnce: onlyAlertOnce,
+      playSound: true,
+      sound: sound,
+      styleInformation: body == null ? null : BigTextStyleInformation(body),
+    );
+  }
+
+  static Future<void> refreshNotificationSounds({
+    required bool english,
+  }) async {
+    final values = await SettingsRepository().all();
+    if (values['notifications_enabled'] != 'true') return;
+
+    await scheduleSmartReminders(english: english);
+
+    var protectionNames = <String>[];
+    try {
+      final decoded = jsonDecode(
+        values['notification_streak_protection_names'] ?? '[]',
+      );
+      if (decoded is List) {
+        protectionNames = decoded.whereType<String>().toList();
+      }
+    } catch (_) {
+      protectionNames = <String>[];
+    }
+
+    await scheduleHabitStreakReminders(
+      habitNames: const [],
+      pendingTodayNames: const [],
+      protectionEndingNames: protectionNames,
+      english: english,
+    );
+  }
+
   static Future<bool> showTestNotification({required bool english}) async {
     await initialize();
     if (!await notificationsAreEnabled()) return false;
+    final selection = await _selectedSound();
     final body = english
         ? 'Consist notifications are working correctly.'
         : 'Уведомления Consist работают корректно.';
@@ -65,16 +137,12 @@ class NotificationService {
       english ? 'Consist notification test' : 'Проверка уведомлений Consist',
       body,
       NotificationDetails(
-        android: AndroidNotificationDetails(
-          _reminderChannelId,
-          'Consist reminders',
+        android: _androidDetails(
+          selection: selection,
+          channelCategory: 'reminders',
+          channelName: 'Consist reminders',
           channelDescription: 'Personal reminders from Consist',
-          importance: Importance.high,
-          priority: Priority.high,
-          category: AndroidNotificationCategory.reminder,
-          visibility: NotificationVisibility.private,
-          playSound: true,
-          sound: const RawResourceAndroidNotificationSound('consist_chime'),
+          body: body,
         ),
       ),
     );
@@ -89,6 +157,7 @@ class NotificationService {
   }) async {
     await initialize();
     if (!await notificationsAreEnabled()) return;
+    final selection = await _selectedSound();
 
     final pending = await _plugin.pendingNotificationRequests();
     for (final item in pending) {
@@ -136,18 +205,13 @@ class NotificationService {
 
         final message = _message(english, slot, dayIndex);
         final details = NotificationDetails(
-          android: AndroidNotificationDetails(
-            _reminderChannelId,
-            'Consist reminders',
+          android: _androidDetails(
+            selection: selection,
+            channelCategory: 'reminders',
+            channelName: 'Consist reminders',
             channelDescription: 'Personal reminders from Consist',
-            importance: Importance.high,
-            priority: Priority.high,
-            category: AndroidNotificationCategory.reminder,
-            visibility: NotificationVisibility.private,
+            body: message.$2,
             onlyAlertOnce: true,
-            playSound: true,
-            sound: const RawResourceAndroidNotificationSound('consist_chime'),
-            styleInformation: BigTextStyleInformation(message.$2),
           ),
         );
 
@@ -252,7 +316,12 @@ class NotificationService {
     if (!await notificationsAreEnabled()) return;
     await _plugin.cancel(_streakReminderIdBase);
     await _plugin.cancel(_streakReminderIdBase + 1);
+    await SettingsRepository().set(
+      'notification_streak_protection_names',
+      jsonEncode(protectionEndingNames),
+    );
     if (protectionEndingNames.isEmpty) return;
+    final selection = await _selectedSound();
 
     final now = tz.TZDateTime.now(tz.local);
     final names = protectionEndingNames.take(2).join(', ');
@@ -285,15 +354,12 @@ class NotificationService {
         body,
         date,
         NotificationDetails(
-          android: AndroidNotificationDetails(
-            'consist_streak_reminders_v1',
-            'Habit streak reminders',
+          android: _androidDetails(
+            selection: selection,
+            channelCategory: 'streaks',
+            channelName: 'Habit streak reminders',
             channelDescription: 'Reminders when habit streak protection is expiring',
-            importance: Importance.high,
-            priority: Priority.high,
-            playSound: true,
-            sound: const RawResourceAndroidNotificationSound('consist_chime'),
-            styleInformation: BigTextStyleInformation(body),
+            body: body,
           ),
         ),
         uiLocalNotificationDateInterpretation:

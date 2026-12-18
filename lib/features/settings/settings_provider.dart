@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/settings_repository.dart';
 import 'notification_service.dart';
+import 'notification_sound.dart';
 
 class SettingsState {
   const SettingsState({
@@ -17,6 +18,8 @@ class SettingsState {
     required this.notificationMinute,
     required this.focusSound,
     required this.focusCustomSoundUri,
+    required this.notificationSoundId,
+    required this.notificationCustomSoundUri,
   });
 
   final String accent;
@@ -32,6 +35,8 @@ class SettingsState {
   final int notificationMinute;
   final String focusSound;
   final String focusCustomSoundUri;
+  final String notificationSoundId;
+  final String notificationCustomSoundUri;
 
   SettingsState copyWith({
     String? accent,
@@ -45,6 +50,8 @@ class SettingsState {
     int? notificationMinute,
     String? focusSound,
     String? focusCustomSoundUri,
+    String? notificationSoundId,
+    String? notificationCustomSoundUri,
   }) {
     return SettingsState(
       accent: accent ?? this.accent,
@@ -63,6 +70,9 @@ class SettingsState {
           notificationMinute ?? this.notificationMinute,
       focusSound: focusSound ?? this.focusSound,
       focusCustomSoundUri: focusCustomSoundUri ?? this.focusCustomSoundUri,
+      notificationSoundId: notificationSoundId ?? this.notificationSoundId,
+      notificationCustomSoundUri:
+          notificationCustomSoundUri ?? this.notificationCustomSoundUri,
     );
   }
 }
@@ -91,6 +101,8 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
           _readInt(m['notification_minute'], 0, 0, 59),
       focusSound: m['focus_sound'] ?? 'alarm',
       focusCustomSoundUri: m['focus_custom_sound_uri'] ?? '',
+      notificationSoundId: m['notification_sound_id'] ?? 'calm',
+      notificationCustomSoundUri: m['notification_custom_sound_uri'] ?? '',
     );
   }
 
@@ -143,7 +155,7 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
     );
     final current = state.valueOrNull;
     if (current?.notificationsEnabled == true) {
-      await NotificationService.scheduleSmartReminders(
+      await NotificationService.refreshNotificationSounds(
         english: value == 'en',
       );
     }
@@ -163,6 +175,33 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
       uri,
       (s) => s.copyWith(focusCustomSoundUri: uri),
     );
+  }
+
+  Future<void> setNotificationSoundSelection({
+    required String soundId,
+    required String customUri,
+  }) async {
+    final current = state.valueOrNull ?? await future;
+    final selection = NotificationSoundSelection.fromSettings(
+      soundId: soundId,
+      customUri: customUri,
+    );
+    await _repo.set('notification_sound_id', selection.soundId);
+    await _repo.set(
+      'notification_custom_sound_uri',
+      selection.isCustom ? selection.customUri : '',
+    );
+    state = AsyncData(
+      current.copyWith(
+        notificationSoundId: selection.soundId,
+        notificationCustomSoundUri: selection.isCustom ? selection.customUri : '',
+      ),
+    );
+    if (current.notificationsEnabled) {
+      await NotificationService.refreshNotificationSounds(
+        english: current.lang == 'en',
+      );
+    }
   }
 
   Future<void> setFocusWorkMinutes(int minutes) {

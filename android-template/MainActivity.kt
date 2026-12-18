@@ -27,9 +27,12 @@ class MainActivity : FlutterActivity() {
     private val channelName = "com.mahmudjon.consist/app_icon"
     private val jsonPickerRequestCode = 9401
     private val focusSoundPickerRequestCode = 9402
+    private val notificationSoundPickerRequestCode = 9406
     private var pendingFocusSoundResult: MethodChannel.Result? = null
+    private var pendingNotificationSoundResult: MethodChannel.Result? = null
     private var pendingJsonPickerResult: MethodChannel.Result? = null
     private var focusRingtone: Ringtone? = null
+    private var notificationPreviewRingtone: Ringtone? = null
 
     private val aliases = linkedMapOf(
         "default" to "com.mahmudjon.consist.MainActivityDefault",
@@ -135,6 +138,69 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+                "pickNotificationSound" -> {
+                    if (pendingNotificationSoundResult != null) {
+                        result.error("PICKER_BUSY", "An audio picker is already open.", null)
+                    } else {
+                        pendingNotificationSoundResult = result
+                        try {
+                            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "audio/*"
+                                addFlags(
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                                )
+                            }
+                            startActivityForResult(intent, notificationSoundPickerRequestCode)
+                        } catch (error: Exception) {
+                            pendingNotificationSoundResult = null
+                            result.error("AUDIO_PICKER_FAILED", error.message, null)
+                        }
+                    }
+                }
+
+                "canReadNotificationSound" -> {
+                    val location = call.argument<String>("uri")
+                    if (location.isNullOrBlank()) {
+                        result.success(false)
+                    } else {
+                        try {
+                            val readable = contentResolver.openFileDescriptor(
+                                Uri.parse(location), "r"
+                            )?.use { true } ?: false
+                            result.success(readable)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
+                }
+
+                "previewNotificationSound" -> {
+                    val soundId = call.argument<String>("soundId") ?: "calm"
+                    val customUri = call.argument<String>("customUri")
+                    try {
+                        stopNotificationSoundPreview()
+                        val soundUri = resolveNotificationPreviewUri(soundId, customUri)
+                            ?: throw IllegalStateException("Notification sound is unavailable.")
+                        notificationPreviewRingtone = RingtoneManager.getRingtone(this, soundUri)
+                            ?: throw IllegalStateException("Android could not load this audio file.")
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                            notificationPreviewRingtone?.isLooping = false
+                        }
+                        notificationPreviewRingtone?.play()
+                        result.success(true)
+                    } catch (error: Exception) {
+                        stopNotificationSoundPreview()
+                        result.error("NOTIFICATION_PREVIEW_FAILED", error.message, null)
+                    }
+                }
+
+                "stopNotificationSoundPreview" -> {
+                    stopNotificationSoundPreview()
+                    result.success(true)
+                }
+
                 "openNotificationSettings" -> {
                     try {
                         val intent = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
@@ -174,6 +240,33 @@ class MainActivity : FlutterActivity() {
 
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    private fun resolveNotificationPreviewUri(
+        soundId: String,
+        customUri: String?
+    ): Uri? {
+        if (soundId == "custom" && !customUri.isNullOrBlank()) {
+            return Uri.parse(customUri)
+        }
+        val resourceName = when (soundId) {
+            "pulse" -> "consist_sound_pulse"
+            "focus" -> "consist_sound_focus"
+            "orbit" -> "consist_sound_orbit"
+            "rise" -> "consist_sound_rise"
+            else -> "consist_sound_calm"
+        }
+        return Uri.parse("android.resource://$packageName/raw/$resourceName")
+    }
+
+    private fun stopNotificationSoundPreview() {
+        try {
+            notificationPreviewRingtone?.stop()
+        } catch (error: Exception) {
+            Log.e("ConsistNotificationSound", "Unable to stop preview", error)
+        } finally {
+            notificationPreviewRingtone = null
         }
     }
 
@@ -329,6 +422,26 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Deprecated in Android API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == notificationSoundPickerRequestCode) {
+            val pending = pendingNotificationSoundResult ?: return
+            pendingNotificationSoundResult = null
+            if (resultCode != RESULT_OK || data?.data == null) {
+                pending.success(null)
+                return
+            }
+            try {
+                val uri = data.data!!
+                val flags = data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+                if (flags != 0) {
+                    contentResolver.takePersistableUriPermission(uri, flags)
+                }
+                pending.success(uri.toString())
+            } catch (error: Exception) {
+                pending.error("AUDIO_URI_FAILED", error.message, null)
+            }
+            return
+        }
+
         if (requestCode == focusSoundPickerRequestCode) {
             val pending = pendingFocusSoundResult ?: return
             pendingFocusSoundResult = null
@@ -401,6 +514,9 @@ class MainActivity : FlutterActivity() {
         pendingJsonPickerResult = null
         pendingFocusSoundResult?.error("ACTIVITY_DESTROYED", "The audio picker was interrupted.", null)
         pendingFocusSoundResult = null
+        pendingNotificationSoundResult?.error("ACTIVITY_DESTROYED", "The audio picker was interrupted.", null)
+        pendingNotificationSoundResult = null
+        stopNotificationSoundPreview()
         stopFocusAlarm()
         super.onDestroy()
     }
