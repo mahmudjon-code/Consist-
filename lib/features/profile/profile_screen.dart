@@ -213,9 +213,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         columns: ['date', 'sleep_minutes'],
         where: 'sleep_minutes IS NOT NULL AND sleep_minutes > 0',
       );
-      final activeHabitCount = Sqflite.firstIntValue(
-        await db.rawQuery('SELECT COUNT(*) FROM habits'),
-      ) ?? 0;
+      final habitCreationDates = (await db.query(
+        'habits',
+        columns: ['created_at'],
+      )).map((row) => (row['created_at'] as String).substring(0, 10)).toList();
 
       final skippedRows = await db.query(
         'days',
@@ -334,10 +335,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ));
         }
 
-        if (activeHabitCount > 0) {
+        final habitsAvailable = habitCreationDates
+            .where((createdAt) => createdAt.compareTo(date) <= 0)
+            .length;
+        if (habitsAvailable > 0) {
           final completedHabits = habitDoneByDate[date] ?? 0;
           components.add((
-            score: (completedHabits / activeHabitCount * 100)
+            score: (completedHabits / habitsAvailable * 100)
                 .clamp(0.0, 100.0).toDouble(),
             weight: 0.25,
           ));
