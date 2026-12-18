@@ -209,7 +209,16 @@ class TodayScreen extends ConsumerWidget {
                 _emptyTasks(context)
               else
                 _taskList(context, ref, notifier, data),
-              const SizedBox(height: 28),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => _manageDailyTasks(context, notifier),
+                  icon: const Icon(Icons.repeat_rounded, size: 18),
+                  label: Text(tr(context, 'Ежедневные задачи', 'Daily tasks')),
+                ),
+              ),
+              const SizedBox(height: 20),
               Text(
                 tr(context, 'Сон', 'Sleep'),
                 style: TextStyle(
@@ -938,6 +947,7 @@ class TodayScreen extends ConsumerWidget {
 
     int category = 0;
     int difficulty = 1;
+    bool repeatDaily = false;
 
     List<dynamic> quickTasks;
 
@@ -1172,7 +1182,18 @@ class TodayScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 8),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: repeatDaily,
+                        onChanged: (value) {
+                          setSheetState(() => repeatDaily = value);
+                        },
+                        secondary: Icon(Icons.repeat_rounded, color: accent),
+                        title: Text(tr(context, 'Повторять каждый день', 'Repeat every day')),
+                        subtitle: Text(tr(context, 'Создавать новую копию в начале каждого дня', 'Create a fresh copy at the start of each day')),
+                      ),
+                      const SizedBox(height: 10),
                       SizedBox(
                         width: double.infinity,
                         height: 54,
@@ -1198,6 +1219,7 @@ class TodayScreen extends ConsumerWidget {
                                 category: category,
                                 difficulty: difficulty,
                                 minutes: 30,
+                                repeatDaily: repeatDaily,
                               ),
                             );
                           },
@@ -1221,6 +1243,74 @@ class TodayScreen extends ConsumerWidget {
     );
 
     titleController.dispose();
+  }
+
+  Future<void> _manageDailyTasks(
+    BuildContext context,
+    TodayNotifier notifier,
+  ) async {
+    var templates = await notifier.loadDailyTemplates();
+    if (!context.mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          final active = templates.where((item) => item['enabled'] == 1).length;
+          return AlertDialog(
+            title: Text(tr(context, 'Ежедневные задачи', 'Daily tasks')),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: templates.isEmpty
+                  ? Text(tr(context, 'Пока нет повторяющихся задач. Создай задачу и включи повторение.', 'No recurring tasks yet. Create a task and enable daily repetition.'))
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(tr(context, 'Активно: $active', 'Active: $active')),
+                        ),
+                        const SizedBox(height: 8),
+                        Flexible(
+                          child: ListView(
+                            shrinkWrap: true,
+                            children: [
+                              for (final item in templates)
+                                SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(item['title'] as String),
+                                  subtitle: Text(
+                                    item['enabled'] == 1
+                                        ? tr(context, 'Повторяется ежедневно', 'Repeats daily')
+                                        : tr(context, 'Приостановлена', 'Paused'),
+                                  ),
+                                  value: item['enabled'] == 1,
+                                  onChanged: (enabled) async {
+                                    await notifier.setDailyTemplateEnabled(
+                                      item['id'] as String,
+                                      enabled,
+                                    );
+                                    final updated = await notifier.loadDailyTemplates();
+                                    if (!dialogContext.mounted) return;
+                                    setDialogState(() => templates = updated);
+                                  },
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(tr(context, 'Готово', 'Done')),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   InputDecoration _dropdownDecoration(BuildContext context, Color accent) {
