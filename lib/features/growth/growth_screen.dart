@@ -761,7 +761,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
               : _t('${(_averageSleep / 60).toStringAsFixed(1)} ч', '${(_averageSleep / 60).toStringAsFixed(1)} h'),
           stats.sleepCount == 0
               ? _t('Нет записей о сне', 'No sleep records')
-              : _t('${stats.sleepCount} дней с записью', '${stats.sleepCount} days recorded'),
+              : _t('${stats.sleepCount} дней · цель 7–8 ч', '${stats.sleepCount} days · goal 7–8 h'),
         ),
       ],
     );
@@ -1115,6 +1115,8 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
         return day.focusSeconds / 60;
       case 'sport':
         return day.sportRecords.toDouble();
+      case 'sleep':
+        return (day.sleepMinutes ?? 0) / 60;
       default:
         return day.tasksDone.toDouble();
     }
@@ -1126,6 +1128,8 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
         return _t('Минуты фокусировки', 'Focus minutes');
       case 'sport':
         return _t('Спортивные записи', 'Workout records');
+      case 'sleep':
+        return _t('Часы сна', 'Hours of sleep');
       default:
         return _t('Количество выполненных задач за день', 'Number of completed tasks per day');
     }
@@ -1170,6 +1174,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
               _metricChip('tasks', _t('Задачи', 'Tasks')),
               _metricChip('focus', _t('Фокус', 'Focus')),
               _metricChip('sport', _t('Спорт', 'Sport')),
+              _metricChip('sleep', _t('Сон', 'Sleep')),
             ],
           ),
           const SizedBox(height: 18),
