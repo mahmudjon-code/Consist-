@@ -461,12 +461,37 @@ class TodayRepository {
 
   Future<void> deleteTask(String id) async {
     final db = await AppDatabase.instance.database;
+    final date = todayKey();
 
-    await db.delete(
-      'day_tasks',
-      where: 'id = ? AND date = ?',
-      whereArgs: [id, todayKey()],
-    );
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'day_tasks',
+        columns: ['source_template_id'],
+        where: 'id = ? AND date = ?',
+        whereArgs: [id, date],
+        limit: 1,
+      );
+
+      if (rows.isEmpty) return;
+
+      final templateId = rows.first['source_template_id'] as String?;
+      if (templateId != null) {
+        // Deleting today's recurring copy also pauses future copies.
+        // The template remains available in Daily tasks and can be resumed.
+        await txn.update(
+          'task_templates',
+          {'enabled': 0},
+          where: 'id = ?',
+          whereArgs: [templateId],
+        );
+      }
+
+      await txn.delete(
+        'day_tasks',
+        where: 'id = ? AND date = ?',
+        whereArgs: [id, date],
+      );
+    });
   }
 
   Future<void> cycleDifficulty(TodayTask task) async {
