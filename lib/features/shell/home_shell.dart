@@ -100,24 +100,114 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
     final accepted = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(english ? 'Enable reminders?' : 'Включить уведомления?'),
-        content: Text(
-          english
-              ? 'Consist can send 3 daily reminders, with a possible fourth reminder, to help you review your plans and progress. Times and messages will vary.'
-              : 'Consist может отправлять 3 напоминания в день, иногда — четвёртое, чтобы помогать проверять планы и прогресс. Время и текст напоминаний будут меняться.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(english ? 'Not now' : 'Не сейчас'),
+      builder: (dialogContext) {
+        final scheme = Theme.of(dialogContext).colorScheme;
+        return Dialog(
+          backgroundColor: scheme.surface,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 26),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+            side: BorderSide(color: scheme.primary.withOpacity(0.18)),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(english ? 'Enable' : 'Включить'),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 62,
+                    height: 62,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          scheme.primary.withOpacity(0.24),
+                          scheme.primary.withOpacity(0.08),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Icon(
+                      Icons.notifications_active_rounded,
+                      color: scheme.primary,
+                      size: 30,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Center(
+                  child: Text(
+                    english ? 'Stay on track' : 'Сохраняй свой ритм',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(dialogContext).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 9),
+                Text(
+                  english
+                      ? 'Consist will send a few thoughtful reminders during the day. You stay in control.'
+                      : 'Consist будет ненавязчиво напоминать о планах в течение дня. Ты сам управляешь своим временем.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withOpacity(0.07),
+                    borderRadius: BorderRadius.circular(17),
+                  ),
+                  child: Column(
+                    children: [
+                      _notificationBenefit(
+                        dialogContext,
+                        Icons.wb_sunny_outlined,
+                        english ? 'A clear start to the day' : 'Спокойное начало дня',
+                      ),
+                      const SizedBox(height: 11),
+                      _notificationBenefit(
+                        dialogContext,
+                        Icons.track_changes_rounded,
+                        english ? 'A quick progress check' : 'Короткая проверка прогресса',
+                      ),
+                      const SizedBox(height: 11),
+                      _notificationBenefit(
+                        dialogContext,
+                        Icons.nights_stay_outlined,
+                        english ? 'A simple evening review' : 'Небольшой вечерний итог',
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(false),
+                        child: Text(english ? 'Not now' : 'Не сейчас'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(true),
+                        child: Text(english ? 'Enable' : 'Включить'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
+        );
+      },
     );
 
     if (!mounted || accepted != true) return;
@@ -135,6 +225,29 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
         ),
       );
     }
+  }
+
+  Widget _notificationBenefit(
+    BuildContext context,
+    IconData icon,
+    String label,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Icon(icon, color: scheme.primary, size: 18),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        Icon(Icons.check_rounded, color: scheme.primary, size: 16),
+      ],
+    );
   }
 
   @override
