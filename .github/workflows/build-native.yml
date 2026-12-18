@@ -637,6 +637,9 @@ jobs:
           PY
 
 
+      - name: Run Flutter tests
+        run: flutter test
+
       - name: Analyze Flutter code
         run: flutter analyze --no-fatal-infos
 
