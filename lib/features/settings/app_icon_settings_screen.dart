@@ -93,8 +93,8 @@ class _AppIconSettingsScreenState extends State<AppIconSettingsScreen> {
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          duration: Duration(seconds: 2),
+        SnackBar(
+          duration: const Duration(seconds: 2),
           content: Text(
             tr(context, 'Иконка подтверждена Android. Consist сейчас закроется.', 'Android confirmed the icon. Consist will now close.'),
           ),
