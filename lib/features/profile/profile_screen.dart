@@ -199,12 +199,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ''');
 
       final habitRows = await db.rawQuery('''
-        SELECT DISTINCT date FROM habit_log
+        SELECT date, COUNT(*) AS completed
+        FROM habit_log
+        GROUP BY date
       ''');
 
       final sportRows = await db.rawQuery('''
         SELECT DISTINCT date FROM sport_entries
       ''');
+
+      final sleepRows = await db.query(
+        'days',
+        columns: ['date', 'sleep_minutes'],
+        where: 'sleep_minutes IS NOT NULL AND sleep_minutes > 0',
+      );
+      final activeHabitCount = Sqflite.firstIntValue(
+        await db.rawQuery('SELECT COUNT(*) FROM habits'),
+      ) ?? 0;
 
       final skippedRows = await db.query(
         'days',
@@ -215,6 +226,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       final daily = <String, _DailyStats>{};
       final completedDates = <String>{};
       final recordedDates = <String>{};
+      final habitDoneByDate = <String, int>{};
+      final sportDates = <String>{};
+      final sleepByDate = <String, int>{};
 
       var totalTasks = 0;
       var completedTasks = 0;
@@ -274,27 +288,85 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       }
 
       for (final row in habitRows) {
-        recordedDates.add(row['date'] as String);
+        final date = row['date'] as String;
+        habitDoneByDate[date] =
+            (row['completed'] as num?)?.toInt() ?? 0;
+        recordedDates.add(date);
       }
 
       for (final row in sportRows) {
-        recordedDates.add(row['date'] as String);
+        final date = row['date'] as String;
+        sportDates.add(date);
+        recordedDates.add(date);
+      }
+
+      for (final row in sleepRows) {
+        final date = row['date'] as String;
+        sleepByDate[date] =
+            (row['sleep_minutes'] as num?)?.toInt() ?? 0;
+        recordedDates.add(date);
       }
 
       final skippedDates = skippedRows
           .map((row) => row['date'] as String)
           .toSet();
 
+      // Daily productivity combines measurable behavior rather than
+      // counting task completion alone. Rest days are not penalized for
+      // missing workouts; a recorded workout contributes a small positive
+      // component. Seven hours or more earns full sleep credit.
+      final productivityDates = <String>{
+        ...daily.keys,
+        ...habitDoneByDate.keys,
+        ...sportDates,
+        ...sleepByDate.keys,
+      };
       var activeDayPercentTotal = 0.0;
       var activeDayPercentCount = 0;
 
-      for (final day in daily.values) {
-        if (day.total > 0) {
-          activeDayPercentTotal +=
-              day.completed / day.total * 100;
-
-          activeDayPercentCount++;
+      for (final date in productivityDates) {
+        final components = <({double score, double weight})>[];
+        final taskDay = daily[date];
+        if (taskDay != null && taskDay.total > 0) {
+          components.add((
+            score: taskDay.completed / taskDay.total * 100,
+            weight: 0.50,
+          ));
         }
+
+        if (activeHabitCount > 0) {
+          final completedHabits = habitDoneByDate[date] ?? 0;
+          components.add((
+            score: (completedHabits / activeHabitCount * 100)
+                .clamp(0.0, 100.0),
+            weight: 0.25,
+          ));
+        }
+
+        if (sportDates.contains(date)) {
+          components.add((score: 100.0, weight: 0.10));
+        }
+
+        final sleepMinutes = sleepByDate[date];
+        if (sleepMinutes != null && sleepMinutes > 0) {
+          components.add((
+            score: (sleepMinutes / 420 * 100).clamp(0.0, 100.0),
+            weight: 0.15,
+          ));
+        }
+
+        if (components.isEmpty) continue;
+        final totalWeight = components.fold<double>(
+          0,
+          (sum, item) => sum + item.weight,
+        );
+        final dayScore = components.fold<double>(
+              0,
+              (sum, item) => sum + item.score * item.weight,
+            ) /
+            totalWeight;
+        activeDayPercentTotal += dayScore;
+        activeDayPercentCount++;
       }
 
       final average = activeDayPercentCount == 0
@@ -982,7 +1054,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               icon: Icons.trending_up_rounded,
               title: tr(context, 'Средняя продуктивность', 'Average productivity'),
               value: '${_stats.averageProductivity.round()}%',
-              subtitle: tr(context, 'Среднее по дням с задачами', 'Average across days with tasks'),
+              subtitle: tr(context, 'Задачи, привычки, спорт и сон', 'Tasks, habits, sport and sleep'),
             ),
           ],
         ),
