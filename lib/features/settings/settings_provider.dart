@@ -243,14 +243,13 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
           await NotificationService.requestPermission();
       if (!permissionGranted) return false;
 
-      await NotificationService.scheduleSmartReminders(
-        english: current.lang == 'en',
-      );
-
       await _save(
         'notifications_enabled',
         'true',
         (s) => s.copyWith(notificationsEnabled: true),
+      );
+      await NotificationService.refreshNotificationSounds(
+        english: current.lang == 'en',
       );
 
       return true;

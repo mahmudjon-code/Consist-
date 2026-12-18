@@ -371,6 +371,8 @@ class NotificationService {
 
   static Future<void> cancelDailyReminder() async {
     await initialize();
+    await _plugin.cancel(_streakReminderIdBase);
+    await _plugin.cancel(_streakReminderIdBase + 1);
     final pending = await _plugin.pendingNotificationRequests();
     for (final item in pending) {
       if (item.id == _legacyDailyReminderId ||

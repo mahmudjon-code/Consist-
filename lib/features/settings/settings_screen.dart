@@ -29,6 +29,10 @@ class SettingsScreen extends ConsumerWidget {
     final settings = ref.watch(settingsProvider).valueOrNull;
     final notifier = ref.read(settingsProvider.notifier);
     final scheme = Theme.of(context).colorScheme;
+    final selectedNotificationSound = notificationSoundOptions.firstWhere(
+      (sound) => sound.id == settings?.notificationSoundId,
+      orElse: () => notificationSoundOptions.first,
+    );
 
     if (settings == null) {
       return const Scaffold(
@@ -173,14 +177,9 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: Text(
               settings.notificationSoundId == 'custom'
                   ? tr(context, 'Свой аудиофайл', 'Custom audio file')
-                  : (notificationSoundOptions
-                          .where((sound) => sound.id == settings.notificationSoundId)
-                          .map((sound) => sound.titleEn)
-                          .isEmpty
-                      ? 'Calm'
-                      : notificationSoundOptions
-                          .firstWhere((sound) => sound.id == settings.notificationSoundId)
-                          .titleEn),
+                  : (settings.lang == 'ru'
+                  ? selectedNotificationSound.titleRu
+                  : selectedNotificationSound.titleEn),
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {

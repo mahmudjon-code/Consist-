@@ -16,7 +16,7 @@ Future<void> main() async {
 
     if (settings['notifications_enabled'] == 'true' &&
         await NotificationService.notificationsAreEnabled()) {
-      await NotificationService.scheduleSmartReminders(
+      await NotificationService.refreshNotificationSounds(
         english: settings['lang'] == 'en',
       );
     }
