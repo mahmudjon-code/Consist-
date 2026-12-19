@@ -352,7 +352,7 @@ jobs:
 
           content = gradle_file.read_text()
           release = re.search(
-              r"(?ms)(buildTypes\\s*\\{.*?release\\s*\\{)(.*?)(^\\s*\\})",
+              r"(?ms)(buildTypes\s*\{.*?release\s*\{)(.*?)(^\s*\})",
               content
           )
           if not release:
@@ -361,9 +361,9 @@ jobs:
           body = release.group(2)
           if "proguard-rules.pro" not in body:
               if is_kotlin:
-                  rule = '\\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")'
+                  rule = '\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")'
               else:
-                  rule = "\\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"
+                  rule = "\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"
               body += rule
               content = content[:release.start(2)] + body + content[release.end(2):]
               gradle_file.write_text(content)
