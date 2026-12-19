@@ -576,7 +576,18 @@ jobs:
                   f"Expected 6 supported icons, found {len(all_icons)}"
               )
 
-          for name, resource in all_icons.items():
+          legacy_aliases = {
+              "Aura": "ic_consist_default",
+              "Cube": "ic_consist_default",
+              "Lunar": "ic_consist_default",
+              "Helix": "ic_consist_default",
+              "Nova": "ic_consist_default",
+              "Eclipse": "ic_consist_default",
+              "Flow": "ic_consist_default",
+          }
+          launcher_aliases = {**all_icons, **legacy_aliases}
+
+          for name, resource in launcher_aliases.items():
               alias = ET.SubElement(
                   application,
                   "activity-alias",
@@ -626,7 +637,7 @@ jobs:
               xml_declaration=True
           )
 
-          print("All 6 supported Android icon aliases configured.")
+          print("Six selectable icons and seven compatibility aliases configured.")
           PY
 
       - name: Validate icon configuration
@@ -649,8 +660,10 @@ jobs:
           aliases = application.findall("activity-alias")
 
           expected = [
-              "Default", "Orbit", "Focus", "Wave", "Spark", "Mono"
+              "Default", "Orbit", "Focus", "Wave", "Spark", "Mono",
+              "Aura", "Cube", "Lunar", "Helix", "Nova", "Eclipse", "Flow"
           ]
+          selectable = ["Default", "Orbit", "Focus", "Wave", "Spark", "Mono"]
 
           found = {
               item.get(android + "name", "").split("MainActivity")[-1]
@@ -676,13 +689,22 @@ jobs:
                   f"Expected {len(expected)} aliases, found {len(aliases)}"
               )
 
-          if len(set(icon_refs)) != len(expected):
+          if len(set(icon_refs)) != len(selectable):
               raise SystemExit(
-                  "Launcher aliases do not have 6 distinct icon resources: "
-                  + ", ".join(icon_refs)
+                  "Expected six distinct selectable icon resources, found: "
+                  + ", ".join(sorted(set(icon_refs)))
               )
 
-          print("All 6 supported aliases have distinct icon resources.")
+          legacy_resources = {
+              alias.get(android + "icon", "")
+              for alias in aliases
+              if alias.get(android + "name", "").split("MainActivity")[-1]
+              in {"Aura", "Cube", "Lunar", "Helix", "Nova", "Eclipse", "Flow"}
+          }
+          if legacy_resources != {"@drawable/ic_consist_default"}:
+              raise SystemExit("Legacy aliases must resolve to the default icon.")
+
+          print("Verified six selectable icons and seven legacy migration aliases.")
           PY
 
 
@@ -728,8 +750,10 @@ jobs:
           print("Verified all five notification sound resources in the APK.")
 
           names = [
-              "Default", "Orbit", "Focus", "Wave", "Spark", "Mono"
+              "Default", "Orbit", "Focus", "Wave", "Spark", "Mono",
+              "Aura", "Cube", "Lunar", "Helix", "Nova", "Eclipse", "Flow"
           ]
+          selectable_names = ["Default", "Orbit", "Focus", "Wave", "Spark", "Mono"]
           expected = {
               "com.mahmudjon.consist.MainActivity" + name
               for name in names
@@ -769,14 +793,18 @@ jobs:
                   "APK is missing launcher aliases: " + ", ".join(sorted(missing))
               )
 
-          missing_icons = [name for name in names if f"ic_consist_{name.lower()}" not in resources]
+          missing_icons = [name for name in selectable_names if f"ic_consist_{name.lower()}" not in resources]
           if missing_icons:
               raise SystemExit(
                   "APK is missing custom icon resources: " + ", ".join(missing_icons)
               )
 
-          icon_ids = [aliases.get(name) for name in expected]
-          if None in icon_ids or len(set(icon_ids)) != len(expected):
+          selectable_aliases = {
+              "com.mahmudjon.consist.MainActivity" + name
+              for name in selectable_names
+          }
+          icon_ids = [aliases.get(name) for name in selectable_aliases]
+          if None in icon_ids or len(set(icon_ids)) != len(selectable_names):
               details = "\\n".join(
                   f"{name}: {aliases.get(name)}"
                   for name in sorted(expected)
@@ -786,7 +814,7 @@ jobs:
                   + details
               )
 
-          print("Verified 6 supported launcher aliases and 6 distinct packaged icon resources.")
+          print("Verified 13 launcher aliases, six selectable icons, and five packaged notification sounds.")
           PY
 
       - name: Upload APK
