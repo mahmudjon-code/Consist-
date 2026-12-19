@@ -71,6 +71,21 @@ class NotificationService {
     return selection;
   }
 
+  static Future<void> _ensureNotificationChannel({
+    required NotificationSoundSelection selection,
+    required String category,
+    required String name,
+    required String description,
+  }) async {
+    await NotificationSoundBridge.ensureNotificationChannel(
+      channelId: selection.channelId(category),
+      name: name,
+      description: description,
+      resourceName: selection.resourceName,
+      customUri: selection.customUri,
+    );
+  }
+
   static AndroidNotificationDetails _androidDetails({
     required NotificationSoundSelection selection,
     required String channelCategory,
@@ -129,6 +144,12 @@ class NotificationService {
     await initialize();
     if (!await notificationsAreEnabled()) return false;
     final selection = await _selectedSound();
+    await _ensureNotificationChannel(
+      selection: selection,
+      category: 'reminders',
+      name: 'Consist reminders',
+      description: 'Personal reminders from Consist',
+    );
     final body = english
         ? 'Consist notifications are working correctly.'
         : 'Уведомления Consist работают корректно.';
@@ -158,6 +179,12 @@ class NotificationService {
     await initialize();
     if (!await notificationsAreEnabled()) return;
     final selection = await _selectedSound();
+    await _ensureNotificationChannel(
+      selection: selection,
+      category: 'reminders',
+      name: 'Consist reminders',
+      description: 'Personal reminders from Consist',
+    );
 
     final pending = await _plugin.pendingNotificationRequests();
     for (final item in pending) {
@@ -322,6 +349,12 @@ class NotificationService {
     );
     if (protectionEndingNames.isEmpty) return;
     final selection = await _selectedSound();
+    await _ensureNotificationChannel(
+      selection: selection,
+      category: 'streaks',
+      name: 'Habit streak reminders',
+      description: 'Reminders when habit streak protection is expiring',
+    );
 
     final now = tz.TZDateTime.now(tz.local);
     final names = protectionEndingNames.take(2).join(', ');
