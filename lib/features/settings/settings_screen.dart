@@ -366,7 +366,7 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  'Version 1.5.0',
+                  tr(context, 'Версия 1.5.0', 'Version 1.5.0'),
                   style: TextStyle(
                     color: scheme.onSurface.withOpacity(0.48),
                     fontSize: 11,
