@@ -671,7 +671,7 @@ jobs:
               xml_declaration=True
           )
 
-          print("Eight original icon choices configured.")
+          print("Eleven launcher icon choices configured.")
           PY
 
       - name: Validate icon configuration

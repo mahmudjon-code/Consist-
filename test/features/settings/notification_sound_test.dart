@@ -3,10 +3,10 @@ import 'package:consist/features/settings/notification_sound.dart';
 
 void main() {
   group('NotificationSoundSelection', () {
-    test('exposes exactly five original built-in sounds in the agreed order', () {
+    test('exposes all eight built-in sounds in the agreed order', () {
       expect(
         notificationSoundOptions.map((sound) => sound.id).toList(),
-        ['calm', 'pulse', 'focus', 'orbit', 'rise'],
+        ['calm', 'pulse', 'focus', 'orbit', 'rise', 'drift', 'bloom', 'signal'],
       );
     });
 
@@ -21,7 +21,7 @@ void main() {
               .channelId('reminders'))
           .toSet();
 
-      expect(channelIds, hasLength(5));
+      expect(channelIds, hasLength(8));
     });
 
     test('uses a stable channel ID for the same custom URI', () {
