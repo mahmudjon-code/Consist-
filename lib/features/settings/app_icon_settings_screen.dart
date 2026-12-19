@@ -17,13 +17,15 @@ class _AppIconSettingsScreenState extends State<AppIconSettingsScreen> {
   bool _loading = true;
   bool _changing = false;
 
-  final List<Map<String, Object>> _icons = [
-    {'id': 'default', 'name': 'Original', 'icon': Icons.auto_awesome},
-    {'id': 'orbit', 'name': 'Orbit', 'icon': Icons.blur_circular},
-    {'id': 'focus', 'name': 'Focus', 'icon': Icons.center_focus_strong},
-    {'id': 'wave', 'name': 'Wave', 'icon': Icons.waves},
-    {'id': 'spark', 'name': 'Spark', 'icon': Icons.flare},
-    {'id': 'mono', 'name': 'Mono', 'icon': Icons.circle_outlined},
+  final List<Map<String, String>> _icons = [
+    {'id': 'default', 'name': 'Consist Original', 'asset': 'assets/icon.jpg'},
+    {'id': 'aura', 'name': 'Aura', 'asset': 'assets/icon_aura.png'},
+    {'id': 'cube', 'name': 'Cube', 'asset': 'assets/icon_cube.png'},
+    {'id': 'lunar', 'name': 'Lunar', 'asset': 'assets/icon_lunar.png'},
+    {'id': 'helix', 'name': 'Helix', 'asset': 'assets/icon_helix.png'},
+    {'id': 'nova', 'name': 'Nova', 'asset': 'assets/icon_nova.png'},
+    {'id': 'eclipse', 'name': 'Eclipse', 'asset': 'assets/icon_eclipse.png'},
+    {'id': 'flow', 'name': 'Flow', 'asset': 'assets/icon_flow.png'},
   ];
 
   @override
@@ -137,7 +139,7 @@ class _AppIconSettingsScreenState extends State<AppIconSettingsScreen> {
                 crossAxisCount: 2,
                 crossAxisSpacing: 14,
                 mainAxisSpacing: 14,
-                childAspectRatio: 1.05,
+                childAspectRatio: 0.92,
               ),
               itemBuilder: (context, index) {
                 final item = _icons[index];
@@ -173,10 +175,14 @@ class _AppIconSettingsScreenState extends State<AppIconSettingsScreen> {
                             color: scheme.primary,
                             borderRadius: BorderRadius.circular(23),
                           ),
-                          child: Icon(
-                            item['icon'] as IconData,
-                            color: scheme.onPrimary,
-                            size: 42,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(23),
+                            child: Image.asset(
+                              item['asset']!,
+                              width: 76,
+                              height: 76,
+                              fit: BoxFit.cover,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 14),
