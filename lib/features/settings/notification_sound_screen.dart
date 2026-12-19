@@ -173,6 +173,17 @@ class _NotificationSoundSettingsScreenState
             soundId: _selection.soundId,
             customUri: _selection.customUri,
           );
+      var permissionGranted =
+          await NotificationService.notificationsAreEnabled();
+      if (!permissionGranted) {
+        permissionGranted = await NotificationService.requestPermission();
+      }
+      if (!permissionGranted) {
+        throw PlatformException(
+          code: 'NOTIFICATION_PERMISSION_DENIED',
+          message: 'Android notification permission was not granted.',
+        );
+      }
       final english = ref.read(settingsProvider).valueOrNull?.lang == 'en';
       final delivered =
           await NotificationService.showTestNotification(english: english);
@@ -190,12 +201,20 @@ class _NotificationSoundSettingsScreenState
           ),
         ),
       );
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
+      final detail = error is PlatformException
+          ? '${error.code}: ${error.message ?? 'no details'}'
+          : error.toString();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          duration: const Duration(seconds: 7),
           content: Text(
-            tr(context, 'Не удалось отправить тестовое уведомление.', 'Could not send the test notification.'),
+            tr(
+              context,
+              'Не удалось отправить тестовое уведомление. Причина: $detail',
+              'Could not send the test notification. Reason: $detail',
+            ),
           ),
         ),
       );
