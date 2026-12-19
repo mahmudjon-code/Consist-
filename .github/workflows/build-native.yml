@@ -773,7 +773,7 @@ jobs:
                   continue
 
               name_match = re.search(
-                  r'android:name[^\n]*?"(com\.mahmudjon\.consist\.MainActivity(?:(?:Default|Orbit|Focus|Wave|Spark|Mono)))',
+                  r'android:name[^\n]*?"(com\.mahmudjon\.consist\.MainActivity(?:Default|Orbit|Focus|Wave|Spark|Mono|Aura|Cube|Lunar|Helix|Nova|Eclipse|Flow))',
                   line
               )
               if name_match:
@@ -810,7 +810,7 @@ jobs:
                   for name in sorted(expected)
               )
               raise SystemExit(
-                  "APK launcher aliases do not resolve to 13 distinct icon resources:\\n"
+                  "APK selectable aliases do not resolve to six distinct icon resources:\\n"
                   + details
               )
 
