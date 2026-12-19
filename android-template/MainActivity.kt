@@ -40,11 +40,6 @@ class MainActivity : FlutterActivity() {
 
     private val aliases = linkedMapOf(
         "default" to "com.mahmudjon.consist.MainActivityDefault",
-        "orbit" to "com.mahmudjon.consist.MainActivityOrbit",
-        "focus" to "com.mahmudjon.consist.MainActivityFocus",
-        "wave" to "com.mahmudjon.consist.MainActivityWave",
-        "spark" to "com.mahmudjon.consist.MainActivitySpark",
-        "mono" to "com.mahmudjon.consist.MainActivityMono",
         "aura" to "com.mahmudjon.consist.MainActivityAura",
         "cube" to "com.mahmudjon.consist.MainActivityCube",
         "lunar" to "com.mahmudjon.consist.MainActivityLunar",
@@ -53,25 +48,6 @@ class MainActivity : FlutterActivity() {
         "eclipse" to "com.mahmudjon.consist.MainActivityEclipse",
         "flow" to "com.mahmudjon.consist.MainActivityFlow"
     )
-
-    private val legacyIconIds = setOf(
-        "aura", "cube", "lunar", "helix", "nova", "eclipse", "flow"
-    )
-
-    override fun onCreate(savedInstanceState: android.os.Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        val manager = packageManager
-        val legacyIconIsActive = aliases.any { (id, className) ->
-            id in legacyIconIds &&
-                manager.getComponentEnabledSetting(ComponentName(this, className)) ==
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-        }
-        if (legacyIconIsActive) {
-            val migration = setAppIcon("default")
-            Log.i("ConsistAppIcon", "Legacy icon migration: $migration")
-        }
-    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
