@@ -982,27 +982,69 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                       .map((exercise) {
                     final total = totals[exercise.id] ?? 0;
 
+                    final exerciseEntries = entries
+                        .where((entry) => entry.exerciseId == exercise.id)
+                        .toList();
+                    final trainingDays = exerciseEntries
+                        .map((entry) => entry.date)
+                        .toSet()
+                        .length;
+
                     return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 9),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _exerciseName(exercise),
-                              style: TextStyle(
-                                color: _text,
-                                fontSize: 14,
-                              ),
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => _showExerciseHistory(
+                            data,
+                            exercise,
+                            exerciseEntries,
+                            total,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 9,
+                              horizontal: 4,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _exerciseName(exercise),
+                                        style: TextStyle(
+                                          color: _text,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        '${_tr('за', 'over')} $trainingDays ${_tr('тренировочных дней', 'training days')} · ${exerciseEntries.length} ${_tr('подходов', 'sets')}',
+                                        style: TextStyle(
+                                          color: _muted,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  _formatAmount(exercise, total),
+                                  style: TextStyle(
+                                    color: _accent,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Icon(Icons.chevron_right, color: _muted, size: 18),
+                              ],
                             ),
                           ),
-                          Text(
-                            _formatAmount(exercise, total),
-                            style: TextStyle(
-                              color: _accent,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     );
                   }).toList(),
@@ -1011,6 +1053,194 @@ class _SportScreenState extends ConsumerState<SportScreen> {
         const SizedBox(height: 12),
         if (entries.isNotEmpty) _historyEntries(data, entries),
       ],
+    );
+  }
+
+  Future<void> _showExerciseHistory(
+    SportData data,
+    SportExercise exercise,
+    List<SportEntry> sourceEntries,
+    double total,
+  ) async {
+    final entries = [...sourceEntries]
+      ..sort((a, b) {
+        final date = b.date.compareTo(a.date);
+        if (date != 0) return date;
+        return b.createdAt.compareTo(a.createdAt);
+      });
+    if (entries.isEmpty) return;
+
+    final trainingDays = entries.map((entry) => entry.date).toSet().length;
+    final maxSet = entries.map((entry) => entry.amount).reduce(
+      (a, b) => a > b ? a : b,
+    );
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: _muted.withOpacity(0.4),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  _exerciseName(exercise),
+                  style: TextStyle(
+                    color: _text,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  '${_tr('Подробная статистика за выбранный период', 'Detailed statistics for the selected period')}',
+                  style: TextStyle(color: _muted, fontSize: 12),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(child: _historyMetric(
+                      _formatAmount(exercise, total),
+                      _tr('Всего', 'Total'),
+                    )),
+                    const SizedBox(width: 8),
+                    Expanded(child: _historyMetric(
+                      '$trainingDays',
+                      _tr('Тренировочных дней', 'Training days'),
+                    )),
+                    const SizedBox(width: 8),
+                    Expanded(child: _historyMetric(
+                      _formatAmount(exercise, maxSet),
+                      _tr('Максимум за подход', 'Best set'),
+                    )),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Text(
+                      _tr('Подходы', 'Sets'),
+                      style: TextStyle(
+                        color: _text,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${entries.length} ${_tr('записей', 'entries')}',
+                      style: TextStyle(color: _muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 360),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: entries.length,
+                      separatorBuilder: (_, __) => Divider(
+                        color: _border.withOpacity(0.55),
+                        height: 1,
+                      ),
+                      itemBuilder: (context, index) {
+                        final entry = entries[index];
+                        final date = DateTime.tryParse(entry.date);
+                        final dateLabel = date == null
+                            ? entry.date
+                            : _formattedDate(date);
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: CircleAvatar(
+                            radius: 15,
+                            backgroundColor: _accent.withOpacity(0.13),
+                            child: Text(
+                              '${entries.length - index}',
+                              style: TextStyle(
+                                color: _accent,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          title: Text(
+                            _formatAmount(exercise, entry.amount),
+                            style: TextStyle(
+                              color: _text,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '$dateLabel · ${entry.createdAt.length >= 16 ? entry.createdAt.substring(11, 16) : ''}',
+                            style: TextStyle(color: _muted, fontSize: 11),
+                          ),
+                          trailing: index == 0
+                              ? Text(
+                                  _tr('Последний', 'Latest'),
+                                  style: TextStyle(color: _accent, fontSize: 10),
+                                )
+                              : null,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _historyMetric(String value, String label) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: _surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: _accent,
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            maxLines: 2,
+            style: TextStyle(color: _muted, fontSize: 10),
+          ),
+        ],
+      ),
     );
   }
 
