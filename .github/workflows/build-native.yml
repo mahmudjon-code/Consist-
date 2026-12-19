@@ -785,7 +785,7 @@ jobs:
           current = None
 
           for line in manifest.splitlines():
-              if re.match(r"\\s*E: activity-alias\\b", line):
+              if re.match(r"\s*E: activity-alias\b", line):
                   if current and current.get("name"):
                       aliases[current["name"]] = current.get("icon")
                   current = {}
@@ -795,7 +795,7 @@ jobs:
                   continue
 
               name_match = re.search(
-                  r'android:name[^\\n]*?"(com\\.mahmudjon\\.consist\\.MainActivity[^"]+)',
+                  r'android:name[^\n]*?"(com\.mahmudjon\.consist\.MainActivity[^"]+)',
                   line,
               )
               if name_match:
