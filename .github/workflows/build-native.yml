@@ -219,6 +219,9 @@ jobs:
               "focus": [(659.25, 0.00, 0.20, 0.11), (987.77, 0.24, 0.42, 0.10)],
               "orbit": [(523.25, 0.00, 0.18, 0.095), (659.25, 0.19, 0.18, 0.095), (783.99, 0.38, 0.18, 0.095), (1046.50, 0.57, 0.36, 0.085)],
               "rise": [(440.00, 0.00, 0.20, 0.095), (554.37, 0.21, 0.20, 0.095), (659.25, 0.42, 0.20, 0.095), (880.00, 0.63, 0.36, 0.085)],
+              "drift": [(587.33, 0.00, 0.30, 0.075), (698.46, 0.34, 0.38, 0.075)],
+              "bloom": [(493.88, 0.00, 0.22, 0.085), (659.25, 0.25, 0.24, 0.085), (783.99, 0.52, 0.32, 0.075)],
+              "signal": [(783.99, 0.00, 0.12, 0.10), (0.0, 0.0, 0.0, 0.0), (1046.50, 0.17, 0.18, 0.09)],
           }
 
           for name, notes in patterns.items():
@@ -229,7 +232,7 @@ jobs:
                   value = 0.0
                   for frequency, start, length, amplitude in notes:
                       local = t - start
-                      if 0 <= local < length:
+                      if frequency > 0 and 0 <= local < length:
                           attack = min(1.0, local / 0.018)
                           release = min(1.0, (length - local) / 0.075)
                           envelope = max(0.0, min(attack, release))
@@ -247,15 +250,16 @@ jobs:
                   audio.writeframes(b"".join(frames))
               print(f"Generated {target}")
 
-          print("Generated all five original Consist notification signals.")
+          print("Generated all eight original Consist notification signals.")
 
           keep_file = output_dir / "keep.xml"
           keep_file.write_text(
               '<resources xmlns:tools="http://schemas.android.com/tools" '
               'tools:keep="@raw/consist_sound_calm,@raw/consist_sound_pulse,'
-              '@raw/consist_sound_focus,@raw/consist_sound_orbit,@raw/consist_sound_rise"/>'
+              '@raw/consist_sound_focus,@raw/consist_sound_orbit,@raw/consist_sound_rise,'
+              '@raw/consist_sound_drift,@raw/consist_sound_bloom,@raw/consist_sound_signal"/>'
           )
-          print("Added resource-shrinker keep rules for all five notification sounds.")
+          print("Added resource-shrinker keep rules for all eight notification sounds.")
           PY
 
       - name: Enable Android Core Library Desugaring
