@@ -248,6 +248,14 @@ jobs:
               print(f"Generated {target}")
 
           print("Generated all five original Consist notification signals.")
+
+          keep_file = output_dir / "keep.xml"
+          keep_file.write_text(
+              '<resources xmlns:tools="http://schemas.android.com/tools" '
+              'tools:keep="@raw/consist_sound_calm,@raw/consist_sound_pulse,'
+              '@raw/consist_sound_focus,@raw/consist_sound_orbit,@raw/consist_sound_rise"/>'
+          )
+          print("Added resource-shrinker keep rules for all five notification sounds.")
           PY
 
       - name: Enable Android Core Library Desugaring
@@ -701,6 +709,23 @@ jobs:
 
           manifest = Path("/tmp/consist-apk-manifest.txt").read_text()
           resources = Path("/tmp/consist-apk-resources.txt").read_text()
+
+          notification_sounds = [
+              "consist_sound_calm",
+              "consist_sound_pulse",
+              "consist_sound_focus",
+              "consist_sound_orbit",
+              "consist_sound_rise",
+          ]
+          missing_sounds = [
+              name for name in notification_sounds if name not in resources
+          ]
+          if missing_sounds:
+              raise SystemExit(
+                  "APK is missing notification sound resources: "
+                  + ", ".join(missing_sounds)
+              )
+          print("Verified all five notification sound resources in the APK.")
 
           names = [
               "Default", "Orbit", "Focus", "Wave", "Spark", "Mono"
