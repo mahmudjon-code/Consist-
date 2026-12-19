@@ -345,19 +345,6 @@ class TodayScreen extends ConsumerWidget {
     return '${localizedWeekday(context, date.weekday)}, ${date.day} ${localizedMonth(context, date.month)}';
   }
 
-  // Правильное склонение слова «день».
-  String _streakWord(BuildContext context, int count) {
-    final isRu = tr(context, 'ru', 'en') == 'ru';
-    if (!isRu) return count == 1 ? 'day' : 'days';
-    final lastTwo = count % 100;
-    final last = count % 10;
-
-    if (lastTwo >= 11 && lastTwo <= 14) return 'дней';
-    if (last == 1) return 'день';
-    if (last >= 2 && last <= 4) return 'дня';
-    return 'дней';
-  }
-
   // Формат даты должен совпадать с форматом даты в базе данных.
   String _dateKey(DateTime date) {
     final year = date.year.toString().padLeft(4, '0');
