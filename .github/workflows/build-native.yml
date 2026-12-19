@@ -743,6 +743,7 @@ jobs:
 
       - name: Verify launcher aliases inside final APK
         run: |
+          set -euo pipefail
           APK="build/app/outputs/flutter-apk/app-release.apk"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -f "$APK"
@@ -756,37 +757,35 @@ jobs:
           manifest = Path("/tmp/consist-apk-manifest.txt").read_text()
           resources = Path("/tmp/consist-apk-resources.txt").read_text()
 
-          notification_sounds = [
-              "consist_sound_calm",
-              "consist_sound_pulse",
-              "consist_sound_focus",
-              "consist_sound_orbit",
-              "consist_sound_rise",
+          sound_names = [
+              "calm", "pulse", "focus", "orbit",
+              "rise", "drift", "bloom", "signal",
           ]
           missing_sounds = [
-              name for name in notification_sounds if name not in resources
+              f"consist_sound_{name}"
+              for name in sound_names
+              if f"consist_sound_{name}" not in resources
           ]
           if missing_sounds:
               raise SystemExit(
                   "APK is missing notification sound resources: "
                   + ", ".join(missing_sounds)
               )
-          print("Verified all five notification sound resources in the APK.")
+          print(f"PASS: all {len(sound_names)} notification sounds are packaged.")
 
-          names = [
-              "Default", "Aura", "Cube", "Lunar", "Helix", "Nova", "Eclipse", "Flow"
+          icon_names = [
+              "Default", "Aura", "Cube", "Lunar", "Nova",
+              "Eclipse", "Flow", "Prism", "Halo", "Vertex", "Orbit",
           ]
-          selectable_names = names
           expected = {
               "com.mahmudjon.consist.MainActivity" + name
-              for name in names
+              for name in icon_names
           }
-
           aliases = {}
           current = None
 
           for line in manifest.splitlines():
-              if re.match(r"\s*E: activity-alias\b", line):
+              if re.match(r"\\s*E: activity-alias\\b", line):
                   if current and current.get("name"):
                       aliases[current["name"]] = current.get("icon")
                   current = {}
@@ -796,8 +795,8 @@ jobs:
                   continue
 
               name_match = re.search(
-                  r'android:name[^\n]*?"(com\.mahmudjon\.consist\.MainActivity(?:Default|Aura|Cube|Lunar|Helix|Nova|Eclipse|Flow))',
-                  line
+                  r'android:name[^\\n]*?"(com\\.mahmudjon\\.consist\\.MainActivity[^"]+)',
+                  line,
               )
               if name_match:
                   current["name"] = name_match.group(1)
@@ -810,34 +809,40 @@ jobs:
           if current and current.get("name"):
               aliases[current["name"]] = current.get("icon")
 
-          missing = expected - set(aliases)
-          if missing:
+          missing_aliases = expected - set(aliases)
+          if missing_aliases:
               raise SystemExit(
-                  "APK is missing launcher aliases: " + ", ".join(sorted(missing))
+                  "APK is missing launcher aliases: "
+                  + ", ".join(sorted(missing_aliases))
               )
 
-          missing_icons = [name for name in selectable_names if f"ic_consist_{name.lower()}" not in resources]
+          unexpected_aliases = set(aliases) - expected
+          if unexpected_aliases:
+              raise SystemExit(
+                  "APK contains unexpected launcher aliases: "
+                  + ", ".join(sorted(unexpected_aliases))
+              )
+
+          missing_icons = [
+              f"ic_consist_{name.lower()}"
+              for name in icon_names
+              if f"ic_consist_{name.lower()}" not in resources
+          ]
           if missing_icons:
               raise SystemExit(
-                  "APK is missing custom icon resources: " + ", ".join(missing_icons)
+                  "APK is missing custom icon resources: "
+                  + ", ".join(missing_icons)
               )
 
-          selectable_aliases = {
-              "com.mahmudjon.consist.MainActivity" + name
-              for name in selectable_names
-          }
-          icon_ids = [aliases.get(name) for name in selectable_aliases]
-          if None in icon_ids or len(set(icon_ids)) != len(selectable_names):
-              details = "\\n".join(
-                  f"{name}: {aliases.get(name)}"
-                  for name in sorted(expected)
-              )
+          icon_ids = [aliases[name] for name in sorted(expected)]
+          if None in icon_ids or len(set(icon_ids)) != len(icon_names):
               raise SystemExit(
-                  "APK selectable aliases do not resolve to eight distinct icon resources:\\n"
-                  + details
+                  "Launcher aliases do not map to eleven distinct icon resources: "
+                  + repr(aliases)
               )
 
-          print("Verified eight original launcher icons and five packaged notification sounds.")
+          print(f"PASS: all {len(icon_names)} launcher aliases and distinct icon resources are packaged.")
+          print("PASS: removed Helix alias is absent.")
           PY
 
       - name: Upload APK
