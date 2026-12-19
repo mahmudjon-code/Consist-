@@ -515,13 +515,6 @@ jobs:
 
           png_icons = {
               "Default": ("ic_consist_default", "assets/icon.jpg"),
-              "Aura": ("ic_consist_aura", "assets/icon_aura.png"),
-              "Cube": ("ic_consist_cube", "assets/icon_cube.png"),
-              "Lunar": ("ic_consist_lunar", "assets/icon_lunar.png"),
-              "Helix": ("ic_consist_helix", "assets/icon_helix.png"),
-              "Nova": ("ic_consist_nova", "assets/icon_nova.png"),
-              "Eclipse": ("ic_consist_eclipse", "assets/icon_eclipse.png"),
-              "Flow": ("ic_consist_flow", "assets/icon_flow.png"),
           }
 
           drawable_nodpi = Path(
@@ -570,9 +563,9 @@ jobs:
               print(f"Converted {name}: {output_image}")
               all_icons[name] = resource
 
-          if len(all_icons) != 13:
+          if len(all_icons) != 6:
               raise SystemExit(
-                  f"Expected 13 icons, found {len(all_icons)}"
+                  f"Expected 6 supported icons, found {len(all_icons)}"
               )
 
           for name, resource in all_icons.items():
@@ -625,7 +618,7 @@ jobs:
               xml_declaration=True
           )
 
-          print("All 13 Android icon aliases configured.")
+          print("All 6 supported Android icon aliases configured.")
           PY
 
       - name: Validate icon configuration
@@ -648,9 +641,7 @@ jobs:
           aliases = application.findall("activity-alias")
 
           expected = [
-              "Default", "Orbit", "Focus", "Wave", "Spark", "Mono",
-              "Aura", "Cube", "Lunar", "Helix", "Nova",
-              "Eclipse", "Flow"
+              "Default", "Orbit", "Focus", "Wave", "Spark", "Mono"
           ]
 
           found = {
@@ -679,11 +670,11 @@ jobs:
 
           if len(set(icon_refs)) != len(expected):
               raise SystemExit(
-                  "Launcher aliases do not have 13 distinct icon resources: "
+                  "Launcher aliases do not have 6 distinct icon resources: "
                   + ", ".join(icon_refs)
               )
 
-          print("All 13 aliases have distinct icon resources.")
+          print("All 6 supported aliases have distinct icon resources.")
           PY
 
 
@@ -712,8 +703,7 @@ jobs:
           resources = Path("/tmp/consist-apk-resources.txt").read_text()
 
           names = [
-              "Default", "Orbit", "Focus", "Wave", "Spark", "Mono",
-              "Aura", "Cube", "Lunar", "Helix", "Nova", "Eclipse", "Flow"
+              "Default", "Orbit", "Focus", "Wave", "Spark", "Mono"
           ]
           expected = {
               "com.mahmudjon.consist.MainActivity" + name
@@ -734,7 +724,7 @@ jobs:
                   continue
 
               name_match = re.search(
-                  r'android:name[^\n]*?"(com\.mahmudjon\.consist\.MainActivity(?:Default|Orbit|Focus|Wave|Spark|Mono|Aura|Cube|Lunar|Helix|Nova|Eclipse|Flow))',
+                  r'android:name[^\n]*?"(com\.mahmudjon\.consist\.MainActivity(?:(?:Default|Orbit|Focus|Wave|Spark|Mono)))',
                   line
               )
               if name_match:
@@ -771,7 +761,7 @@ jobs:
                   + details
               )
 
-          print("Verified 13 launcher aliases and 13 distinct packaged icon resources.")
+          print("Verified 6 supported launcher aliases and 6 distinct packaged icon resources.")
           PY
 
       - name: Upload APK
