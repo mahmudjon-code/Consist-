@@ -351,11 +351,36 @@ class SettingsScreen extends ConsumerWidget {
           ),
 
           const SizedBox(height: 32),
-          Text(
-            s.dbReady(AppDatabase.schemaVersion),
-            style: TextStyle(
-              color: scheme.onSurface.withOpacity(0.55),
-              fontSize: 12,
+          const SizedBox(height: 20),
+          Center(
+            child: Column(
+              children: [
+                Text(
+                  'Consist',
+                  style: TextStyle(
+                    color: scheme.onSurface.withOpacity(0.75),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Version 1.5.0',
+                  style: TextStyle(
+                    color: scheme.onSurface.withOpacity(0.48),
+                    fontSize: 11,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  s.dbReady(AppDatabase.schemaVersion),
+                  style: TextStyle(
+                    color: scheme.onSurface.withOpacity(0.35),
+                    fontSize: 10,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
