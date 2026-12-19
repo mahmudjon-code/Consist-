@@ -324,6 +324,53 @@ jobs:
           print("Core Library Desugaring enabled.")
           PY
 
+      - name: Preserve Gson generic signatures for local notifications
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          app_dir = Path("android/app")
+          proguard = app_dir / "proguard-rules.pro"
+          proguard.write_text("""# flutter_local_notifications stores scheduled notification data with Gson.
+          # R8 must preserve generic signatures used by Gson TypeToken at runtime.
+          -keepattributes Signature
+          -keep,allowobfuscation,allowshrinking class com.google.gson.reflect.TypeToken
+          -keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
+          """)
+
+          gradle_kts = app_dir / "build.gradle.kts"
+          gradle_groovy = app_dir / "build.gradle"
+          if gradle_kts.exists():
+              gradle_file = gradle_kts
+              is_kotlin = True
+          elif gradle_groovy.exists():
+              gradle_file = gradle_groovy
+              is_kotlin = False
+          else:
+              raise SystemExit("Android app Gradle file not found")
+
+          content = gradle_file.read_text()
+          release = re.search(
+              r"(?ms)(buildTypes\\s*\\{.*?release\\s*\\{)(.*?)(^\\s*\\})",
+              content
+          )
+          if not release:
+              raise SystemExit("Could not find Android release buildType block")
+
+          body = release.group(2)
+          if "proguard-rules.pro" not in body:
+              if is_kotlin:
+                  rule = '\\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")'
+              else:
+                  rule = "\\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"
+              body += rule
+              content = content[:release.start(2)] + body + content[release.end(2):]
+              gradle_file.write_text(content)
+
+          print("Gson TypeToken signatures are preserved for release builds.")
+          PY
+
       - name: Set Android compile SDK to 36
         run: |
           python3 - <<'PY'
