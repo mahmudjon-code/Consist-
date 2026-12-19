@@ -57,6 +57,30 @@ const notificationSoundOptions = <NotificationSoundOption>[
     descriptionRu: 'Восходящий мотив',
     descriptionEn: 'An ascending motif',
   ),
+  NotificationSoundOption(
+    id: 'drift',
+    resourceName: 'consist_sound_drift',
+    titleRu: 'Drift',
+    titleEn: 'Drift',
+    descriptionRu: 'Мягкий минималистичный сигнал',
+    descriptionEn: 'A soft minimalist signal',
+  ),
+  NotificationSoundOption(
+    id: 'bloom',
+    resourceName: 'consist_sound_bloom',
+    titleRu: 'Bloom',
+    titleEn: 'Bloom',
+    descriptionRu: 'Тёплый двухтональный акцент',
+    descriptionEn: 'A warm two-tone accent',
+  ),
+  NotificationSoundOption(
+    id: 'signal',
+    resourceName: 'consist_sound_signal',
+    titleRu: 'Signal',
+    titleEn: 'Signal',
+    descriptionRu: 'Чёткий короткий импульс',
+    descriptionEn: 'A crisp short pulse',
+  ),
 ];
 
 class NotificationSoundSelection {
