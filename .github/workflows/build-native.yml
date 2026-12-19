@@ -517,7 +517,15 @@ jobs:
                   with Image.open(source_image) as image:
                       image.load()
                       converted = image.convert("RGBA")
-                      converted.save(
+                      # Android launcher artwork must use a square canvas.
+                      # Keep the complete artwork visible instead of stretching
+                      # or cropping wide source images such as the Helix asset.
+                      converted.thumbnail((512, 512), Image.Resampling.LANCZOS)
+                      square = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+                      x = (512 - converted.width) // 2
+                      y = (512 - converted.height) // 2
+                      square.alpha_composite(converted, (x, y))
+                      square.save(
                           output_image,
                           format="PNG",
                           optimize=True
