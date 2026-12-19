@@ -73,6 +73,143 @@ class TodayScreen extends ConsumerWidget {
     );
   }
 
+  Widget _todayHero(BuildContext context, TodayData data, DateTime now) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final progress = (data.percent / 100).clamp(0.0, 1.0);
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            accent.withOpacity(0.24),
+            _card(context),
+            _card(context),
+          ],
+        ),
+        border: Border.all(color: accent.withOpacity(0.28)),
+        boxShadow: [
+          BoxShadow(
+            color: accent.withOpacity(0.07),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr(context, 'ТВОЙ ДЕНЬ', 'YOUR DAY'),
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      _greeting(context, now),
+                      style: TextStyle(
+                        color: _mainText(context),
+                        fontSize: 25,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.8,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _dateText(context, now),
+                      style: TextStyle(color: _muted(context), fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: accent.withOpacity(0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.bolt_rounded, color: accent, size: 30),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${data.percent}%',
+                style: TextStyle(
+                  color: _mainText(context),
+                  fontSize: 48,
+                  height: 0.95,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -2,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 5),
+                child: Text(
+                  tr(context, 'дня выполнено', 'of the day complete'),
+                  style: TextStyle(color: _muted(context), fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 13),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 9,
+              backgroundColor: Theme.of(context).colorScheme.surface.withOpacity(0.75),
+              valueColor: AlwaysStoppedAnimation<Color>(accent),
+            ),
+          ),
+          const SizedBox(height: 13),
+          Row(
+            children: [
+              Icon(Icons.check_circle_outline_rounded, color: accent, size: 16),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  tr(context, '${data.doneCount} выполнено · осталось ${data.remainingCount}', '${data.doneCount} completed · ${data.remainingCount} remaining'),
+                  style: TextStyle(color: _muted(context), fontSize: 12),
+                ),
+              ),
+              Icon(Icons.local_fire_department_rounded, color: accent, size: 16),
+              const SizedBox(width: 4),
+              Text(
+                '${data.streak}',
+                style: TextStyle(color: accent, fontSize: 13, fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _greeting(BuildContext context, DateTime now) {
+    if (now.hour < 12) return tr(context, 'Доброе утро', 'Good morning');
+    if (now.hour < 18) return tr(context, 'Добрый день', 'Good afternoon');
+    return tr(context, 'Добрый вечер', 'Good evening');
+  }
+
   Widget _content(
     BuildContext context,
     WidgetRef ref,
@@ -92,25 +229,8 @@ class TodayScreen extends ConsumerWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
             children: [
-              const SizedBox(height: 4),
-              Text(
-                tr(context, 'Сегодня', 'Today'),
-                style: TextStyle(
-                  color: _mainText(context),
-                  fontSize: 28,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -1,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _dateText(context, now),
-                style: TextStyle(
-                  color: _muted(context),
-                  fontSize: 13,
-                ),
-              ),
-                            const SizedBox(height: 18),
+              _todayHero(context, data, now),
+              const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
@@ -129,57 +249,6 @@ class TodayScreen extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                '${data.percent}%',
-                style: TextStyle(
-                  color: accent,
-                  fontSize: 60,
-                  height: 1,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -3,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                tr(context, '${data.doneCount} выполнено · осталось ${data.remainingCount}', '${data.doneCount} completed · ${data.remainingCount} remaining'),
-                style: TextStyle(
-                  color: _muted(context),
-                  fontSize: 13,
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Реальная серия выполненных дней.
-              Row(
-                children: [
-                  Icon(
-                    Icons.local_fire_department_outlined,
-                    color: _green,
-                    size: 19,
-                  ),
-                  const SizedBox(width: 7),
-                  Text(
-                    tr(context, 'Серия: ${data.streak} ${_streakWord(context, data.streak)}', 'Streak: ${data.streak} ${_streakWord(context, data.streak)}'),
-                    style: TextStyle(
-                      color: _green,
-                      fontSize: 15,
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 22),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: LinearProgressIndicator(
-                  value: data.percent / 100,
-                  minHeight: 6,
-                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  valueColor:
-                      const AlwaysStoppedAnimation<Color>(_green),
                 ),
               ),
               const SizedBox(height: 24),
