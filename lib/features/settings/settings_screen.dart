@@ -200,14 +200,27 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: Text(tr(context, 'Отправить тестовый сигнал на телефон', 'Send a test alert to this phone')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () async {
-              // If Android permission is already enabled, repair the saved
-              // app preference and rebuild the 30-day schedule before testing.
-              final permissionGranted =
+              // A manual test should also offer the Android permission
+              // dialog when permission has not yet been granted.
+              var permissionGranted =
                   await NotificationService.notificationsAreEnabled();
-              if (permissionGranted) {
-                await ref.read(settingsProvider.notifier)
-                    .setNotificationsEnabled(true);
+              if (!permissionGranted) {
+                permissionGranted =
+                    await NotificationService.requestPermission();
               }
+              if (!permissionGranted) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      tr(context, 'Android не разрешил уведомления. Проверь настройки приложения.', 'Android has not allowed notifications. Check app settings.'),
+                    ),
+                  ),
+                );
+                return;
+              }
+              await ref.read(settingsProvider.notifier)
+                  .setNotificationsEnabled(true);
               final delivered = await NotificationService.showTestNotification(
                 english: settings.lang == 'en',
               );
