@@ -38,7 +38,20 @@ jobs:
       - name: Install Python image tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-pil
+          sudo apt-get install -y python3-pil python3-cairosvg
+
+      - name: Render new app icon previews
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import cairosvg
+
+          for name in ["prism", "halo", "vertex", "orbit"]:
+              source = Path(f"assets/app_icons/{name}.svg")
+              target = Path(f"assets/icon_{name}.png")
+              cairosvg.svg2png(url=str(source), write_to=str(target), output_width=512, output_height=512)
+              print(f"Rendered {target}")
+          PY
 
       - name: Generate Android project
         run: |
@@ -539,7 +552,10 @@ jobs:
               "Aura": ("ic_consist_aura", "assets/icon_aura.png"),
               "Cube": ("ic_consist_cube", "assets/icon_cube.png"),
               "Lunar": ("ic_consist_lunar", "assets/icon_lunar.png"),
-              "Helix": ("ic_consist_helix", "assets/icon_helix.png"),
+              "Prism": ("ic_consist_prism", "assets/app_icons/prism.svg"),
+              "Halo": ("ic_consist_halo", "assets/app_icons/halo.svg"),
+              "Vertex": ("ic_consist_vertex", "assets/app_icons/vertex.svg"),
+              "Orbit": ("ic_consist_orbit", "assets/app_icons/orbit.svg"),
               "Nova": ("ic_consist_nova", "assets/icon_nova.png"),
               "Eclipse": ("ic_consist_eclipse", "assets/icon_eclipse.png"),
               "Flow": ("ic_consist_flow", "assets/icon_flow.png"),
@@ -565,22 +581,24 @@ jobs:
               )
 
               try:
-                  with Image.open(source_image) as image:
-                      image.load()
-                      converted = image.convert("RGBA")
-                      # Android launcher artwork must use a square canvas.
-                      # Keep the complete artwork visible instead of stretching
-                      # or cropping wide source images such as the Helix asset.
-                      converted.thumbnail((512, 512), Image.Resampling.LANCZOS)
-                      square = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
-                      x = (512 - converted.width) // 2
-                      y = (512 - converted.height) // 2
-                      square.alpha_composite(converted, (x, y))
-                      square.save(
-                          output_image,
-                          format="PNG",
-                          optimize=True
+                  if source_image.suffix.lower() == ".svg":
+                      import cairosvg
+                      cairosvg.svg2png(
+                          url=str(source_image),
+                          write_to=str(output_image),
+                          output_width=512,
+                          output_height=512
                       )
+                  else:
+                      with Image.open(source_image) as image:
+                          image.load()
+                          converted = image.convert("RGBA")
+                          converted.thumbnail((512, 512), Image.Resampling.LANCZOS)
+                          square = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+                          x = (512 - converted.width) // 2
+                          y = (512 - converted.height) // 2
+                          square.alpha_composite(converted, (x, y))
+                          square.save(output_image, format="PNG", optimize=True)
 
                   with Image.open(output_image) as check:
                       check.verify()
@@ -596,9 +614,9 @@ jobs:
               print(f"Converted {name}: {output_image}")
               all_icons[name] = resource
 
-          if len(all_icons) != 8:
+          if len(all_icons) != 11:
               raise SystemExit(
-                  f"Expected 8 original icon choices, found {len(all_icons)}"
+                  f"Expected 11 icon choices, found {len(all_icons)}"
               )
 
           launcher_aliases = all_icons
@@ -676,7 +694,7 @@ jobs:
           aliases = application.findall("activity-alias")
 
           expected = [
-              "Default", "Aura", "Cube", "Lunar", "Helix", "Nova", "Eclipse", "Flow"
+              "Default", "Aura", "Cube", "Lunar", "Nova", "Eclipse", "Flow", "Prism", "Halo", "Vertex", "Orbit"
           ]
           selectable = expected
 
@@ -706,11 +724,11 @@ jobs:
 
           if len(set(icon_refs)) != len(selectable):
               raise SystemExit(
-                  "Expected eight distinct original icon resources, found: "
+                  "Expected eleven distinct icon resources, found: "
                   + ", ".join(sorted(set(icon_refs)))
               )
 
-          print("Verified eight original icon choices and image resources.")
+          print("Verified eleven launcher icon choices and image resources.")
           PY
 
 
