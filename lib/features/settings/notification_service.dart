@@ -202,14 +202,15 @@ class NotificationService {
       final random = Random(seed);
       final dayIndex = date.millisecondsSinceEpoch ~/ 86400000;
 
+      // Two reminders are guaranteed every day. On most days a third
+      // afternoon check-in is added; no fourth reminder is scheduled.
       final windows = <(int, int, int)>[
         (8, 30, 120),   // morning: 08:30–10:29
         (12, 30, 150),  // afternoon: 12:30–14:59
         (17, 30, 180),  // evening: 17:30–20:29
       ];
-
-      if (random.nextInt(100) < 35) {
-        windows.add((20, 30, 90)); // optional fourth reminder
+      if (random.nextInt(100) >= 65) {
+        windows.removeAt(1);
       }
 
       for (var slot = 0; slot < windows.length; slot++) {
