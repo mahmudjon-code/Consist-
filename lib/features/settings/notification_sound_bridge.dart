@@ -10,6 +10,25 @@ class NotificationSoundBridge {
     return _channel.invokeMethod<String>('pickNotificationSound');
   }
 
+  static Future<void> ensureNotificationChannel({
+    required String channelId,
+    required String name,
+    required String description,
+    required String resourceName,
+    required String customUri,
+  }) {
+    return _channel.invokeMethod<void>(
+      'ensureNotificationChannel',
+      {
+        'channelId': channelId,
+        'name': name,
+        'description': description,
+        'resourceName': resourceName,
+        'customUri': customUri,
+      },
+    );
+  }
+
   static Future<bool> canReadCustomAudio(String uri) async {
     try {
       return await _channel.invokeMethod<bool>(
