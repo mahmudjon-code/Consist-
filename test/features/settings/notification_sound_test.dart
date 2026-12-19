@@ -10,6 +10,11 @@ void main() {
       );
     });
 
+    test('uses the v5 channel namespace so stale Android channel settings cannot be reused', () {
+      final channelId = NotificationSoundSelection(soundId: 'calm').channelId('reminders');
+      expect(channelId, startsWith('consist_reminders_v5_'));
+    });
+
     test('uses a distinct channel ID for each built-in sound', () {
       final channelIds = notificationSoundOptions
           .map((sound) => NotificationSoundSelection(soundId: sound.id)
