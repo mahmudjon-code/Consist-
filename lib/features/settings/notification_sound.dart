@@ -101,7 +101,7 @@ class NotificationSoundSelection {
 
   String channelId(String category) {
     final soundKey = isCustom ? 'custom_${_stableHash(customUri)}' : soundId;
-    return 'consist_${category}_v4_$soundKey';
+    return 'consist_${category}_v5_$soundKey';
   }
 
   static String _stableHash(String value) {
