@@ -483,46 +483,15 @@ jobs:
               ):
                   main_activity.remove(intent_filter)
 
-          icons = {
-              "Orbit": ("ic_consist_orbit", "#2878D0"),
-              "Focus": ("ic_consist_focus", "#16A085"),
-              "Wave": ("ic_consist_wave", "#E58B35"),
-              "Spark": ("ic_consist_spark", "#D6538A"),
-              "Mono": ("ic_consist_mono", "#555555"),
-          }
-
-          drawable = Path("android/app/src/main/res/drawable")
-          drawable.mkdir(parents=True, exist_ok=True)
-
-          shapes = {
-              "Default": "M54 12 L91 54 L54 96 L17 54 Z",
-              "Orbit": "M54 14 A40 40 0 1 0 54 94 A40 40 0 1 0 54 14 M54 30 A24 24 0 1 1 54 78 A24 24 0 1 1 54 30",
-              "Focus": "M54 12 L54 96 M12 54 L96 54 M28 28 L80 80 M80 28 L28 80",
-              "Wave": "M12 40 Q33 12 54 40 T96 40 L96 58 Q75 30 54 58 T12 58 Z",
-              "Spark": "M54 8 L65 43 L100 54 L65 65 L54 100 L43 65 L8 54 L43 43 Z",
-              "Mono": "M54 14 A40 40 0 1 0 54 94 A40 40 0 1 0 54 14",
-          }
-
-          for name, (resource, color) in icons.items():
-              path_data = shapes[name]
-
-              vector = f'''<vector xmlns:android="http://schemas.android.com/apk/res/android"
-                  android:width="108dp"
-                  android:height="108dp"
-                  android:viewportWidth="108"
-                  android:viewportHeight="108">
-                  <path
-                      android:fillColor="{color}"
-                      android:pathData="M54,4 A50,50 0 1,0 54,104 A50,50 0 1,0 54,4"/>
-                  <path
-                      android:fillColor="#FFFFFF"
-                      android:pathData="{path_data}"/>
-              </vector>'''
-
-              (drawable / f"{resource}.xml").write_text(vector)
-
           png_icons = {
               "Default": ("ic_consist_default", "assets/icon.jpg"),
+              "Aura": ("ic_consist_aura", "assets/icon_aura.png"),
+              "Cube": ("ic_consist_cube", "assets/icon_cube.png"),
+              "Lunar": ("ic_consist_lunar", "assets/icon_lunar.png"),
+              "Helix": ("ic_consist_helix", "assets/icon_helix.png"),
+              "Nova": ("ic_consist_nova", "assets/icon_nova.png"),
+              "Eclipse": ("ic_consist_eclipse", "assets/icon_eclipse.png"),
+              "Flow": ("ic_consist_flow", "assets/icon_flow.png"),
           }
 
           drawable_nodpi = Path(
@@ -530,10 +499,7 @@ jobs:
           )
           drawable_nodpi.mkdir(parents=True, exist_ok=True)
 
-          all_icons = {
-              name: resource
-              for name, (resource, _) in icons.items()
-          }
+          all_icons = {}
 
           for name, (resource, asset_path) in png_icons.items():
               source_image = Path(asset_path)
@@ -571,21 +537,12 @@ jobs:
               print(f"Converted {name}: {output_image}")
               all_icons[name] = resource
 
-          if len(all_icons) != 6:
+          if len(all_icons) != 8:
               raise SystemExit(
-                  f"Expected 6 supported icons, found {len(all_icons)}"
+                  f"Expected 8 original icon choices, found {len(all_icons)}"
               )
 
-          legacy_aliases = {
-              "Aura": "ic_consist_default",
-              "Cube": "ic_consist_default",
-              "Lunar": "ic_consist_default",
-              "Helix": "ic_consist_default",
-              "Nova": "ic_consist_default",
-              "Eclipse": "ic_consist_default",
-              "Flow": "ic_consist_default",
-          }
-          launcher_aliases = {**all_icons, **legacy_aliases}
+          launcher_aliases = all_icons
 
           for name, resource in launcher_aliases.items():
               alias = ET.SubElement(
@@ -637,7 +594,7 @@ jobs:
               xml_declaration=True
           )
 
-          print("Six selectable icons and seven compatibility aliases configured.")
+          print("Eight original icon choices configured.")
           PY
 
       - name: Validate icon configuration
@@ -660,10 +617,9 @@ jobs:
           aliases = application.findall("activity-alias")
 
           expected = [
-              "Default", "Orbit", "Focus", "Wave", "Spark", "Mono",
-              "Aura", "Cube", "Lunar", "Helix", "Nova", "Eclipse", "Flow"
+              "Default", "Aura", "Cube", "Lunar", "Helix", "Nova", "Eclipse", "Flow"
           ]
-          selectable = ["Default", "Orbit", "Focus", "Wave", "Spark", "Mono"]
+          selectable = expected
 
           found = {
               item.get(android + "name", "").split("MainActivity")[-1]
@@ -691,20 +647,11 @@ jobs:
 
           if len(set(icon_refs)) != len(selectable):
               raise SystemExit(
-                  "Expected six distinct selectable icon resources, found: "
+                  "Expected eight distinct original icon resources, found: "
                   + ", ".join(sorted(set(icon_refs)))
               )
 
-          legacy_resources = {
-              alias.get(android + "icon", "")
-              for alias in aliases
-              if alias.get(android + "name", "").split("MainActivity")[-1]
-              in {"Aura", "Cube", "Lunar", "Helix", "Nova", "Eclipse", "Flow"}
-          }
-          if legacy_resources != {"@drawable/ic_consist_default"}:
-              raise SystemExit("Legacy aliases must resolve to the default icon.")
-
-          print("Verified six selectable icons and seven legacy migration aliases.")
+          print("Verified eight original icon choices and image resources.")
           PY
 
 
@@ -750,10 +697,9 @@ jobs:
           print("Verified all five notification sound resources in the APK.")
 
           names = [
-              "Default", "Orbit", "Focus", "Wave", "Spark", "Mono",
-              "Aura", "Cube", "Lunar", "Helix", "Nova", "Eclipse", "Flow"
+              "Default", "Aura", "Cube", "Lunar", "Helix", "Nova", "Eclipse", "Flow"
           ]
-          selectable_names = ["Default", "Orbit", "Focus", "Wave", "Spark", "Mono"]
+          selectable_names = names
           expected = {
               "com.mahmudjon.consist.MainActivity" + name
               for name in names
@@ -773,7 +719,7 @@ jobs:
                   continue
 
               name_match = re.search(
-                  r'android:name[^\n]*?"(com\.mahmudjon\.consist\.MainActivity(?:Default|Orbit|Focus|Wave|Spark|Mono|Aura|Cube|Lunar|Helix|Nova|Eclipse|Flow))',
+                  r'android:name[^\n]*?"(com\.mahmudjon\.consist\.MainActivity(?:Default|Aura|Cube|Lunar|Helix|Nova|Eclipse|Flow))',
                   line
               )
               if name_match:
@@ -814,7 +760,7 @@ jobs:
                   + details
               )
 
-          print("Verified 13 launcher aliases, six selectable icons, and five packaged notification sounds.")
+          print("Verified eight original launcher icons and five packaged notification sounds.")
           PY
 
       - name: Upload APK
