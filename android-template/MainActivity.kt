@@ -1,6 +1,7 @@
 package com.mahmudjon.consist
 
 import android.content.ComponentName
+import android.content.ContentValues
 import android.content.Intent
 import android.app.Notification
 import android.app.NotificationChannel
@@ -9,15 +10,18 @@ import android.app.PendingIntent
 import android.media.AudioAttributes
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import java.io.File
 import android.content.pm.PackageManager
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.util.Log
+import android.webkit.MimeTypeMap
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -40,14 +44,7 @@ class MainActivity : FlutterActivity() {
         "focus" to "com.mahmudjon.consist.MainActivityFocus",
         "wave" to "com.mahmudjon.consist.MainActivityWave",
         "spark" to "com.mahmudjon.consist.MainActivitySpark",
-        "mono" to "com.mahmudjon.consist.MainActivityMono",
-        "aura" to "com.mahmudjon.consist.MainActivityAura",
-        "cube" to "com.mahmudjon.consist.MainActivityCube",
-        "lunar" to "com.mahmudjon.consist.MainActivityLunar",
-        "helix" to "com.mahmudjon.consist.MainActivityHelix",
-        "nova" to "com.mahmudjon.consist.MainActivityNova",
-        "eclipse" to "com.mahmudjon.consist.MainActivityEclipse",
-        "flow" to "com.mahmudjon.consist.MainActivityFlow"
+        "mono" to "com.mahmudjon.consist.MainActivityMono"
     )
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -176,6 +173,48 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+                "ensureNotificationChannel" -> {
+                    val channelId = call.argument<String>("channelId")
+                    val name = call.argument<String>("name") ?: "Consist reminders"
+                    val description = call.argument<String>("description") ?: ""
+                    val resourceName = call.argument<String>("resourceName") ?: "consist_sound_calm"
+                    val customUri = call.argument<String>("customUri")
+                    if (channelId.isNullOrBlank()) {
+                        result.error("INVALID_CHANNEL", "Notification channel ID is missing.", null)
+                    } else {
+                        try {
+                            val soundUri = if (!customUri.isNullOrBlank()) {
+                                Uri.parse(customUri)
+                            } else {
+                                Uri.parse("android.resource://$packageName/raw/$resourceName")
+                            }
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+                                if (manager.getNotificationChannel(channelId) == null) {
+                                    val attributes = AudioAttributes.Builder()
+                                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                        .build()
+                                    val channel = NotificationChannel(
+                                        channelId,
+                                        name,
+                                        NotificationManager.IMPORTANCE_HIGH
+                                    ).apply {
+                                        this.description = description
+                                        setSound(soundUri, attributes)
+                                        enableVibration(true)
+                                        lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+                                    }
+                                    manager.createNotificationChannel(channel)
+                                }
+                            }
+                            result.success(true)
+                        } catch (error: Exception) {
+                            result.error("CHANNEL_CREATE_FAILED", error.message, null)
+                        }
+                    }
+                }
+
                 "previewNotificationSound" -> {
                     val soundId = call.argument<String>("soundId") ?: "calm"
                     val customUri = call.argument<String>("customUri")
@@ -240,6 +279,66 @@ class MainActivity : FlutterActivity() {
 
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    private fun importNotificationSound(sourceUri: Uri): Uri {
+        val mimeType = contentResolver.getType(sourceUri) ?: "audio/mpeg"
+        if (!mimeType.startsWith("audio/")) {
+            throw IllegalArgumentException("The selected file is not audio.")
+        }
+
+        var originalName = "notification_audio"
+        contentResolver.query(
+            sourceUri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) originalName = cursor.getString(index) ?: originalName
+            }
+        }
+
+        val originalExtension = originalName.substringAfterLast('.', "")
+            .lowercase()
+            .takeIf { it.matches(Regex("[a-z0-9]{1,8}")) }
+        val extension = originalExtension
+            ?: MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
+            ?: "audio"
+        val displayName = "consist_notification_${System.currentTimeMillis()}.$extension"
+
+        val values = ContentValues().apply {
+            put(MediaStore.Audio.Media.DISPLAY_NAME, displayName)
+            put(MediaStore.Audio.Media.MIME_TYPE, mimeType)
+            put(MediaStore.Audio.Media.IS_NOTIFICATION, 1)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                put(
+                    MediaStore.Audio.Media.RELATIVE_PATH,
+                    "${Environment.DIRECTORY_NOTIFICATIONS}/Consist"
+                )
+            }
+        }
+
+        val destinationUri = contentResolver.insert(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            values
+        ) ?: throw IllegalStateException("Android could not create the notification audio file.")
+
+        try {
+            val input = contentResolver.openInputStream(sourceUri)
+                ?: throw IllegalStateException("Could not read the selected audio file.")
+            val output = contentResolver.openOutputStream(destinationUri, "w")
+                ?: throw IllegalStateException("Could not save the notification audio file.")
+            input.use { source ->
+                output.use { destination -> source.copyTo(destination) }
+            }
+            return destinationUri
+        } catch (error: Exception) {
+            contentResolver.delete(destinationUri, null, null)
+            throw error
         }
     }
 
@@ -430,14 +529,10 @@ class MainActivity : FlutterActivity() {
                 return
             }
             try {
-                val uri = data.data!!
-                val flags = data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
-                if (flags != 0) {
-                    contentResolver.takePersistableUriPermission(uri, flags)
-                }
-                pending.success(uri.toString())
+                val importedUri = importNotificationSound(data.data!!)
+                pending.success(importedUri.toString())
             } catch (error: Exception) {
-                pending.error("AUDIO_URI_FAILED", error.message, null)
+                pending.error("AUDIO_IMPORT_FAILED", error.message, null)
             }
             return
         }
