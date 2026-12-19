@@ -756,7 +756,7 @@ jobs:
                   for name in sorted(expected)
               )
               raise SystemExit(
-                  "APK selectable aliases do not resolve to six distinct icon resources:\\n"
+                  "APK selectable aliases do not resolve to eight distinct icon resources:\\n"
                   + details
               )
 
