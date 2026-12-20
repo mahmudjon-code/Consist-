@@ -753,6 +753,7 @@ class TodayScreen extends ConsumerWidget {
           english: settings?.lang == 'en',
           onSave: (seconds) =>
               notifier.addFocusSeconds(task.id, seconds),
+          onComplete: () => notifier.completeTask(task.id),
         );
       },
     );
