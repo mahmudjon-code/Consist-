@@ -674,6 +674,40 @@ jobs:
           print("Eleven launcher icon choices configured.")
           PY
 
+      - name: Configure Consist home-screen widget
+        run: |
+          mkdir -p android/app/src/main/kotlin/com/mahmudjon/consist
+          mkdir -p android/app/src/main/res/xml android/app/src/main/res/layout
+          cp android-template/ConsistWidgetProvider.kt android/app/src/main/kotlin/com/mahmudjon/consist/ConsistWidgetProvider.kt
+          cp android-template/consist_widget_info.xml android/app/src/main/res/xml/consist_widget_info.xml
+          cp android-template/consist_widget.xml android/app/src/main/res/layout/consist_widget.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          ns = "{http://schemas.android.com/apk/res/android}"
+          ET.register_namespace("android", ns[1:-1])
+          tree = ET.parse(path)
+          app = tree.getroot().find("application")
+          if app is None:
+              raise SystemExit("Android application element missing")
+          name = "com.mahmudjon.consist.ConsistWidgetProvider"
+          if not any(x.get(ns + "name") == name for x in app.findall("receiver")):
+              receiver = ET.SubElement(app, "receiver", {
+                  ns + "name": name,
+                  ns + "exported": "false",
+                  ns + "label": "Consist",
+              })
+              filt = ET.SubElement(receiver, "intent-filter")
+              ET.SubElement(filt, "action", {ns + "name": "android.appwidget.action.APPWIDGET_UPDATE"})
+              ET.SubElement(receiver, "meta-data", {
+                  ns + "name": "android.appwidget.provider",
+                  ns + "resource": "@xml/consist_widget_info",
+              })
+          tree.write(path, encoding="utf-8", xml_declaration=True)
+          print("Consist home-screen widget registered.")
+          PY
+
       - name: Validate icon configuration
         run: |
           python3 - <<'PY'

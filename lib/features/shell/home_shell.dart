@@ -17,6 +17,7 @@ import '../today/today_screen.dart';
 import '../settings/notification_service.dart';
 import '../settings/settings_provider.dart';
 import '../../data/settings_repository.dart';
+import '../widgets/android_widget_service.dart';
 
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
@@ -36,6 +37,11 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
     return '${now.year}-${now.month}-${now.day}';
   }
 
+  void _onDataRevision() {
+    final settings = ref.read(settingsProvider).valueOrNull;
+    unawaited(AndroidWidgetService.refresh(english: settings?.lang == 'en'));
+  }
+
   void _refreshAll() {
     ref.invalidate(todayProvider);
     ref.invalidate(sportProvider);
@@ -47,6 +53,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _lastDateKey = _dateKey();
+    appDataRevision.addListener(_onDataRevision);
     _dayTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       final current = _dateKey();
       if (current != _lastDateKey) {
@@ -56,6 +63,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _showNotificationConsent();
+      final settings = ref.read(settingsProvider).valueOrNull;
+      unawaited(AndroidWidgetService.refresh(english: settings?.lang == 'en'));
     });
   }
 
@@ -271,6 +280,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
   @override
   void dispose() {
     _dayTimer?.cancel();
+    appDataRevision.removeListener(_onDataRevision);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

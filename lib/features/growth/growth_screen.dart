@@ -8,6 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/app_database.dart';
 import 'growth_extra_sections.dart';
+import '../analytics/smart_analytics_screen.dart';
+import '../calendar/activity_calendar_screen.dart';
+import '../achievements/achievement_system_screen.dart';
 
 class GrowthScreen extends ConsumerStatefulWidget {
   const GrowthScreen({super.key});
@@ -1769,6 +1772,25 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
   // MAIN BUILD
   // =============================================================
 
+  Widget _featureLaunchers(BuildContext context) {
+    final items = [
+      (Icons.insights_rounded, _t('Умная аналитика', 'Smart Analytics'), const SmartAnalyticsScreen()),
+      (Icons.calendar_month_rounded, _t('Календарь активности', 'Activity Calendar'), const ActivityCalendarScreen()),
+      (Icons.workspace_premium_rounded, _t('Система достижений', 'Achievement System'), const AchievementSystemScreen()),
+    ];
+    return Column(children: items.map((item) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Card(
+        child: ListTile(
+          leading: Icon(item.$1, color: _accent),
+          title: Text(item.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => item.$3)),
+        ),
+      ),
+    )).toList());
+  }
+
   @override
   Widget build(BuildContext context) {
     _english = !ref.watch(stringsProvider).ru;
@@ -1786,6 +1808,8 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
         children: [
           _header(),
+          const SizedBox(height: 14),
+          _featureLaunchers(context),
           const SizedBox(height: 18),
 
           _periodSelector(),

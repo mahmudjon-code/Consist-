@@ -1,0 +1,6 @@
+import 'package:flutter/services.dart';
+import '../../data/app_database.dart';
+class AndroidWidgetService{
+ static const _channel=MethodChannel('com.mahmudjon.consist/widget');
+ static Future<void> refresh({bool english=false})async{try{final db=await AppDatabase.instance.database;final n=DateTime.now();final date=n.year.toString().padLeft(4,'0')+'-'+n.month.toString().padLeft(2,'0')+'-'+n.day.toString().padLeft(2,'0');final r=(await db.rawQuery('SELECT COUNT(*) total,SUM(CASE WHEN done=1 THEN 1 ELSE 0 END) done FROM day_tasks WHERE date=?',[date])).first;final total=(r['total'] as num?)?.toInt()??0,done=(r['done'] as num?)?.toInt()??0;final pending=await db.query('day_tasks',columns:['title'],where:'date=? AND done=0',whereArgs:[date],orderBy:'starred DESC, position ASC',limit:1);await _channel.invokeMethod<void>('updateWidgetData',{'todayLabel':english?'TODAY':'СЕГОДНЯ','progressLabel':english?'Tasks completed':'Задачи выполнены','taskLabel':english?'NEXT TASK':'СЛЕДУЮЩАЯ ЗАДАЧА','task':pending.isEmpty?(english?'All tasks complete':'Все задачи выполнены'):pending.first['title'],'progress':done.toString()+'/'+total.toString(),'percent':total==0?0:(done*100/total).round()});}catch(_){/* Widget is optional. */}}
+}
