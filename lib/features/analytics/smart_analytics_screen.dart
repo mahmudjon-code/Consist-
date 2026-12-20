@@ -42,6 +42,7 @@ class _SmartAnalyticsScreenState extends ConsumerState<SmartAnalyticsScreen> {
              COALESCE(SUM(focus_seconds),0) focus
       FROM day_tasks
       WHERE date >= date('now','localtime','-6 days')
+        AND date <= date('now','localtime')
     """)).first;
     final previous = (await db.rawQuery("""
       SELECT COUNT(*) total,
@@ -53,22 +54,29 @@ class _SmartAnalyticsScreenState extends ConsumerState<SmartAnalyticsScreen> {
     final habits = (await db.rawQuery("""
       SELECT COUNT(*) n FROM habit_log
       WHERE date >= date('now','localtime','-6 days')
+        AND date <= date('now','localtime')
     """)).first;
     final sport = (await db.rawQuery("""
       SELECT COUNT(DISTINCT date) n FROM sport_entries
       WHERE date >= date('now','localtime','-6 days')
+        AND date <= date('now','localtime')
     """)).first;
     final skills = (await db.rawQuery("""
       SELECT COALESCE(SUM(minutes),0) minutes, COUNT(*) sessions
       FROM skill_log
       WHERE date >= date('now','localtime','-6 days')
+        AND date <= date('now','localtime')
     """)).first;
     final active = (await db.rawQuery("""
       SELECT COUNT(*) n FROM (
         SELECT date FROM day_tasks WHERE date >= date('now','localtime','-6 days')
+        AND date <= date('now','localtime')
         UNION SELECT date FROM habit_log WHERE date >= date('now','localtime','-6 days')
+        AND date <= date('now','localtime')
         UNION SELECT date FROM sport_entries WHERE date >= date('now','localtime','-6 days')
+        AND date <= date('now','localtime')
         UNION SELECT date FROM skill_log WHERE date >= date('now','localtime','-6 days')
+        AND date <= date('now','localtime')
       )
     """)).first;
 
