@@ -31,13 +31,16 @@ class FocusTimerSheet extends StatefulWidget {
   State<FocusTimerSheet> createState() => _FocusTimerSheetState();
 }
 
-class _FocusTimerSheetState extends State<FocusTimerSheet> {
+class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingObserver {
   static const MethodChannel _alarmChannel = MethodChannel('com.mahmudjon.consist/app_icon');
   static const _background = Color(0xFF17151D);
   static const _surface = Color(0xFF211E2B);
   static const _muted = Color(0xFF8E8A9C);
 
   Timer? _timer;
+  DateTime? _startedAt;
+  DateTime? _deadline;
+  int _elapsedAtStart = 0;
   late int _duration;
   late int _remaining;
   late int _workDuration;
@@ -56,6 +59,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
 
     final work = widget.initialWorkMinutes.clamp(1, 180);
     final rest = widget.initialBreakMinutes.clamp(1, 60);
@@ -88,11 +92,15 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
 
   void _start() {
     if (_running || (!_isStopwatch && _remaining <= 0) || _finished) return;
+    final now = DateTime.now();
 
     setState(() {
       _running = true;
       if (_elapsed == 0) _saved = false;
       _finished = false;
+      _startedAt = now;
+      _elapsedAtStart = _elapsed;
+      _deadline = _isStopwatch ? null : now.add(Duration(seconds: _remaining));
     });
 
     if (!_isStopwatch) {
@@ -103,41 +111,53 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
       }));
     }
 
-    _timer = Timer.periodic(
-      const Duration(seconds: 1),
-      (timer) {
-        if (!mounted) {
-          timer.cancel();
-          return;
-        }
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
+  }
 
-        if (_isStopwatch && !_isBreak) {
-          setState(() => _elapsed++);
-          return;
-        }
+  void _tick() {
+    if (!mounted || !_running) return;
+    final now = DateTime.now();
 
-        if (_remaining <= 1) {
-          timer.cancel();
-          _timer = null;
+    if (_isStopwatch && !_isBreak) {
+      final startedAt = _startedAt;
+      if (startedAt == null) return;
+      final elapsed = _elapsedAtStart + now.difference(startedAt).inSeconds;
+      if (elapsed != _elapsed) setState(() => _elapsed = elapsed);
+      return;
+    }
 
-          setState(() {
-            _remaining = 0;
-            if (!_isBreak) _elapsed = _duration;
-            _running = false;
-            _finished = true;
-            _overtimeSeconds = 0;
-          });
+    final deadline = _deadline;
+    if (deadline == null) return;
+    final millisecondsLeft = deadline.difference(now).inMilliseconds;
+    if (millisecondsLeft <= 0) {
+      _timer?.cancel();
+      _timer = null;
+      setState(() {
+        _remaining = 0;
+        if (!_isBreak) _elapsed = _duration;
+        _running = false;
+        _finished = true;
+        _startedAt = null;
+        _deadline = null;
+      });
+      unawaited(_completeTimedSession());
+      return;
+    }
 
-          unawaited(_completeTimedSession());
-          return;
-        }
+    final remaining = (millisecondsLeft / 1000).ceil();
+    final elapsed = _duration - remaining;
+    if (remaining != _remaining || (!_isBreak && elapsed != _elapsed)) {
+      setState(() {
+        _remaining = remaining;
+        if (!_isBreak) _elapsed = elapsed;
+      });
+    }
+  }
 
-        setState(() {
-          _remaining--;
-          if (!_isBreak) _elapsed++;
-        });
-      },
-    );
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _tick();
   }
 
   Future<void> _completeTimedSession() async {
@@ -206,8 +226,11 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
   }
 
   void _pause() {
+    if (_running) _tick();
     _timer?.cancel();
     _timer = null;
+    _startedAt = null;
+    _deadline = null;
     _alarmChannel.invokeMethod<void>('stopFocusCountdown');
 
     if (!mounted) return;
@@ -303,6 +326,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _alarmChannel.invokeMethod<void>('stopFocusAlarm');
     _timer?.cancel();
     super.dispose();
@@ -377,9 +401,16 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                 onSelectionChanged: (selection) => _selectMode(selection.first),
               ),
               const SizedBox(height: 18),
-              SizedBox(
-                width: 220,
-                height: 220,
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(
+                  color: _surface,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: accent.withOpacity(0.18)),
+                ),
+                child: SizedBox(
+                width: 204,
+                height: 204,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
@@ -400,7 +431,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                           _time,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 34,
+                            fontSize: 36,
                             fontWeight: FontWeight.w700,
                             fontFeatures: [
                               FontFeature.tabularFigures(),
@@ -430,6 +461,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
                       ],
                     ),
                   ],
+                ),
                 ),
               ),
               const SizedBox(height: 26),
