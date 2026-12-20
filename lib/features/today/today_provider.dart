@@ -72,11 +72,6 @@ class TodayNotifier extends AsyncNotifier<TodayData> {
     await refresh();
   }
 
-  Future<void> completeTask(String taskId) async {
-    await _repository.completeTask(taskId);
-    await refresh();
-  }
-
   Future<void> deleteTask(String id) async {
     await _repository.deleteTask(id);
     await refresh();

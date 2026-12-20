@@ -111,19 +111,6 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
 
-                "startFocusCountdown" -> {
-                    val seconds = (call.argument<Int>("seconds") ?: 0).coerceAtLeast(0)
-                    val taskTitle = call.argument<String>("taskTitle") ?: ""
-                    val english = call.argument<Boolean>("english") ?: false
-                    showFocusCountdownNotification(seconds, taskTitle, english)
-                    result.success(true)
-                }
-
-                "stopFocusCountdown" -> {
-                    stopFocusCountdownNotification()
-                    result.success(true)
-                }
-
                 "previewFocusAlarm" -> {
                     val sound = call.argument<String>("sound") ?: "alarm"
                     val customUri = call.argument<String>("customUri")
@@ -444,97 +431,55 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private val focusNotificationChannelId = "consist_focus_timer_silent_v2"
-
-    private fun ensureFocusNotificationChannel(manager: NotificationManager) {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
-            manager.getNotificationChannel(focusNotificationChannelId) == null
-        ) {
-            val channel = NotificationChannel(
-                focusNotificationChannelId,
-                "Consist focus timer",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Silent countdown status for Consist focus sessions"
-                setSound(null, null)
-                enableVibration(false)
-                setShowBadge(false)
-                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
-            }
-            manager.createNotificationChannel(channel)
-        }
-    }
-
-    private fun showFocusCountdownNotification(seconds: Int, taskTitle: String, english: Boolean) {
-        try {
-            val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-            ensureFocusNotificationChannel(manager)
-            val pending = PendingIntent.getActivity(
-                this, 9403,
-                Intent(this, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            val title = if (english) "Consist · Focus" else "Consist · Фокусировка"
-            val detail = if (taskTitle.isBlank()) {
-                if (english) "Focus session in progress" else "Фокусировка выполняется"
-            } else taskTitle
-            val builder = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                Notification.Builder(this, focusNotificationChannelId)
-            } else {
-                @Suppress("DEPRECATION")
-                Notification.Builder(this)
-            }
-            builder
-                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setContentTitle(title)
-                .setContentText(detail)
-                .setContentIntent(pending)
-                .setCategory(Notification.CATEGORY_STOPWATCH)
-                .setPriority(Notification.PRIORITY_LOW)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setWhen(System.currentTimeMillis() + seconds * 1000L)
-                .setUsesChronometer(true)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-                builder.setChronometerCountDown(true)
-            }
-            manager.notify(9404, builder.build())
-        } catch (error: Exception) {
-            Log.e("ConsistFocusTimer", "Unable to show countdown notification", error)
-        }
-    }
-
-    private fun stopFocusCountdownNotification() {
-        try {
-            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(9404)
-        } catch (error: Exception) {
-            Log.e("ConsistFocusTimer", "Unable to cancel countdown notification", error)
-        }
-    }
-
     private fun showFocusFinishedNotification(soundUri: Uri, english: Boolean) {
         try {
             val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-            ensureFocusNotificationChannel(manager)
+            val channelId = "consist_focus_alarm_" + soundUri.toString().hashCode().toUInt().toString()
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                if (manager.getNotificationChannel(channelId) == null) {
+                    val channel = NotificationChannel(
+                        channelId,
+                        "Focus session finished",
+                        NotificationManager.IMPORTANCE_HIGH
+                    ).apply {
+                        description = "Alert when a Consist focus session is finished"
+                        setSound(
+                            soundUri,
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ALARM)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .build()
+                        )
+                        enableVibration(true)
+                        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    }
+                    manager.createNotificationChannel(channel)
+                }
+            }
+
+            val openApp = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
             val pending = PendingIntent.getActivity(
-                this, 9403,
-                Intent(this, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                },
+                this,
+                9403,
+                openApp,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+
+            val stopIntent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra("stopFocusAlarmFromNotification", true)
+            }
             val stopPending = PendingIntent.getActivity(
-                this, 9405,
-                Intent(this, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    putExtra("stopFocusAlarmFromNotification", true)
-                },
+                this,
+                9405,
+                stopIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+
             val builder = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                Notification.Builder(this, focusNotificationChannelId)
+                Notification.Builder(this, channelId)
             } else {
                 @Suppress("DEPRECATION")
                 Notification.Builder(this)
@@ -545,17 +490,22 @@ class MainActivity : FlutterActivity() {
                 .setContentText(if (english) "Focus session finished" else "Фокусировка завершена")
                 .setContentIntent(pending)
                 .setCategory(Notification.CATEGORY_ALARM)
-                .setPriority(Notification.PRIORITY_HIGH)
+                .setPriority(Notification.PRIORITY_MAX)
                 .setOngoing(true)
-                .setOnlyAlertOnce(true)
+                .setAutoCancel(false)
+                .setWhen(System.currentTimeMillis() + 1000L)
+                .setUsesChronometer(true)
                 .addAction(
                     android.R.drawable.ic_menu_close_clear_cancel,
-                    if (english) "Stop" else "Остановить",
+                    if (english) "Dismiss" else "Остановить",
                     stopPending
                 )
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                builder.setChronometerCountDown(true)
+            }
             manager.notify(9404, builder.build())
         } catch (error: Exception) {
-            Log.e("ConsistFocusAlarm", "Unable to show focus alarm notification", error)
+            Log.e("ConsistFocusAlarm", "Unable to show focus notification", error)
         }
     }
 

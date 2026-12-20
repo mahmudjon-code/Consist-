@@ -807,17 +807,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     await _load();
   }
 
-  bool _canDeletePersonalAchievement(_PersonalAchievement achievement) {
-    final addedAt = DateTime.tryParse(achievement.achievedAt)?.toLocal();
-    if (addedAt == null) return false;
-    final now = DateTime.now();
-    return addedAt.year == now.year &&
-        addedAt.month == now.month &&
-        addedAt.day == now.day;
-  }
-
   Future<void> _deletePersonalAchievement(_PersonalAchievement achievement) async {
-    if (!_canDeletePersonalAchievement(achievement)) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1510,13 +1500,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 Text(_formatDate(_personalAchievements[i].achievedAt),
                   style: TextStyle(color: _muted, fontSize: 10)),
               ])),
-              if (_canDeletePersonalAchievement(_personalAchievements[i]))
-                IconButton(
-                  onPressed: () =>
-                      _deletePersonalAchievement(_personalAchievements[i]),
-                  tooltip: tr(context, 'Удалить сегодня', 'Delete today'),
-                  icon: Icon(Icons.delete_outline, color: _muted, size: 18),
-                ),
+              IconButton(onPressed: () => _deletePersonalAchievement(_personalAchievements[i]),
+                icon: Icon(Icons.delete_outline, color: _muted, size: 18)),
             ]),
           ],
       ])),

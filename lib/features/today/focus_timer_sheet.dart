@@ -128,13 +128,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
             _overtimeSeconds = 0;
           });
 
-          unawaited(_save());
-          unawaited(_startAlarm());
-          if (!_isBreak) {
-            unawaited(_save());
-            unawaited(widget.onComplete());
-          }
-          unawaited(_startAlarm());
+          unawaited(_completeTimedSession());
           return;
         }
 
@@ -144,6 +138,14 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> {
         });
       },
     );
+  }
+
+  Future<void> _completeTimedSession() async {
+    if (!_isBreak) {
+      await _save();
+      await widget.onComplete();
+    }
+    await _startAlarm();
   }
 
   Future<void> _startAlarm() async {

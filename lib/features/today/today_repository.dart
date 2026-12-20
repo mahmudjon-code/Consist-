@@ -459,16 +459,6 @@ class TodayRepository {
     );
   }
 
-  Future<void> completeTask(String taskId) async {
-    final db = await AppDatabase.instance.database;
-    await db.update(
-      'day_tasks',
-      {'done': 1},
-      where: 'id = ? AND date = ?',
-      whereArgs: [taskId, todayKey()],
-    );
-  }
-
   Future<void> deleteTask(String id) async {
     final db = await AppDatabase.instance.database;
     final date = todayKey();
