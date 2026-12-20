@@ -1,0 +1,854 @@
+
+name: Build Consist Native APK
+
+on:
+  push:
+    branches:
+      - flutter-native-rewrite
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: consist-native-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/flutter-native-rewrite'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Python image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil python3-cairosvg
+
+      - name: Render new app icon previews
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import cairosvg
+
+          for name in ["prism", "halo", "vertex", "orbit"]:
+              source = Path(f"assets/app_icons/{name}.svg")
+              target = Path(f"assets/icon_{name}.png")
+              cairosvg.svg2png(url=str(source), write_to=str(target), output_width=512, output_height=512)
+              print(f"Rendered {target}")
+          PY
+
+      - name: Generate Android project
+        run: |
+          cp -a lib /tmp/consist_lib_backup
+          cp pubspec.yaml /tmp/consist_pubspec_backup.yaml
+          cp -a assets /tmp/consist_assets_backup
+
+          flutter create \
+            --platforms=android \
+            --org com.mahmudjon \
+            --project-name consist .
+
+          # flutter create generates a starter test that does not match this app.
+          rm -f test/widget_test.dart
+          rmdir test 2>/dev/null || true
+          rm -f analysis_options.yaml
+
+          rm -rf lib
+          cp -a /tmp/consist_lib_backup lib
+
+          cp /tmp/consist_pubspec_backup.yaml pubspec.yaml
+
+          rm -rf assets
+          cp -a /tmp/consist_assets_backup assets
+
+      - name: Configure Android notifications
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          manifest = Path(
+              "android/app/src/main/AndroidManifest.xml"
+          )
+
+          ET.register_namespace(
+              "android",
+              "http://schemas.android.com/apk/res/android"
+          )
+
+          android = "{http://schemas.android.com/apk/res/android}"
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+
+          permissions = [
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.RECEIVE_BOOT_COMPLETED",
+              "android.permission.VIBRATE",
+          ]
+
+          existing = {
+              item.get(android + "name")
+              for item in root.findall("uses-permission")
+          }
+
+          for permission in permissions:
+              if permission not in existing:
+                  ET.SubElement(
+                      root,
+                      "uses-permission",
+                      {android + "name": permission}
+                  )
+
+          application = root.find("application")
+
+          if application is None:
+              raise SystemExit("Application element not found")
+
+          receivers = {
+              item.get(android + "name")
+              for item in application.findall("receiver")
+          }
+
+          receiver = (
+              "com.dexterous.flutterlocalnotifications."
+              "ScheduledNotificationReceiver"
+          )
+
+          if receiver not in receivers:
+              ET.SubElement(
+                  application,
+                  "receiver",
+                  {
+                      android + "name": receiver,
+                      android + "exported": "false",
+                  }
+              )
+
+          boot_receiver = (
+              "com.dexterous.flutterlocalnotifications."
+              "ScheduledNotificationBootReceiver"
+          )
+
+          if boot_receiver not in receivers:
+              item = ET.SubElement(
+                  application,
+                  "receiver",
+                  {
+                      android + "name": boot_receiver,
+                      android + "exported": "false",
+                  }
+              )
+
+              intent_filter = ET.SubElement(
+                  item, "intent-filter"
+              )
+
+              for action in [
+                  "android.intent.action.BOOT_COMPLETED",
+                  "android.intent.action.MY_PACKAGE_REPLACED",
+                  "android.intent.action.QUICKBOOT_POWERON",
+                  "com.htc.intent.action.QUICKBOOT_POWERON",
+              ]:
+                  ET.SubElement(
+                      intent_filter,
+                      "action",
+                      {android + "name": action}
+                  )
+
+          tree.write(
+              manifest,
+              encoding="utf-8",
+              xml_declaration=True
+          )
+
+          print("Android notification configuration completed.")
+          PY
+
+          # Create an original Consist chime as an Android raw notification sound.
+          mkdir -p android/app/src/main/res/raw
+          python3 - <<'PY'
+          import math
+          import struct
+          import wave
+          from pathlib import Path
+
+          rate = 44100
+          duration = 1.25
+          notes = [(880, 0.00, 0.28), (1174, 0.30, 0.28), (1568, 0.62, 0.48)]
+          samples = []
+          for i in range(int(rate * duration)):
+              t = i / rate
+              value = 0.0
+              for freq, start, length in notes:
+                  local = t - start
+                  if 0 <= local < length:
+                      fade_in = min(1.0, local / 0.018)
+                      fade_out = min(1.0, (length - local) / 0.08)
+                      envelope = max(0.0, min(fade_in, fade_out))
+                      value += 0.22 * envelope * math.sin(2 * math.pi * freq * local)
+              samples.append(struct.pack("<h", int(max(-1, min(1, value)) * 32767)))
+
+          output = Path("android/app/src/main/res/raw/consist_chime.wav")
+          with wave.open(str(output), "wb") as audio:
+              audio.setnchannels(1)
+              audio.setsampwidth(2)
+              audio.setframerate(rate)
+              audio.writeframes(b"".join(samples))
+          print("Generated original Consist notification chime.")
+          PY
+
+
+      - name: Generate five original notification sounds
+        run: |
+          python3 - <<'PY'
+          import math
+          import struct
+          import wave
+          from pathlib import Path
+
+          rate = 44100
+          output_dir = Path("android/app/src/main/res/raw")
+          output_dir.mkdir(parents=True, exist_ok=True)
+
+          patterns = {
+              "calm": [(523.25, 0.00, 0.28, 0.10), (659.25, 0.30, 0.34, 0.095), (783.99, 0.66, 0.42, 0.085)],
+              "pulse": [(392.00, 0.00, 0.16, 0.12), (523.25, 0.22, 0.16, 0.11), (392.00, 0.44, 0.22, 0.12)],
+              "focus": [(659.25, 0.00, 0.20, 0.11), (987.77, 0.24, 0.42, 0.10)],
+              "orbit": [(523.25, 0.00, 0.18, 0.095), (659.25, 0.19, 0.18, 0.095), (783.99, 0.38, 0.18, 0.095), (1046.50, 0.57, 0.36, 0.085)],
+              "rise": [(440.00, 0.00, 0.20, 0.095), (554.37, 0.21, 0.20, 0.095), (659.25, 0.42, 0.20, 0.095), (880.00, 0.63, 0.36, 0.085)],
+              "drift": [(587.33, 0.00, 0.30, 0.075), (698.46, 0.34, 0.38, 0.075)],
+              "bloom": [(493.88, 0.00, 0.22, 0.085), (659.25, 0.25, 0.24, 0.085), (783.99, 0.52, 0.32, 0.075)],
+              "signal": [(783.99, 0.00, 0.12, 0.10), (0.0, 0.0, 0.0, 0.0), (1046.50, 0.17, 0.18, 0.09)],
+          }
+
+          for name, notes in patterns.items():
+              duration = max(start + length for _, start, length, _ in notes) + 0.08
+              frames = []
+              for index in range(int(rate * duration)):
+                  t = index / rate
+                  value = 0.0
+                  for frequency, start, length, amplitude in notes:
+                      local = t - start
+                      if frequency > 0 and 0 <= local < length:
+                          attack = min(1.0, local / 0.018)
+                          release = min(1.0, (length - local) / 0.075)
+                          envelope = max(0.0, min(attack, release))
+                          fundamental = math.sin(2 * math.pi * frequency * local)
+                          overtone = 0.16 * math.sin(4 * math.pi * frequency * local)
+                          value += amplitude * envelope * (fundamental + overtone)
+                  value = max(-0.85, min(0.85, value))
+                  frames.append(struct.pack("<h", int(value * 32767)))
+
+              target = output_dir / f"consist_sound_{name}.wav"
+              with wave.open(str(target), "wb") as audio:
+                  audio.setnchannels(1)
+                  audio.setsampwidth(2)
+                  audio.setframerate(rate)
+                  audio.writeframes(b"".join(frames))
+              print(f"Generated {target}")
+
+          print("Generated all eight original Consist notification signals.")
+
+          keep_file = output_dir / "keep.xml"
+          keep_file.write_text(
+              '<resources xmlns:tools="http://schemas.android.com/tools" '
+              'tools:keep="@raw/consist_sound_calm,@raw/consist_sound_pulse,'
+              '@raw/consist_sound_focus,@raw/consist_sound_orbit,@raw/consist_sound_rise,'
+              '@raw/consist_sound_drift,@raw/consist_sound_bloom,@raw/consist_sound_signal"/>'
+          )
+          print("Added resource-shrinker keep rules for all eight notification sounds.")
+          PY
+
+      - name: Enable Android Core Library Desugaring
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          app_dir = Path("android/app")
+          gradle_kts = app_dir / "build.gradle.kts"
+          gradle_groovy = app_dir / "build.gradle"
+
+          if gradle_kts.exists():
+              gradle_file = gradle_kts
+              is_kotlin = True
+          elif gradle_groovy.exists():
+              gradle_file = gradle_groovy
+              is_kotlin = False
+          else:
+              raise SystemExit("Android app Gradle file not found")
+
+          content = gradle_file.read_text()
+
+          if (
+              "isCoreLibraryDesugaringEnabled" not in content
+              and "coreLibraryDesugaringEnabled" not in content
+          ):
+              if "compileOptions {" not in content:
+                  raise SystemExit("compileOptions block not found")
+
+              if is_kotlin:
+                  content = re.sub(
+                      r"(compileOptions\s*\{)",
+                      r"\1\n        isCoreLibraryDesugaringEnabled = true",
+                      content,
+                      count=1
+                  )
+              else:
+                  content = re.sub(
+                      r"(compileOptions\s*\{)",
+                      r"\1\n        coreLibraryDesugaringEnabled true",
+                      content,
+                      count=1
+                  )
+
+          if "desugar_jdk_libs" not in content:
+              if is_kotlin:
+                  content += """
+
+          dependencies {
+              coreLibraryDesugaring(
+                  "com.android.tools:desugar_jdk_libs:2.1.4"
+              )
+          }
+          """
+              else:
+                  content += """
+
+          dependencies {
+              coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
+          }
+          """
+
+          gradle_file.write_text(content)
+
+          print("Core Library Desugaring enabled.")
+          PY
+
+      - name: Preserve Gson generic signatures for local notifications
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          app_dir = Path("android/app")
+          proguard = app_dir / "proguard-rules.pro"
+          proguard.write_text("""# flutter_local_notifications stores scheduled notification data with Gson.
+          # R8 must preserve generic signatures used by Gson TypeToken at runtime.
+          -keepattributes Signature
+          -keep,allowobfuscation,allowshrinking class com.google.gson.reflect.TypeToken
+          -keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
+          """)
+
+          gradle_kts = app_dir / "build.gradle.kts"
+          gradle_groovy = app_dir / "build.gradle"
+          if gradle_kts.exists():
+              gradle_file = gradle_kts
+              is_kotlin = True
+          elif gradle_groovy.exists():
+              gradle_file = gradle_groovy
+              is_kotlin = False
+          else:
+              raise SystemExit("Android app Gradle file not found")
+
+          content = gradle_file.read_text()
+          release = re.search(
+              r"(?ms)(buildTypes\s*\{.*?release\s*\{)(.*?)(^\s*\})",
+              content
+          )
+          if not release:
+              raise SystemExit("Could not find Android release buildType block")
+
+          body = release.group(2)
+          if "proguard-rules.pro" not in body:
+              if is_kotlin:
+                  rule = '\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")'
+              else:
+                  rule = "\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"
+              body += rule
+              content = content[:release.start(2)] + body + content[release.end(2):]
+              gradle_file.write_text(content)
+
+          print("Gson TypeToken signatures are preserved for release builds.")
+          PY
+
+      - name: Set Android compile SDK to 36
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          app_dir = Path("android/app")
+          gradle_kts = app_dir / "build.gradle.kts"
+          gradle_groovy = app_dir / "build.gradle"
+
+          if gradle_kts.exists():
+              gradle_file = gradle_kts
+              content = gradle_file.read_text()
+
+              updated, count = re.subn(
+                  r"(?m)^(\s*compileSdk\s*=\s*)flutter\.compileSdkVersion\s*$",
+                  r"\g<1>36",
+                  content,
+                  count=1
+              )
+
+          elif gradle_groovy.exists():
+              gradle_file = gradle_groovy
+              content = gradle_file.read_text()
+
+              updated, count = re.subn(
+                  r"(?m)^(\s*compileSdkVersion\s+)flutter\.compileSdkVersion\s*$",
+                  r"\g<1>36",
+                  content,
+                  count=1
+              )
+
+              if count == 0:
+                  updated, count = re.subn(
+                      r"(?m)^(\s*compileSdk\s+)flutter\.compileSdkVersion\s*$",
+                      r"\g<1>36",
+                      content,
+                      count=1
+                  )
+
+          else:
+              raise SystemExit("Android app Gradle file not found")
+
+          if count != 1:
+              raise SystemExit(
+                  "Could not safely find compileSdk setting"
+              )
+
+          gradle_file.write_text(updated)
+          print("Android compileSdk set to 36.")
+          PY
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Set plugin Android compile SDK to 36
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          roots = [
+              Path("android"),
+              Path.home() / ".pub-cache" / "hosted" / "pub.dev",
+          ]
+
+          patterns = [
+              r"(?m)^(\s*compileSdkVersion\s*=?\s*)(?:\d+|flutter\.compileSdkVersion)\s*$",
+              r"(?m)^(\s*compileSdk\s*=\s*)(?:\d+|flutter\.compileSdkVersion)\s*$",
+              r"(?m)^(\s*compileSdk\s+)(?:\d+|flutter\.compileSdkVersion)\s*$",
+          ]
+
+          changed = []
+
+          for root in roots:
+              if not root.exists():
+                  continue
+
+              for gradle_file in root.rglob("build.gradle*"):
+                  content = gradle_file.read_text(errors="ignore")
+                  updated = content
+
+                  for pattern in patterns:
+                      updated = re.sub(
+                          pattern,
+                          lambda match: match.group(1) + "36",
+                          updated
+                      )
+
+                  if updated != content:
+                      gradle_file.write_text(updated)
+                      changed.append(str(gradle_file))
+
+          print("Plugin compileSdk configuration checked.")
+
+          for path in changed:
+              print("Updated:", path)
+          PY
+
+      - name: Generate app icons
+        run: dart run flutter_launcher_icons
+
+      - name: Configure app icon switching
+        run: |
+          python3 - <<'PY'
+          import shutil
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          from PIL import Image
+
+          android = "{http://schemas.android.com/apk/res/android}"
+
+          source = Path("android-template/MainActivity.kt")
+          target = Path(
+              "android/app/src/main/kotlin/com/mahmudjon/consist/MainActivity.kt"
+          )
+
+          if not source.exists():
+              raise SystemExit("MainActivity.kt template not found")
+
+          target.parent.mkdir(parents=True, exist_ok=True)
+          shutil.copy2(source, target)
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          ET.register_namespace("android", android[1:-1])
+
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+          application = root.find("application")
+
+          if application is None:
+              raise SystemExit("Application element not found")
+
+          main_activity = None
+
+          for activity in application.findall("activity"):
+              if activity.get(android + "name") == ".MainActivity":
+                  main_activity = activity
+                  break
+
+          if main_activity is None:
+              raise SystemExit("MainActivity not found")
+
+          for intent_filter in list(main_activity.findall("intent-filter")):
+              actions = [
+                  item.get(android + "name")
+                  for item in intent_filter.findall("action")
+              ]
+              categories = [
+                  item.get(android + "name")
+                  for item in intent_filter.findall("category")
+              ]
+
+              if (
+                  "android.intent.action.MAIN" in actions
+                  and "android.intent.category.LAUNCHER" in categories
+              ):
+                  main_activity.remove(intent_filter)
+
+          png_icons = {
+              "Default": ("ic_consist_default", "assets/icon.jpg"),
+              "Aura": ("ic_consist_aura", "assets/icon_aura.png"),
+              "Cube": ("ic_consist_cube", "assets/icon_cube.png"),
+              "Lunar": ("ic_consist_lunar", "assets/icon_lunar.png"),
+              "Prism": ("ic_consist_prism", "assets/app_icons/prism.svg"),
+              "Halo": ("ic_consist_halo", "assets/app_icons/halo.svg"),
+              "Vertex": ("ic_consist_vertex", "assets/app_icons/vertex.svg"),
+              "Orbit": ("ic_consist_orbit", "assets/app_icons/orbit.svg"),
+              "Nova": ("ic_consist_nova", "assets/icon_nova.png"),
+              "Eclipse": ("ic_consist_eclipse", "assets/icon_eclipse.png"),
+              "Flow": ("ic_consist_flow", "assets/icon_flow.png"),
+          }
+
+          drawable_nodpi = Path(
+              "android/app/src/main/res/drawable-nodpi"
+          )
+          drawable_nodpi.mkdir(parents=True, exist_ok=True)
+
+          all_icons = {}
+
+          for name, (resource, asset_path) in png_icons.items():
+              source_image = Path(asset_path)
+
+              if not source_image.exists():
+                  raise SystemExit(
+                      f"Icon asset not found: {asset_path}"
+                  )
+
+              output_image = (
+                  drawable_nodpi / f"{resource}.png"
+              )
+
+              try:
+                  if source_image.suffix.lower() == ".svg":
+                      import cairosvg
+                      cairosvg.svg2png(
+                          url=str(source_image),
+                          write_to=str(output_image),
+                          output_width=512,
+                          output_height=512
+                      )
+                  else:
+                      with Image.open(source_image) as image:
+                          image.load()
+                          converted = image.convert("RGBA")
+                          converted.thumbnail((512, 512), Image.Resampling.LANCZOS)
+                          square = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+                          x = (512 - converted.width) // 2
+                          y = (512 - converted.height) // 2
+                          square.alpha_composite(converted, (x, y))
+                          square.save(output_image, format="PNG", optimize=True)
+
+                  with Image.open(output_image) as check:
+                      check.verify()
+
+                  if output_image.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
+                      raise ValueError("Invalid PNG signature")
+
+              except Exception as error:
+                  raise SystemExit(
+                      f"Failed to convert {name}: {error}"
+                  )
+
+              print(f"Converted {name}: {output_image}")
+              all_icons[name] = resource
+
+          if len(all_icons) != 11:
+              raise SystemExit(
+                  f"Expected 11 icon choices, found {len(all_icons)}"
+              )
+
+          launcher_aliases = all_icons
+
+          for name, resource in launcher_aliases.items():
+              alias = ET.SubElement(
+                  application,
+                  "activity-alias",
+                  {
+                      android + "name": (
+                          f"com.mahmudjon.consist.MainActivity{name}"
+                      ),
+                      android + "targetActivity": (
+                          "com.mahmudjon.consist.MainActivity"
+                      ),
+                      android + "enabled": (
+                          "true" if name == "Default" else "false"
+                      ),
+                      android + "exported": "true",
+                      android + "icon": f"@drawable/{resource}",
+                      android + "label": "Consist",
+                  },
+              )
+
+              intent_filter = ET.SubElement(
+                  alias, "intent-filter"
+              )
+
+              ET.SubElement(
+                  intent_filter,
+                  "action",
+                  {
+                      android + "name": (
+                          "android.intent.action.MAIN"
+                      )
+                  },
+              )
+
+              ET.SubElement(
+                  intent_filter,
+                  "category",
+                  {
+                      android + "name": (
+                          "android.intent.category.LAUNCHER"
+                      )
+                  },
+              )
+
+          tree.write(
+              manifest,
+              encoding="utf-8",
+              xml_declaration=True
+          )
+
+          print("Eleven launcher icon choices configured.")
+          PY
+
+      - name: Validate icon configuration
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          manifest = Path(
+              "android/app/src/main/AndroidManifest.xml"
+          )
+
+          android = "{http://schemas.android.com/apk/res/android}"
+          root = ET.parse(manifest).getroot()
+          application = root.find("application")
+
+          if application is None:
+              raise SystemExit("Application missing")
+
+          aliases = application.findall("activity-alias")
+
+          expected = [
+              "Default", "Aura", "Cube", "Lunar", "Nova", "Eclipse", "Flow", "Prism", "Halo", "Vertex", "Orbit"
+          ]
+          selectable = expected
+
+          found = {
+              item.get(android + "name", "").split("MainActivity")[-1]
+              for item in aliases
+          }
+
+          missing = set(expected) - found
+
+          if missing:
+              raise SystemExit(
+                  f"Missing Android aliases: {sorted(missing)}"
+              )
+
+          icon_refs = []
+          for alias in aliases:
+              icon = alias.get(android + "icon", "")
+              if not icon:
+                  raise SystemExit("Alias without an icon found")
+              icon_refs.append(icon)
+
+          if len(aliases) != len(expected):
+              raise SystemExit(
+                  f"Expected {len(expected)} aliases, found {len(aliases)}"
+              )
+
+          if len(set(icon_refs)) != len(selectable):
+              raise SystemExit(
+                  "Expected eleven distinct icon resources, found: "
+                  + ", ".join(sorted(set(icon_refs)))
+              )
+
+          print("Verified eleven launcher icon choices and image resources.")
+          PY
+
+
+      - name: Run Flutter tests
+        run: flutter test
+
+      - name: Analyze Flutter code
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Verify launcher aliases inside final APK
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -f "$APK"
+          test -n "$AAPT"
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > /tmp/consist-apk-manifest.txt
+          "$AAPT" dump resources "$APK" > /tmp/consist-apk-resources.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          manifest = Path("/tmp/consist-apk-manifest.txt").read_text()
+          resources = Path("/tmp/consist-apk-resources.txt").read_text()
+
+          sound_names = [
+              "calm", "pulse", "focus", "orbit",
+              "rise", "drift", "bloom", "signal",
+          ]
+          missing_sounds = [
+              f"consist_sound_{name}"
+              for name in sound_names
+              if f"consist_sound_{name}" not in resources
+          ]
+          if missing_sounds:
+              raise SystemExit(
+                  "APK is missing notification sound resources: "
+                  + ", ".join(missing_sounds)
+              )
+          print(f"PASS: all {len(sound_names)} notification sounds are packaged.")
+
+          icon_names = [
+              "Default", "Aura", "Cube", "Lunar", "Nova",
+              "Eclipse", "Flow", "Prism", "Halo", "Vertex", "Orbit",
+          ]
+          expected = {
+              "com.mahmudjon.consist.MainActivity" + name
+              for name in icon_names
+          }
+          aliases = {}
+          current = None
+
+          for line in manifest.splitlines():
+              if re.match(r"\s*E: activity-alias\b", line):
+                  if current and current.get("name"):
+                      aliases[current["name"]] = current.get("icon")
+                  current = {}
+                  continue
+
+              if current is None:
+                  continue
+
+              name_match = re.search(
+                  r'android:name[^\n]*?"(com\.mahmudjon\.consist\.MainActivity[^"]+)',
+                  line,
+              )
+              if name_match:
+                  current["name"] = name_match.group(1)
+
+              if "android:icon" in line:
+                  icon_match = re.search(r"=@(0x[0-9a-fA-F]+)", line)
+                  if icon_match:
+                      current["icon"] = icon_match.group(1)
+
+          if current and current.get("name"):
+              aliases[current["name"]] = current.get("icon")
+
+          missing_aliases = expected - set(aliases)
+          if missing_aliases:
+              raise SystemExit(
+                  "APK is missing launcher aliases: "
+                  + ", ".join(sorted(missing_aliases))
+              )
+
+          unexpected_aliases = set(aliases) - expected
+          if unexpected_aliases:
+              raise SystemExit(
+                  "APK contains unexpected launcher aliases: "
+                  + ", ".join(sorted(unexpected_aliases))
+              )
+
+          missing_icons = [
+              f"ic_consist_{name.lower()}"
+              for name in icon_names
+              if f"ic_consist_{name.lower()}" not in resources
+          ]
+          if missing_icons:
+              raise SystemExit(
+                  "APK is missing custom icon resources: "
+                  + ", ".join(missing_icons)
+              )
+
+          icon_ids = [aliases[name] for name in sorted(expected)]
+          if None in icon_ids or len(set(icon_ids)) != len(icon_names):
+              raise SystemExit(
+                  "Launcher aliases do not map to eleven distinct icon resources: "
+                  + repr(aliases)
+              )
+
+          print(f"PASS: all {len(icon_names)} launcher aliases and distinct icon resources are packaged.")
+          print("PASS: removed Helix alias is absent.")
+          PY
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: consist-native-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
