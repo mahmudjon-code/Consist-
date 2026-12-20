@@ -54,7 +54,6 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
   bool _finished = false;
   bool _alarmPlaying = false;
   bool _isStopwatch = false;
-  int _overtimeSeconds = 0;
 
   @override
   void initState() {
@@ -221,7 +220,6 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
     setState(() {
       _isStopwatch = stopwatch;
       _remaining = _duration;
-      _overtimeSeconds = 0;
     });
   }
 
@@ -280,7 +278,6 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
     setState(() {
       _remaining = _duration;
       _elapsed = 0;
-      _overtimeSeconds = 0;
       _saved = true;
       _finished = false;
     });
@@ -294,7 +291,6 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
       _duration = _workDuration;
       _remaining = _duration;
       _finished = false;
-      _overtimeSeconds = 0;
       _saved = false;
     });
   }
