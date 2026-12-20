@@ -695,7 +695,7 @@ jobs:
           if not any(x.get(ns + "name") == name for x in app.findall("receiver")):
               receiver = ET.SubElement(app, "receiver", {
                   ns + "name": name,
-                  ns + "exported": "false",
+                  ns + "exported": "true",
                   ns + "label": "Consist",
               })
               filt = ET.SubElement(receiver, "intent-filter")

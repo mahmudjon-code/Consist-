@@ -5,7 +5,6 @@ import android.content.ContentValues
 import android.content.Intent
 import android.app.Notification
 import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
