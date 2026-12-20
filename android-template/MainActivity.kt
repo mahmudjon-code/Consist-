@@ -476,10 +476,15 @@ class MainActivity : FlutterActivity() {
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            val title = if (english) "Consist · Focus" else "Consist · Фокусировка"
-            val detail = if (taskTitle.isBlank()) {
-                if (english) "Focus session in progress" else "Фокусировка выполняется"
-            } else taskTitle
+            val title = if (english) "FOCUS SESSION  ·  CONSIST" else "ФОКУС-СЕССИЯ  ·  CONSIST"
+            val task = taskTitle.ifBlank {
+                if (english) "Your focus session is in progress" else "Фокус-сессия выполняется"
+            }
+            val supportingText = if (english) {
+                "Stay with one task. Your countdown is running."
+            } else {
+                "Сохраняй концентрацию. Обратный отсчёт уже идёт."
+            }
             val builder = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                 Notification.Builder(this, focusNotificationChannelId)
             } else {
@@ -489,7 +494,13 @@ class MainActivity : FlutterActivity() {
             builder
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                 .setContentTitle(title)
-                .setContentText(detail)
+                .setContentText(task)
+                .setSubText(if (english) "DEEP WORK" else "ГЛУБОКАЯ РАБОТА")
+                .setStyle(
+                    Notification.BigTextStyle()
+                        .setBigContentTitle(title)
+                        .bigText("$task\n\n$supportingText")
+                )
                 .setContentIntent(pending)
                 .setCategory(Notification.CATEGORY_STOPWATCH)
                 .setPriority(Notification.PRIORITY_LOW)

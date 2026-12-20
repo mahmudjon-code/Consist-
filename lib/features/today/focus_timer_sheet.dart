@@ -331,163 +331,305 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
+    final ringSize = (MediaQuery.sizeOf(context).width - 76)
+        .clamp(220.0, 280.0)
+        .toDouble();
+    final phaseLabel = _isBreak
+        ? tr(context, 'ВРЕМЯ ВОССТАНОВЛЕНИЯ', 'RECOVERY TIME')
+        : _isStopwatch
+            ? tr(context, 'СВОБОДНЫЙ РЕЖИМ', 'OPEN-ENDED SESSION')
+            : tr(context, 'ГЛУБОКАЯ РАБОТА', 'DEEP WORK');
+    final statusLabel = _isBreak
+        ? (_finished
+            ? tr(context, 'Перерыв завершён', 'Break completed')
+            : _running
+                ? tr(context, 'Отдыхай и восстановись', 'Take a moment to recharge')
+                : tr(context, 'Перерыв на паузе', 'Break paused'))
+        : (_finished
+            ? tr(context, 'Отличная работа. Сессия завершена.', 'Well done. Session completed.')
+            : _running
+                ? tr(context, 'Оставайся в потоке', 'Stay in the flow')
+                : _elapsed > 0
+                    ? tr(context, 'Сессия приостановлена', 'Session paused')
+                    : tr(context, 'Всё готово. Начни, когда будешь готов.', 'Everything is ready. Start when you are.'));
 
-    return WillPopScope(
-      onWillPop: () async {
-        _pause();
-        await _save();
-        return true;
-      },
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
-        decoration: const BoxDecoration(
-          color: _background,
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(26),
-          ),
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF111827), Color(0xFF17152A), Color(0xFF20172D)],
         ),
-        child: SafeArea(
-          top: false,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 42,
+                width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: _muted.withOpacity(0.4),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              const SizedBox(height: 22),
-              Text(
-                _isBreak ? tr(context, 'Перерыв', 'Break') : tr(context, 'Фокусировка', 'Focus'),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 7),
-              Text(
-                widget.taskTitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: _muted,
-                  fontSize: 14,
+                  color: Colors.white.withOpacity(0.22),
+                  borderRadius: BorderRadius.circular(20),
                 ),
               ),
               const SizedBox(height: 18),
-              SegmentedButton<bool>(
-                segments: [
-                  ButtonSegment(
-                    value: false,
-                    label: Text(tr(context, 'По времени', 'Countdown')),
-                    icon: const Icon(Icons.timer_outlined),
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: accent.withOpacity(0.16),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(Icons.bolt_rounded, color: accent, size: 23),
                   ),
-                  ButtonSegment(
-                    value: true,
-                    label: Text(tr(context, 'Без лимита', 'Open timer')),
-                    icon: const Icon(Icons.av_timer_rounded),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr(context, 'ФОКУС-СЕССИЯ', 'FOCUS SESSION'),
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: 11,
+                            letterSpacing: 1.7,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          _isBreak
+                              ? tr(context, 'Время перезагрузки', 'Time to recharge')
+                              : tr(context, 'Работай с намерением', 'Work with intention'),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: tr(context, 'Закрыть', 'Close'),
+                    onPressed: _close,
+                    icon: const Icon(Icons.close_rounded, color: Colors.white70),
                   ),
                 ],
-                selected: {_isStopwatch},
-                onSelectionChanged: (selection) => _selectMode(selection.first),
               ),
               const SizedBox(height: 18),
               Container(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
-                  color: _surface,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: accent.withOpacity(0.18)),
+                  color: Colors.white.withOpacity(0.055),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: Colors.white.withOpacity(0.08)),
                 ),
-                child: SizedBox(
-                width: 204,
-                height: 204,
+                child: Row(
+                  children: [
+                    Icon(Icons.track_changes_rounded, color: accent, size: 21),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr(context, 'ТЕКУЩАЯ ЗАДАЧА', 'CURRENT TASK'),
+                            style: const TextStyle(
+                              color: Color(0xFF9998AA),
+                              fontSize: 10,
+                              letterSpacing: 1.3,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.taskTitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              height: 1.3,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.18),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.white.withOpacity(0.07)),
+                ),
+                child: SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: false,
+                      label: Text(tr(context, 'Обратный отсчёт', 'Countdown')),
+                      icon: const Icon(Icons.hourglass_bottom_rounded, size: 17),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      label: Text(tr(context, 'Секундомер', 'Stopwatch')),
+                      icon: const Icon(Icons.av_timer_rounded, size: 17),
+                    ),
+                  ],
+                  selected: {_isStopwatch},
+                  onSelectionChanged: (selection) => _selectMode(selection.first),
+                  style: ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    textStyle: const WidgetStatePropertyAll(
+                      TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 26),
+              Text(
+                phaseLabel,
+                style: TextStyle(
+                  color: accent.withOpacity(0.95),
+                  fontSize: 10,
+                  letterSpacing: 2.2,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 15),
+              SizedBox(
+                width: ringSize,
+                height: ringSize,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
                     SizedBox.expand(
                       child: CircularProgressIndicator(
                         value: _isStopwatch ? null : _progress,
-                        strokeWidth: 9,
+                        strokeWidth: 8,
                         strokeCap: StrokeCap.round,
-                        backgroundColor: _surface,
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(accent),
+                        backgroundColor: Colors.white.withOpacity(0.075),
+                        valueColor: AlwaysStoppedAnimation<Color>(accent),
                       ),
                     ),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
+                    Container(
+                      width: ringSize - 34,
+                      height: ringSize - 34,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const RadialGradient(
+                          colors: [Color(0xFF28243B), Color(0xFF171827)],
+                        ),
+                        border: Border.all(color: Colors.white.withOpacity(0.055)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: accent.withOpacity(0.10),
+                            blurRadius: 34,
+                            spreadRadius: 2,
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            _isBreak ? Icons.self_improvement_rounded : Icons.bolt_rounded,
+                            color: accent,
+                            size: 25,
+                          ),
+                          const SizedBox(height: 10),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 180),
+                            child: Text(
+                              _time,
+                              key: ValueKey(_time),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 52,
+                                height: 1,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -1.8,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(
+                              statusLabel,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              style: const TextStyle(
+                                color: Color(0xFFAAA9BA),
+                                fontSize: 11,
+                                height: 1.3,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+              if (!_isBreak && !_isStopwatch)
+                Column(
+                  children: [
+                    Text(
+                      tr(context, 'ДЛИТЕЛЬНОСТЬ СЕССИИ', 'SESSION LENGTH'),
+                      style: const TextStyle(
+                        color: Color(0xFF9998AA),
+                        fontSize: 10,
+                        letterSpacing: 1.4,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
                       children: [
-                        Text(
-                          _time,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 36,
-                            fontWeight: FontWeight.w700,
-                            fontFeatures: [
-                              FontFeature.tabularFigures(),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          _isBreak
-                              ? (_finished
-                                  ? tr(context, 'Перерыв завершён', 'Break finished')
-                                  : _running
-                                      ? tr(context, 'Время отдыха', 'Break time')
-                                      : tr(context, 'Перерыв на паузе', 'Break paused'))
-                              : (_finished
-                                  ? tr(context, 'Фокусировка завершена', 'Focus session completed')
-                                  : _running
-                                      ? tr(context, 'Идёт фокусировка', 'Focus session in progress')
-                                      : _elapsed > 0
-                                          ? tr(context, 'Пауза', 'Paused')
-                                          : tr(context, 'Готов к работе', 'Ready to work')),
-                          style: const TextStyle(
-                            color: _muted,
-                            fontSize: 13,
-                          ),
-                        ),
+                        _durationButton(15),
+                        const SizedBox(width: 9),
+                        _durationButton(25),
+                        const SizedBox(width: 9),
+                        _durationButton(50),
                       ],
                     ),
                   ],
                 ),
-                ),
-              ),
-              const SizedBox(height: 26),
-              if (!_isBreak && !_isStopwatch)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _durationButton(15),
-                    const SizedBox(width: 10),
-                    _durationButton(25),
-                    const SizedBox(width: 10),
-                    _durationButton(50),
-                  ],
-                ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               if (!_isBreak && !_finished && _elapsed > 0) ...[
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
                     onPressed: _isStopwatch ? _finishStopwatch : _finishCountdown,
-                    icon: const Icon(Icons.check_circle_outline_rounded),
+                    icon: const Icon(Icons.check_circle_rounded),
                     label: Text(tr(context, 'Завершить и отметить задачу', 'Finish and complete task')),
                     style: FilledButton.styleFrom(
-                      backgroundColor: accent,
-                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      backgroundColor: const Color(0xFF237C68),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 11),
               ],
               Row(
                 children: [
@@ -496,19 +638,19 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
                       onPressed: _isBreak
                           ? (_remaining == _breakDuration ? null : _reset)
                           : (_elapsed == 0 && !_running ? null : _reset),
-                      icon: const Icon(Icons.refresh),
-                      label: Text(tr(context, 'Сбросить', 'Reset')),
+                      icon: const Icon(Icons.restart_alt_rounded),
+                      label: Text(tr(context, 'Сброс', 'Reset')),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: _surface),
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 15,
-                        ),
+                        foregroundColor: Colors.white70,
+                        side: BorderSide(color: Colors.white.withOpacity(0.16)),
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
+                    flex: 2,
                     child: FilledButton.icon(
                       onPressed: _isStopwatch
                           ? (_running ? _pause : (_finished ? _close : _start))
@@ -519,10 +661,10 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
                                   : _start,
                       icon: Icon(
                         _finished
-                            ? (_isBreak ? Icons.work_outline : Icons.coffee)
+                            ? (_isBreak ? Icons.work_outline_rounded : Icons.coffee_rounded)
                             : _running
-                                ? Icons.pause
-                                : Icons.play_arrow,
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
                       ),
                       label: Text(
                         _isStopwatch
@@ -530,27 +672,25 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
                                 ? tr(context, 'Закрыть', 'Close')
                                 : _running
                                     ? tr(context, 'Пауза', 'Pause')
-                                    : tr(context, 'Продолжить', 'Resume'))
+                                    : tr(context, 'Начать', 'Start'))
                             : _finished
                                 ? (_isBreak ? tr(context, 'К фокусу', 'Back to focus') : tr(context, 'Начать перерыв', 'Start break'))
                                 : _running
                                     ? tr(context, 'Пауза', 'Pause')
-                                    : tr(context, 'Начать', 'Start'),
+                                    : tr(context, 'Начать фокус', 'Start focus'),
                       ),
                       style: FilledButton.styleFrom(
                         backgroundColor: accent,
-                        foregroundColor:
-                            Theme.of(context).colorScheme.onPrimary,
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 15,
-                        ),
+                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
               if (_alarmPlaying) ...[
+                const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
@@ -558,19 +698,19 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
                     icon: const Icon(Icons.volume_off_rounded),
                     label: Text(tr(context, 'Остановить сигнал', 'Stop alarm')),
                     style: FilledButton.styleFrom(
-                      backgroundColor: Colors.red.shade700,
+                      backgroundColor: const Color(0xFFB44351),
                       foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                     ),
                   ),
                 ),
-                const SizedBox(height: 6),
               ],
-              TextButton(
-                onPressed: _close,
-                child: Text(
-                  tr(context, 'Закрыть', 'Close'),
-                  style: TextStyle(color: _muted),
-                ),
+              const SizedBox(height: 8),
+              Text(
+                tr(context, 'Один фокус. Одна задача. Шаг за шагом.', 'One focus. One task. One step at a time.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFF77778B), fontSize: 11),
               ),
             ],
           ),
