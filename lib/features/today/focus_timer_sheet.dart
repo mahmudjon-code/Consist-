@@ -1,4 +1,3 @@
-import 'dart:ui' show FontFeature;
 import '../../core/strings.dart';
 import 'dart:async';
 
@@ -33,9 +32,7 @@ class FocusTimerSheet extends StatefulWidget {
 
 class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingObserver {
   static const MethodChannel _alarmChannel = MethodChannel('com.mahmudjon.consist/app_icon');
-  static const _background = Color(0xFF17151D);
   static const _surface = Color(0xFF211E2B);
-  static const _muted = Color(0xFF8E8A9C);
 
   Timer? _timer;
   DateTime? _startedAt;
