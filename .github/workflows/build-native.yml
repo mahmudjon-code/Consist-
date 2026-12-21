@@ -611,9 +611,9 @@ jobs:
               print(f"Converted {name}: {output_image}")
               all_icons[name] = resource
 
-          if len(all_icons) != 8:
+          if len(all_icons) != 7:
               raise SystemExit(
-                  f"Expected 8 icon choices, found {len(all_icons)}"
+                  f"Expected 7 icon choices, found {len(all_icons)}"
               )
 
           launcher_aliases = all_icons
@@ -789,11 +789,11 @@ jobs:
 
           if len(set(icon_refs)) != len(selectable):
               raise SystemExit(
-                  "Expected eight distinct icon resources, found: "
+                  "Expected seven distinct icon resources, found: "
                   + ", ".join(sorted(set(icon_refs)))
               )
 
-          print("Verified eight launcher icon choices and image resources.")
+          print("Verified seven launcher icon choices and image resources.")
           PY
 
 
@@ -902,7 +902,7 @@ jobs:
           icon_ids = [aliases[name] for name in sorted(expected)]
           if None in icon_ids or len(set(icon_ids)) != len(icon_names):
               raise SystemExit(
-                  "Launcher aliases do not map to eight distinct icon resources: "
+                  "Launcher aliases do not map to seven distinct icon resources: "
                   + repr(aliases)
               )
 
