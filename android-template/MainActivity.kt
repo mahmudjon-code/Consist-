@@ -161,6 +161,51 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
 
+                "startFocusStopwatch" -> {
+                    val elapsed = (call.argument<Int>("elapsed") ?: 0).coerceAtLeast(0)
+                    val taskTitle = call.argument<String>("taskTitle") ?: ""
+                    val english = call.argument<Boolean>("english") ?: false
+                    val serviceIntent = Intent(this, FocusTimerService::class.java).apply {
+                        action = FocusTimerService.ACTION_START_STOPWATCH
+                        putExtra(FocusTimerService.EXTRA_ELAPSED, elapsed)
+                        putExtra(FocusTimerService.EXTRA_TASK_TITLE, taskTitle)
+                        putExtra(FocusTimerService.EXTRA_ENGLISH, english)
+                    }
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                        startForegroundService(serviceIntent)
+                    } else {
+                        startService(serviceIntent)
+                    }
+                    result.success(true)
+                }
+
+                "getFocusTimerState" -> {
+                    val prefs = getSharedPreferences("consist_focus_timer", MODE_PRIVATE)
+                    val mode = prefs.getString("mode", "") ?: ""
+                    val endAt = prefs.getLong("end_at", 0L)
+                    val startedAt = prefs.getLong("started_at", 0L)
+                    val active = when (mode) {
+                        "countdown" -> endAt > System.currentTimeMillis()
+                        "stopwatch" -> startedAt > 0L
+                        else -> false
+                    }
+                    val elapsed = if (mode == "stopwatch" && active) {
+                        (prefs.getInt("elapsed", 0) +
+                            ((System.currentTimeMillis() - startedAt) / 1000L).toInt()).coerceAtLeast(0)
+                    } else 0
+                    val remaining = if (mode == "countdown" && active) {
+                        ((endAt - System.currentTimeMillis() + 999L) / 1000L).toInt().coerceAtLeast(0)
+                    } else 0
+                    result.success(mapOf(
+                        "active" to active,
+                        "mode" to mode,
+                        "remaining" to remaining,
+                        "elapsed" to elapsed,
+                        "taskTitle" to prefs.getString("task_title", "") ,
+                        "english" to prefs.getBoolean("english", false)
+                    ))
+                }
+
                 "stopFocusCountdown" -> {
                     stopService(Intent(this, FocusTimerService::class.java))
                     result.success(true)

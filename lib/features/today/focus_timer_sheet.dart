@@ -65,6 +65,38 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
 
     _duration = _workDuration;
     _remaining = _duration;
+    unawaited(_restoreNativeTimer());
+  }
+
+  Future<void> _restoreNativeTimer() async {
+    try {
+      final state = await _alarmChannel.invokeMapMethod<String, dynamic>('getFocusTimerState');
+      if (!mounted || state == null || state['active'] != true) return;
+      final mode = state['mode'] as String? ?? '';
+      final now = DateTime.now();
+      setState(() {
+        _isStopwatch = mode == 'stopwatch';
+        _isBreak = false;
+        _running = true;
+        _finished = false;
+        if (_isStopwatch) {
+          _elapsed = (state['elapsed'] as num?)?.toInt() ?? 0;
+          _elapsedAtStart = _elapsed;
+          _startedAt = now;
+        } else {
+          _remaining = (state['remaining'] as num?)?.toInt() ?? _duration;
+          _duration = _workDuration;
+          _elapsed = (_duration - _remaining).clamp(0, _duration);
+          _elapsedAtStart = _elapsed;
+          _startedAt = now;
+          _deadline = now.add(Duration(seconds: _remaining));
+        }
+      });
+      _timer?.cancel();
+      _timer = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
+    } on PlatformException {
+      // Keep the default idle timer if native state is unavailable.
+    }
   }
 
   String _formatTime(int totalSeconds) {
@@ -99,13 +131,20 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
       _deadline = _isStopwatch ? null : now.add(Duration(seconds: _remaining));
     });
 
-    if (!_isStopwatch) {
-      unawaited(_alarmChannel.invokeMethod<void>('startFocusCountdown', {
-        'seconds': _remaining,
-        'taskTitle': widget.taskTitle,
-        'english': widget.english,
-      }));
-    }
+    unawaited(_alarmChannel.invokeMethod<void>(
+      _isStopwatch ? 'startFocusStopwatch' : 'startFocusCountdown',
+      _isStopwatch
+          ? {
+              'elapsed': _elapsed,
+              'taskTitle': widget.taskTitle,
+              'english': widget.english,
+            }
+          : {
+              'seconds': _remaining,
+              'taskTitle': widget.taskTitle,
+              'english': widget.english,
+            },
+    ));
 
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
@@ -119,7 +158,14 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
       final startedAt = _startedAt;
       if (startedAt == null) return;
       final elapsed = _elapsedAtStart + now.difference(startedAt).inSeconds;
-      if (elapsed != _elapsed) setState(() => _elapsed = elapsed);
+      if (elapsed != _elapsed) {
+        setState(() => _elapsed = elapsed);
+        unawaited(_alarmChannel.invokeMethod<void>('startFocusStopwatch', {
+          'elapsed': elapsed,
+          'taskTitle': widget.taskTitle,
+          'english': widget.english,
+        }));
+      }
       return;
     }
 

@@ -17,7 +17,9 @@ class FocusTimerService : Service() {
     companion object {
         const val ACTION_START = "com.mahmudjon.consist.focus.START"
         const val ACTION_STOP = "com.mahmudjon.consist.focus.STOP"
+        const val ACTION_START_STOPWATCH = "com.mahmudjon.consist.focus.START_STOPWATCH"
         const val EXTRA_SECONDS = "seconds"
+        const val EXTRA_ELAPSED = "elapsed"
         const val EXTRA_TASK_TITLE = "taskTitle"
         const val EXTRA_ENGLISH = "english"
 
@@ -25,6 +27,9 @@ class FocusTimerService : Service() {
         private const val NOTIFICATION_ID = 9404
         private const val PREFS = "consist_focus_timer"
         private const val KEY_END_AT = "end_at"
+        private const val KEY_MODE = "mode"
+        private const val KEY_ELAPSED = "elapsed"
+        private const val KEY_STARTED_AT = "started_at"
         private const val KEY_TASK = "task_title"
         private const val KEY_ENGLISH = "english"
     }
@@ -44,6 +49,22 @@ class FocusTimerService : Service() {
                 stopTimer()
                 return START_NOT_STICKY
             }
+            ACTION_START_STOPWATCH -> {
+                val elapsed = intent.getIntExtra(EXTRA_ELAPSED, 0).coerceAtLeast(0)
+                val startedAt = System.currentTimeMillis() - elapsed * 1000L
+                val task = intent.getStringExtra(EXTRA_TASK_TITLE).orEmpty()
+                val english = intent.getBooleanExtra(EXTRA_ENGLISH, false)
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString(KEY_MODE, "stopwatch")
+                    .putInt(KEY_ELAPSED, elapsed)
+                    .putLong(KEY_STARTED_AT, startedAt)
+                    .putString(KEY_TASK, task)
+                    .putBoolean(KEY_ENGLISH, english)
+                    .remove(KEY_END_AT)
+                    .apply()
+                finished = false
+                showStopwatchNotification(startedAt, task, english)
+            }
             ACTION_START -> {
                 val seconds = intent.getIntExtra(EXTRA_SECONDS, 0).coerceAtLeast(0)
                 val task = intent.getStringExtra(EXTRA_TASK_TITLE).orEmpty()
@@ -55,6 +76,7 @@ class FocusTimerService : Service() {
                 val endAt = System.currentTimeMillis() + seconds * 1000L
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putLong(KEY_END_AT, endAt)
+                    .putString(KEY_MODE, "countdown")
                     .putString(KEY_TASK, task)
                     .putBoolean(KEY_ENGLISH, english)
                     .apply()
@@ -64,17 +86,25 @@ class FocusTimerService : Service() {
             }
             else -> {
                 val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-                val endAt = prefs.getLong(KEY_END_AT, 0L)
-                if (endAt <= System.currentTimeMillis()) {
-                    stopTimer()
-                    return START_NOT_STICKY
+                val mode = prefs.getString(KEY_MODE, "countdown")
+                val task = prefs.getString(KEY_TASK, "").orEmpty()
+                val english = prefs.getBoolean(KEY_ENGLISH, false)
+                if (mode == "stopwatch") {
+                    val startedAt = prefs.getLong(KEY_STARTED_AT, 0L)
+                    if (startedAt <= 0L) {
+                        stopTimer()
+                        return START_NOT_STICKY
+                    }
+                    showStopwatchNotification(startedAt, task, english)
+                } else {
+                    val endAt = prefs.getLong(KEY_END_AT, 0L)
+                    if (endAt <= System.currentTimeMillis()) {
+                        stopTimer()
+                        return START_NOT_STICKY
+                    }
+                    showRunningNotification(endAt, task, english)
+                    scheduleFinish(endAt)
                 }
-                showRunningNotification(
-                    endAt,
-                    prefs.getString(KEY_TASK, "").orEmpty(),
-                    prefs.getBoolean(KEY_ENGLISH, false)
-                )
-                scheduleFinish(endAt)
             }
         }
         return START_STICKY
@@ -124,6 +154,27 @@ class FocusTimerService : Service() {
         startForeground(NOTIFICATION_ID, builder.build())
     }
 
+    private fun showStopwatchNotification(startedAt: Long, task: String, english: Boolean) {
+        val openApp = PendingIntent.getActivity(
+            this, 9403, Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                action = "com.mahmudjon.consist.OPEN_FOCUS_TIMER"
+            }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle(if (english) "Stopwatch" else "Секундомер")
+            .setContentIntent(openApp)
+            .setCategory(Notification.CATEGORY_STOPWATCH)
+            .setPriority(Notification.PRIORITY_LOW)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setWhen(startedAt)
+            .setUsesChronometer(true)
+            .build()
+        startForeground(NOTIFICATION_ID, notification)
+    }
+
     private fun scheduleFinish(endAt: Long) {
         finishTask?.cancel(false)
         val delay = (endAt - System.currentTimeMillis()).coerceAtLeast(0L)
@@ -145,7 +196,12 @@ class FocusTimerService : Service() {
                 @Suppress("DEPRECATION")
                 stopForeground(false)
                 manager.notify(NOTIFICATION_ID, completed)
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_END_AT).apply()
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .remove(KEY_END_AT)
+            .remove(KEY_MODE)
+            .remove(KEY_ELAPSED)
+            .remove(KEY_STARTED_AT)
+            .apply()
                 stopSelf()
             }
         }, delay, TimeUnit.MILLISECONDS)
