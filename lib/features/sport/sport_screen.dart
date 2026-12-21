@@ -66,6 +66,11 @@ class _SportScreenState extends ConsumerState<SportScreen> {
       'halfpush': ['Отжимания с колен', 'Knee push-ups'],
       'dumbbell': ['Подъём гантелей', 'Dumbbell lifts'],
       'plank': ['Планка', 'Plank'],
+      'pullups': ['Подтягивания', 'Pull-ups'],
+      'lunges': ['Выпады', 'Lunges'],
+      'crunches': ['Скручивания', 'Crunches'],
+      'burpees': ['Берпи', 'Burpees'],
+      'jumping_jacks': ['Прыжки «джампинг-джек»', 'Jumping jacks'],
     };
     final pair = names[exercise.id];
     return pair == null ? exercise.name : pair[_ru ? 0 : 1];
@@ -767,24 +772,31 @@ class _SportScreenState extends ConsumerState<SportScreen> {
           ),
           const SizedBox(height: 13),
           if (exercise.usesReps)
-            Row(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: controller,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(
-                      decimal: true,
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: controller,
+                        keyboardType:
+                            const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        style: TextStyle(color: _text),
+                        decoration: _inputDecoration(tr(context, 'Количество', 'Amount')),
+                      ),
                     ),
-                    style: TextStyle(color: _text),
-                    decoration: _inputDecoration(tr(context, 'Количество', 'Amount')),
-                  ),
+                    const SizedBox(width: 9),
+                    FilledButton(
+                      onPressed: () => _addReps(exercise, controller),
+                      child: Text(tr(context, 'Добавить', 'Add')),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 9),
-                FilledButton(
-                  onPressed: () => _addReps(exercise, controller),
-                  child: Text(tr(context, 'Добавить', 'Add')),
-                ),
+                const SizedBox(height: 10),
+                _timedRecordPanel(exercise, data),
               ],
             )
           else
@@ -831,6 +843,91 @@ class _SportScreenState extends ConsumerState<SportScreen> {
         ],
       ),
     );
+  }
+
+  Widget _timedRecordPanel(SportExercise exercise, SportData data) {
+    final oneMinute = data.bestTimedRecord(exercise.id, 60);
+    final threeMinutes = data.bestTimedRecord(exercise.id, 180);
+
+    Widget record(String label, int? value) => Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+        decoration: BoxDecoration(
+          color: _surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TextStyle(color: _muted, fontSize: 10)),
+            const SizedBox(height: 3),
+            Text(
+              value == null ? '—' : '$value ${_tr('повт.', 'reps')}',
+              style: TextStyle(color: _accent, fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: _accent.withOpacity(0.06),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: _accent.withOpacity(0.13)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.emoji_events_outlined, color: _accent, size: 17),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  _tr('Личные рекорды', 'Personal records'),
+                  style: TextStyle(color: _text, fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
+              TextButton(
+                onPressed: () => _showTimedRepTest(exercise),
+                child: Text(_tr('Тест', 'Test')),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              record(_tr('1 минута', '1 minute'), oneMinute),
+              const SizedBox(width: 8),
+              record(_tr('3 минуты', '3 minutes'), threeMinutes),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showTimedRepTest(SportExercise exercise) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => _TimedRepTestDialog(
+        exerciseName: _exerciseName(exercise),
+        isRussian: _ru,
+        onSave: (durationSeconds, repetitions) async {
+          await ref.read(sportProvider.notifier).addTimedRecord(
+                exerciseId: exercise.id,
+                durationSeconds: durationSeconds,
+                repetitions: repetitions,
+              );
+        },
+      ),
+    );
+    if (saved == true && mounted) {
+      _message(_tr('Личный рекорд сохранён.', 'Personal record saved.'));
+    }
   }
 
   InputDecoration _inputDecoration(String hint) {
@@ -1681,6 +1778,211 @@ class _SportScreenState extends ConsumerState<SportScreen> {
           behavior: SnackBarBehavior.floating,
         ),
       );
+  }
+}
+
+class _TimedRepTestDialog extends StatefulWidget {
+  const _TimedRepTestDialog({
+    required this.exerciseName,
+    required this.isRussian,
+    required this.onSave,
+  });
+  final String exerciseName;
+  final bool isRussian;
+  final Future<void> Function(int durationSeconds, int repetitions) onSave;
+
+  @override
+  State<_TimedRepTestDialog> createState() => _TimedRepTestDialogState();
+}
+
+class _TimedRepTestDialogState extends State<_TimedRepTestDialog> {
+  final TextEditingController _repetitionsController = TextEditingController();
+  Timer? _ticker;
+  Stopwatch? _stopwatch;
+  int _durationSeconds = 60;
+  int _remainingSeconds = 60;
+  bool _running = false;
+  bool _finished = false;
+  bool _saving = false;
+  String? _error;
+
+  bool get _ru => widget.isRussian;
+  String _tr(String ru, String en) => _ru ? ru : en;
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    _stopwatch?.stop();
+    _repetitionsController.dispose();
+    super.dispose();
+  }
+
+  void _start() {
+    _ticker?.cancel();
+    _stopwatch = Stopwatch()..start();
+    setState(() {
+      _remainingSeconds = _durationSeconds;
+      _running = true;
+      _finished = false;
+      _error = null;
+    });
+    _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      final elapsed = _stopwatch?.elapsed.inMilliseconds ?? 0;
+      final remaining = _durationSeconds - (elapsed / 1000).ceil();
+      if (!mounted) return;
+      if (remaining <= 0) {
+        _ticker?.cancel();
+        _stopwatch?.stop();
+        setState(() {
+          _remainingSeconds = 0;
+          _running = false;
+          _finished = true;
+        });
+      } else {
+        setState(() => _remainingSeconds = remaining);
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    final repetitions = int.tryParse(_repetitionsController.text.trim());
+    if (repetitions == null || repetitions <= 0) {
+      setState(() => _error = _tr(
+        'Введи корректное количество повторений.',
+        'Enter a valid repetition count.',
+      ));
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.onSave(_durationSeconds, repetitions);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = _tr(
+          'Не удалось сохранить результат. Попробуй ещё раз.',
+          'Could not save the result. Please try again.',
+        );
+      });
+    }
+  }
+
+  String get _clock {
+    final minutes = _remainingSeconds ~/ 60;
+    final seconds = _remainingSeconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    final text = Theme.of(context).colorScheme.onSurface;
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return AlertDialog(
+      title: Text(_tr('Тест на повторения', 'Timed repetition test')),
+      content: SizedBox(
+        width: 360,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(widget.exerciseName,
+              style: TextStyle(color: muted, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 14),
+            if (!_running && !_finished) ...[
+              Text(_tr('Выбери продолжительность', 'Choose duration'),
+                style: TextStyle(color: text, fontSize: 13)),
+              const SizedBox(height: 9),
+              SegmentedButton<int>(
+                segments: [
+                  ButtonSegment(value: 60, label: Text(_tr('1 мин', '1 min'))),
+                  ButtonSegment(value: 180, label: Text(_tr('3 мин', '3 min'))),
+                ],
+                selected: {_durationSeconds},
+                onSelectionChanged: (value) {
+                  setState(() {
+                    _durationSeconds = value.first;
+                    _remainingSeconds = value.first;
+                  });
+                },
+              ),
+              const SizedBox(height: 16),
+              Text(
+                _tr(
+                  'После завершения введи количество выполненных повторений.',
+                  'When the timer ends, enter the number of repetitions completed.',
+                ),
+                style: TextStyle(color: muted, fontSize: 12),
+              ),
+            ],
+            if (_running || _finished) ...[
+              Center(
+                child: Text(
+                  _clock,
+                  style: TextStyle(color: color, fontSize: 48, fontWeight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _finished
+                    ? _tr('Время завершено. Введи результат.', 'Time is up. Enter your result.')
+                    : _tr('Выполняй упражнение в комфортном темпе и сохраняй правильную технику.', 'Use a comfortable pace and maintain proper form.'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: muted, fontSize: 12),
+              ),
+            ],
+            if (_finished) ...[
+              const SizedBox(height: 14),
+              TextField(
+                controller: _repetitionsController,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: _tr('Количество повторений', 'Repetitions completed'),
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
+            ],
+            const SizedBox(height: 12),
+            Text(
+              _tr(
+                'Остановись, если чувствуешь боль, головокружение или теряешь правильную технику.',
+                'Stop if you feel pain, dizziness, or can no longer maintain proper form.',
+              ),
+              style: TextStyle(color: muted, fontSize: 11),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          child: Text(_tr('Отмена', 'Cancel')),
+        ),
+        if (!_running && !_finished)
+          FilledButton(onPressed: _start, child: Text(_tr('Начать', 'Start'))),
+        if (_finished)
+          FilledButton(
+            onPressed: _saving ? null : _save,
+            child: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(_tr('Сохранить рекорд', 'Save record')),
+          ),
+      ],
+    );
   }
 }
 
