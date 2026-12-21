@@ -17,11 +17,13 @@ class _AppIconSettingsState extends State<AppIconSettings> {
 
   final List<Map<String, dynamic>> _icons = [
     {'id': 'default', 'name': 'Original', 'icon': Icons.auto_awesome},
+    {'id': 'aura', 'name': 'Aura', 'icon': Icons.blur_on},
+    {'id': 'cube', 'name': 'Cube', 'icon': Icons.view_in_ar},
+    {'id': 'lunar', 'name': 'Lunar', 'icon': Icons.dark_mode_outlined},
+    {'id': 'nova', 'name': 'Nova', 'icon': Icons.brightness_7_outlined},
+    {'id': 'eclipse', 'name': 'Eclipse', 'icon': Icons.brightness_2_outlined},
+    {'id': 'flow', 'name': 'Flow', 'icon': Icons.waves},
     {'id': 'crystal', 'name': 'Crystal', 'icon': Icons.diamond_outlined},
-    {'id': 'focus', 'name': 'Focus', 'icon': Icons.center_focus_strong},
-    {'id': 'wave', 'name': 'Wave', 'icon': Icons.waves},
-    {'id': 'spark', 'name': 'Spark', 'icon': Icons.flare},
-    {'id': 'mono', 'name': 'Mono', 'icon': Icons.circle_outlined},
   ];
 
   @override

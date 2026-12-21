@@ -7,14 +7,9 @@ class AppIconService {
 
   static const List<String> iconIds = [
     'default',
-    'focus',
-    'wave',
-    'spark',
-    'mono',
     'aura',
     'cube',
     'lunar',
-    'helix',
     'nova',
     'eclipse',
     'flow',
