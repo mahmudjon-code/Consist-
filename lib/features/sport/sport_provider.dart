@@ -42,6 +42,19 @@ class SportNotifier extends AsyncNotifier<SportData> {
     await refresh();
   }
 
+  Future<void> addTimedRecord({
+    required String exerciseId,
+    required int durationSeconds,
+    required int repetitions,
+  }) async {
+    await _repository.addTimedRecord(
+      exerciseId: exerciseId,
+      durationSeconds: durationSeconds,
+      repetitions: repetitions,
+    );
+    await refresh();
+  }
+
   Future<void> addExercise({
     required String name,
     required String unit,

@@ -10,7 +10,7 @@ class AppDatabase {
 
   static final AppDatabase instance = AppDatabase._();
 
-  static const int schemaVersion = 4;
+  static const int schemaVersion = 5;
 
   Database? _db;
 
@@ -54,6 +54,10 @@ class AppDatabase {
     }
     if (oldVersion < 4) {
       await _createPersonalAchievementTable(db);
+    }
+    if (oldVersion < 5) {
+      await _createSportTimedRecordsTable(db);
+      await _insertAdditionalSportExercises(db);
     }
   }
 
@@ -204,6 +208,9 @@ class AppDatabase {
       )
     ''');
 
+    // Timed repetition benchmarks, separate from ordinary workout volume.
+    await _createSportTimedRecordsTable(db);
+
     // Focus sessions.
     await db.execute('''
       CREATE TABLE IF NOT EXISTS focus_sessions (
@@ -290,6 +297,24 @@ class AppDatabase {
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_weekly_goals_dates
       ON weekly_goals(start_date, end_date)
+    ''');
+  }
+
+  Future<void> _createSportTimedRecordsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sport_timed_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date TEXT NOT NULL,
+        exercise_id TEXT NOT NULL
+          REFERENCES sport_exercises(id) ON DELETE CASCADE,
+        duration_seconds INTEGER NOT NULL CHECK (duration_seconds IN (60, 180)),
+        repetitions INTEGER NOT NULL CHECK (repetitions > 0),
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_sport_timed_records_exercise_duration
+      ON sport_timed_records(exercise_id, duration_seconds, repetitions DESC)
     ''');
   }
 
@@ -485,6 +510,11 @@ class AppDatabase {
       ['dumbbell', 'Dumbbell lifts', 'reps'],
       ['handstand', 'Handstand', 'min'],
       ['plank', 'Plank', 'min'],
+      ['pullups', 'Pull-ups', 'reps'],
+      ['lunges', 'Lunges', 'reps'],
+      ['crunches', 'Crunches', 'reps'],
+      ['burpees', 'Burpees', 'reps'],
+      ['jumping_jacks', 'Jumping jacks', 'reps'],
     ];
 
     for (var i = 0; i < exercises.length; i++) {
@@ -496,6 +526,29 @@ class AppDatabase {
           'unit': exercises[i][2],
           'custom': 0,
           'position': i,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+  }
+
+  Future<void> _insertAdditionalSportExercises(Database db) async {
+    const exercises = [
+      ['pullups', 'Pull-ups', 'reps'],
+      ['lunges', 'Lunges', 'reps'],
+      ['crunches', 'Crunches', 'reps'],
+      ['burpees', 'Burpees', 'reps'],
+      ['jumping_jacks', 'Jumping jacks', 'reps'],
+    ];
+    for (var i = 0; i < exercises.length; i++) {
+      await db.insert(
+        'sport_exercises',
+        {
+          'id': exercises[i][0],
+          'name': exercises[i][1],
+          'unit': exercises[i][2],
+          'custom': 0,
+          'position': i + 6,
         },
         conflictAlgorithm: ConflictAlgorithm.ignore,
       );

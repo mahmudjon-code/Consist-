@@ -60,16 +60,56 @@ class SportEntry {
   }
 }
 
+class SportTimedRecord {
+  const SportTimedRecord({
+    required this.id,
+    required this.exerciseId,
+    required this.date,
+    required this.durationSeconds,
+    required this.repetitions,
+    required this.createdAt,
+  });
+  final int id;
+  final String exerciseId;
+  final String date;
+  final int durationSeconds;
+  final int repetitions;
+  final String createdAt;
+
+  factory SportTimedRecord.fromMap(Map<String, Object?> row) {
+    return SportTimedRecord(
+      id: row['id'] as int,
+      exerciseId: row['exercise_id'] as String,
+      date: row['date'] as String,
+      durationSeconds: row['duration_seconds'] as int,
+      repetitions: row['repetitions'] as int,
+      createdAt: row['created_at'] as String,
+    );
+  }
+}
+
 class SportData {
   const SportData({
     required this.exercises,
     required this.entries,
+    required this.timedRecords,
     required this.today,
   });
-
   final List<SportExercise> exercises;
   final List<SportEntry> entries;
+  final List<SportTimedRecord> timedRecords;
   final String today;
+
+  int? bestTimedRecord(String exerciseId, int durationSeconds) {
+    final matching = timedRecords.where(
+      (record) => record.exerciseId == exerciseId &&
+          record.durationSeconds == durationSeconds,
+    );
+    if (matching.isEmpty) return null;
+    return matching.map((record) => record.repetitions).reduce(
+          (a, b) => a > b ? a : b,
+        );
+  }
 
   List<SportEntry> get todayEntries {
     return entries.where((entry) => entry.date == today).toList();
@@ -176,10 +216,17 @@ class SportRepository {
       whereArgs: [_dateKey(cutoff)],
       orderBy: 'date DESC, created_at DESC, id DESC',
     );
+    final timedRows = await db.query(
+      'sport_timed_records',
+      where: 'date >= ?',
+      whereArgs: [_dateKey(cutoff)],
+      orderBy: 'date DESC, created_at DESC, id DESC',
+    );
 
     return SportData(
       exercises: exercisesRows.map(SportExercise.fromMap).toList(),
       entries: entriesRows.map(SportEntry.fromMap).toList(),
+      timedRecords: timedRows.map(SportTimedRecord.fromMap).toList(),
       today: todayKey(),
     );
   }
@@ -214,6 +261,38 @@ class SportRepository {
       'date': todayKey(),
       'exercise_id': exerciseId,
       'amount': amount,
+      'created_at': DateTime.now().toIso8601String(),
+    });
+  }
+
+  Future<void> addTimedRecord({
+    required String exerciseId,
+    required int durationSeconds,
+    required int repetitions,
+  }) async {
+    if (durationSeconds != 60 && durationSeconds != 180) {
+      throw ArgumentError.value(durationSeconds, 'durationSeconds');
+    }
+    if (repetitions <= 0) {
+      throw ArgumentError.value(repetitions, 'repetitions');
+    }
+    final db = await AppDatabase.instance.database;
+    final exercise = await db.query(
+      'sport_exercises',
+      columns: ['unit'],
+      where: 'id = ?',
+      whereArgs: [exerciseId],
+      limit: 1,
+    );
+    if (exercise.isEmpty) throw StateError('sport_exercise_not_found');
+    if (exercise.first['unit'] != 'reps') {
+      throw StateError('timed_record_requires_repetitions');
+    }
+    await db.insert('sport_timed_records', {
+      'date': todayKey(),
+      'exercise_id': exerciseId,
+      'duration_seconds': durationSeconds,
+      'repetitions': repetitions,
       'created_at': DateTime.now().toIso8601String(),
     });
   }
