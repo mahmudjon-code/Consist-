@@ -38,10 +38,7 @@ flutter:
     - assets/icon_nova.png
     - assets/icon_eclipse.png
     - assets/icon_flow.png
-    - assets/icon_prism.png
-    - assets/icon_halo.png
-    - assets/icon_vertex.png
-    - assets/icon_orbit.png
+    - assets/icon_crystal.png
 
 flutter_launcher_icons:
   android: true

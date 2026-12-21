@@ -17,7 +17,7 @@ class _AppIconSettingsState extends State<AppIconSettings> {
 
   final List<Map<String, dynamic>> _icons = [
     {'id': 'default', 'name': 'Original', 'icon': Icons.auto_awesome},
-    {'id': 'orbit', 'name': 'Orbit', 'icon': Icons.blur_circular},
+    {'id': 'crystal', 'name': 'Crystal', 'icon': Icons.diamond_outlined},
     {'id': 'focus', 'name': 'Focus', 'icon': Icons.center_focus_strong},
     {'id': 'wave', 'name': 'Wave', 'icon': Icons.waves},
     {'id': 'spark', 'name': 'Spark', 'icon': Icons.flare},

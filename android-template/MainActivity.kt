@@ -44,10 +44,7 @@ class MainActivity : FlutterActivity() {
         "aura" to "com.mahmudjon.consist.MainActivityAura",
         "cube" to "com.mahmudjon.consist.MainActivityCube",
         "lunar" to "com.mahmudjon.consist.MainActivityLunar",
-        "prism" to "com.mahmudjon.consist.MainActivityPrism",
-        "halo" to "com.mahmudjon.consist.MainActivityHalo",
-        "vertex" to "com.mahmudjon.consist.MainActivityVertex",
-        "orbit" to "com.mahmudjon.consist.MainActivityOrbit",
+        "crystal" to "com.mahmudjon.consist.MainActivityCrystal",
         "nova" to "com.mahmudjon.consist.MainActivityNova",
         "eclipse" to "com.mahmudjon.consist.MainActivityEclipse",
         "flow" to "com.mahmudjon.consist.MainActivityFlow"

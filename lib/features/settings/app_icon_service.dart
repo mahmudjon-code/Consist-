@@ -7,7 +7,6 @@ class AppIconService {
 
   static const List<String> iconIds = [
     'default',
-    'orbit',
     'focus',
     'wave',
     'spark',
@@ -19,6 +18,7 @@ class AppIconService {
     'nova',
     'eclipse',
     'flow',
+    'crystal',
   ];
 
   static Future<String> getCurrentIcon() async {

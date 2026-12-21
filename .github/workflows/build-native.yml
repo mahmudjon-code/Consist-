@@ -46,11 +46,10 @@ jobs:
           from pathlib import Path
           import cairosvg
 
-          for name in ["prism", "halo", "vertex", "orbit"]:
-              source = Path(f"assets/app_icons/{name}.svg")
-              target = Path(f"assets/icon_{name}.png")
-              cairosvg.svg2png(url=str(source), write_to=str(target), output_width=512, output_height=512)
-              print(f"Rendered {target}")
+          source = Path("assets/app_icons/crystal.svg")
+          target = Path("assets/icon_crystal.png")
+          cairosvg.svg2png(url=str(source), write_to=str(target), output_width=512, output_height=512)
+          print(f"Rendered {target}")
           PY
 
       - name: Generate Android project
@@ -552,10 +551,7 @@ jobs:
               "Aura": ("ic_consist_aura", "assets/icon_aura.png"),
               "Cube": ("ic_consist_cube", "assets/icon_cube.png"),
               "Lunar": ("ic_consist_lunar", "assets/icon_lunar.png"),
-              "Prism": ("ic_consist_prism", "assets/app_icons/prism.svg"),
-              "Halo": ("ic_consist_halo", "assets/app_icons/halo.svg"),
-              "Vertex": ("ic_consist_vertex", "assets/app_icons/vertex.svg"),
-              "Orbit": ("ic_consist_orbit", "assets/app_icons/orbit.svg"),
+              "Crystal": ("ic_consist_crystal", "assets/icon_crystal.png"),
               "Nova": ("ic_consist_nova", "assets/icon_nova.png"),
               "Eclipse": ("ic_consist_eclipse", "assets/icon_eclipse.png"),
               "Flow": ("ic_consist_flow", "assets/icon_flow.png"),
@@ -614,9 +610,9 @@ jobs:
               print(f"Converted {name}: {output_image}")
               all_icons[name] = resource
 
-          if len(all_icons) != 11:
+          if len(all_icons) != 8:
               raise SystemExit(
-                  f"Expected 11 icon choices, found {len(all_icons)}"
+                  f"Expected 8 icon choices, found {len(all_icons)}"
               )
 
           launcher_aliases = all_icons
@@ -671,7 +667,7 @@ jobs:
               xml_declaration=True
           )
 
-          print("Eleven launcher icon choices configured.")
+          print("Eight launcher icon choices configured.")
           PY
 
       - name: Configure Consist home-screen widget
