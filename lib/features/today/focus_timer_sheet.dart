@@ -158,14 +158,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
       final startedAt = _startedAt;
       if (startedAt == null) return;
       final elapsed = _elapsedAtStart + now.difference(startedAt).inSeconds;
-      if (elapsed != _elapsed) {
-        setState(() => _elapsed = elapsed);
-        unawaited(_alarmChannel.invokeMethod<void>('startFocusStopwatch', {
-          'elapsed': elapsed,
-          'taskTitle': widget.taskTitle,
-          'english': widget.english,
-        }));
-      }
+      if (elapsed != _elapsed) setState(() => _elapsed = elapsed);
       return;
     }
 
