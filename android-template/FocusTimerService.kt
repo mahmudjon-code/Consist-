@@ -140,6 +140,10 @@ class FocusTimerService : Service() {
                     .setOngoing(false)
                     .setAutoCancel(true)
                     .build()
+                // Detach the completed notification before the service exits so Android
+                // does not remove the completion state together with the foreground entry.
+                @Suppress("DEPRECATION")
+                stopForeground(false)
                 manager.notify(NOTIFICATION_ID, completed)
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_END_AT).apply()
                 stopSelf()
