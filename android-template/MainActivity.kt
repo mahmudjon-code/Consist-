@@ -148,12 +148,22 @@ class MainActivity : FlutterActivity() {
                     val seconds = (call.argument<Int>("seconds") ?: 0).coerceAtLeast(0)
                     val taskTitle = call.argument<String>("taskTitle") ?: ""
                     val english = call.argument<Boolean>("english") ?: false
-                    showFocusCountdownNotification(seconds, taskTitle, english)
+                    val serviceIntent = Intent(this, FocusTimerService::class.java).apply {
+                        action = FocusTimerService.ACTION_START
+                        putExtra(FocusTimerService.EXTRA_SECONDS, seconds)
+                        putExtra(FocusTimerService.EXTRA_TASK_TITLE, taskTitle)
+                        putExtra(FocusTimerService.EXTRA_ENGLISH, english)
+                    }
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                        startForegroundService(serviceIntent)
+                    } else {
+                        startService(serviceIntent)
+                    }
                     result.success(true)
                 }
 
                 "stopFocusCountdown" -> {
-                    stopFocusCountdownNotification()
+                    stopService(Intent(this, FocusTimerService::class.java))
                     result.success(true)
                 }
 

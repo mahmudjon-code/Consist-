@@ -1,0 +1,166 @@
+package com.mahmudjon.consist
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.os.Build
+import android.os.IBinder
+import android.os.SystemClock
+import android.util.Log
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+class FocusTimerService : Service() {
+    companion object {
+        const val ACTION_START = "com.mahmudjon.consist.focus.START"
+        const val ACTION_STOP = "com.mahmudjon.consist.focus.STOP"
+        const val EXTRA_SECONDS = "seconds"
+        const val EXTRA_TASK_TITLE = "taskTitle"
+        const val EXTRA_ENGLISH = "english"
+
+        private const val CHANNEL_ID = "consist_focus_running_v3"
+        private const val NOTIFICATION_ID = 9404
+        private const val PREFS = "consist_focus_timer"
+        private const val KEY_END_AT = "end_at"
+        private const val KEY_TASK = "task_title"
+        private const val KEY_ENGLISH = "english"
+    }
+
+    private val scheduler = Executors.newSingleThreadScheduledExecutor()
+    private var finished = false
+
+    override fun onCreate() {
+        super.onCreate()
+        createChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopTimer()
+                return START_NOT_STICKY
+            }
+            ACTION_START -> {
+                val seconds = intent.getIntExtra(EXTRA_SECONDS, 0).coerceAtLeast(0)
+                val task = intent.getStringExtra(EXTRA_TASK_TITLE).orEmpty()
+                val english = intent.getBooleanExtra(EXTRA_ENGLISH, false)
+                if (seconds <= 0) {
+                    stopTimer()
+                    return START_NOT_STICKY
+                }
+                val endAt = System.currentTimeMillis() + seconds * 1000L
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putLong(KEY_END_AT, endAt)
+                    .putString(KEY_TASK, task)
+                    .putBoolean(KEY_ENGLISH, english)
+                    .apply()
+                finished = false
+                showRunningNotification(endAt, task, english)
+                scheduleFinish(endAt)
+            }
+            else -> {
+                val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+                val endAt = prefs.getLong(KEY_END_AT, 0L)
+                if (endAt <= System.currentTimeMillis()) {
+                    stopTimer()
+                    return START_NOT_STICKY
+                }
+                showRunningNotification(
+                    endAt,
+                    prefs.getString(KEY_TASK, "").orEmpty(),
+                    prefs.getBoolean(KEY_ENGLISH, false)
+                )
+                scheduleFinish(endAt)
+            }
+        }
+        return START_STICKY
+    }
+
+    private fun createChannel() {
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_ENGLISH, false))
+                    "Focus timer" else "Таймер фокусировки",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Ongoing focus countdown"
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+            }
+            manager.createNotificationChannel(channel)
+        }
+    }
+
+    private fun showRunningNotification(endAt: Long, task: String, english: Boolean) {
+        val remaining = (endAt - System.currentTimeMillis()).coerceAtLeast(0L)
+        val base = SystemClock.elapsedRealtime() + remaining
+        val openApp = PendingIntent.getActivity(
+            this, 9403, Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle(if (english) "Focus" else "Фокусировка")
+            .setContentText(task.ifBlank { if (english) "Timer running" else "Таймер запущен" })
+            .setContentIntent(openApp)
+            .setCategory(Notification.CATEGORY_STOPWATCH)
+            .setPriority(Notification.PRIORITY_LOW)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setWhen(base)
+            .setUsesChronometer(true)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            builder.setChronometerCountDown(true)
+        }
+        startForeground(NOTIFICATION_ID, builder.build())
+    }
+
+    private fun scheduleFinish(endAt: Long) {
+        scheduler.shutdownNow()
+        // A fresh executor is used for every start/restart so a reset cannot retain an old task.
+        val executor = Executors.newSingleThreadScheduledExecutor()
+        val delay = (endAt - System.currentTimeMillis()).coerceAtLeast(0L)
+        executor.schedule({
+            if (System.currentTimeMillis() >= endAt && !finished) {
+                finished = true
+                val english = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_ENGLISH, false)
+                val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+                val completed = Notification.Builder(this, CHANNEL_ID)
+                    .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                    .setContentTitle(if (english) "Focus session finished" else "Фокусировка завершена")
+                    .setContentText(if (english) "Your time is up." else "Время вышло.")
+                    .setCategory(Notification.CATEGORY_ALARM)
+                    .setOngoing(false)
+                    .setAutoCancel(true)
+                    .build()
+                manager.notify(NOTIFICATION_ID, completed)
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_END_AT).apply()
+                stopSelf()
+            }
+            executor.shutdown()
+        }, delay, TimeUnit.MILLISECONDS)
+    }
+
+    private fun stopTimer() {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_END_AT).apply()
+        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIFICATION_ID)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        scheduler.shutdownNow()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+}
