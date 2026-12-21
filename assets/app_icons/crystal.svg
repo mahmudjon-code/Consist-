@@ -1,39 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <defs>
-    <radialGradient id="bg" cx="50%" cy="45%" r="75%">
-      <stop offset="0" stop-color="#101326"/>
-      <stop offset="1" stop-color="#070912"/>
-    </radialGradient>
-    <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#a7ffff"/><stop offset=".42" stop-color="#00d9ff"/><stop offset="1" stop-color="#07558c"/>
-    </linearGradient>
-    <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#ffd1ff"/><stop offset=".42" stop-color="#c52cff"/><stop offset="1" stop-color="#471080"/>
-    </linearGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="11" result="blur"/>
-      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-  </defs>
-  <rect width="512" height="512" rx="0" fill="url(#bg)"/>
-  <g filter="url(#glow)" stroke-linejoin="round">
-    <path d="M54 115 L252 115 L256 418 Z" fill="url(#cyan)" opacity=".9"/>
-    <path d="M256 115 L458 115 L256 418 Z" fill="url(#violet)" opacity=".9"/>
-  </g>
-  <g fill="none" stroke-linejoin="round" stroke-width="2">
-    <path d="M54 115 L252 115 L256 418 Z" stroke="#50efff"/>
-    <path d="M256 115 L458 115 L256 418 Z" stroke="#e45cff"/>
-    <path d="M54 115 L145 157 L252 115 L256 418 L175 286 Z" stroke="#7cf8ff" opacity=".95"/>
-    <path d="M54 115 L194 220 L145 157 L256 242 L256 418" stroke="#2ab8e8" opacity=".8"/>
-    <path d="M145 157 L256 242 L175 286 L256 418" stroke="#a2ffff" opacity=".75"/>
-    <path d="M252 115 L256 242 L360 157 L458 115 L337 220 L256 418" stroke="#ff9cff" opacity=".9"/>
-    <path d="M360 157 L256 242 L337 286 L256 418" stroke="#d45aff" opacity=".85"/>
-    <path d="M458 115 L337 220 L360 157 L256 242 L256 418" stroke="#a32ce8" opacity=".85"/>
-    <path d="M54 115 L256 115 L458 115" stroke="#b7fbff" stroke-width="4"/>
-    <path d="M256 115 L256 418" stroke="#f6baff" stroke-width="3"/>
-    <path d="M145 157 L252 115 L360 157" stroke="#e9ffff" opacity=".65"/>
-  </g>
-  <g fill="#fff">
-    <circle cx="54" cy="115" r="3"/><circle cx="256" cy="115" r="3"/><circle cx="458" cy="115" r="3"/><circle cx="256" cy="418" r="3"/>
-  </g>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#080d1c"/><stop offset="1" stop-color="#080a14"/></linearGradient>
+ <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9ffcff"/><stop offset=".35" stop-color="#12dfff"/><stop offset=".72" stop-color="#0879bd"/><stop offset="1" stop-color="#071d43"/></linearGradient>
+ <linearGradient id="purple" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffd0ff"/><stop offset=".32" stop-color="#df58ff"/><stop offset=".7" stop-color="#8c21ed"/><stop offset="1" stop-color="#220b5b"/></linearGradient>
+ <linearGradient id="edgeL" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e1ffff"/><stop offset=".5" stop-color="#17dfff"/><stop offset="1" stop-color="#006da8"/></linearGradient>
+ <linearGradient id="edgeR" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe1ff"/><stop offset=".5" stop-color="#e65aff"/><stop offset="1" stop-color="#6610c9"/></linearGradient>
+ <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="13" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <clipPath id="gem"><path d="M75 116 L437 116 L256 423 Z"/></clipPath>
+</defs>
+<rect width="512" height="512" fill="url(#bg)"/>
+<g filter="url(#glow)" opacity=".78"><path d="M75 116 L437 116 L256 423 Z" fill="none" stroke="#9d39ff" stroke-width="15" opacity=".55"/><path d="M75 116 L256 423 L256 116 Z" fill="none" stroke="#00eaff" stroke-width="13" opacity=".6"/></g>
+<g clip-path="url(#gem)">
+ <rect x="60" y="100" width="196" height="340" fill="url(#cyan)"/>
+ <rect x="256" y="100" width="196" height="340" fill="url(#purple)"/>
+ <path d="M75 116 L256 116 L256 423 Z" fill="#18dfff" opacity=".16"/>
+ <path d="M75 116 L174 145 L256 116 L256 190 L193 207 Z" fill="#d9ffff" opacity=".48"/>
+ <path d="M75 116 L193 207 L116 211 Z" fill="#0875b5" opacity=".48"/>
+ <path d="M116 211 L193 207 L256 306 L256 423 Z" fill="#063d77" opacity=".48"/>
+ <path d="M174 145 L256 190 L256 306 L193 207 Z" fill="#7dfbff" opacity=".36"/>
+ <path d="M75 116 L116 211 L193 207 L256 306 L174 145 Z" fill="none" stroke="#b8ffff" stroke-width="4" opacity=".65"/>
+ <path d="M256 116 L437 116 L338 145 L256 116 L256 190 L319 207 Z" fill="#ffd7ff" opacity=".5"/>
+ <path d="M437 116 L319 207 L396 211 Z" fill="#9d32e8" opacity=".48"/>
+ <path d="M396 211 L319 207 L256 306 L256 423 Z" fill="#3b087f" opacity=".52"/>
+ <path d="M338 145 L256 190 L256 306 L319 207 Z" fill="#f5a6ff" opacity=".32"/>
+ <path d="M437 116 L396 211 L319 207 L256 306 L338 145 Z" fill="none" stroke="#ffd5ff" stroke-width="4" opacity=".68"/>
+ <path d="M75 116 L256 116 L174 145 L116 211 Z" fill="#c9ffff" opacity=".32"/>
+ <path d="M437 116 L256 116 L338 145 L396 211 Z" fill="#ffc5ff" opacity=".34"/>
+ <path d="M116 211 L193 207 L256 306 L174 145" fill="none" stroke="#5bf5ff" stroke-width="3" opacity=".7"/>
+ <path d="M396 211 L319 207 L256 306 L338 145" fill="none" stroke="#f3a0ff" stroke-width="3" opacity=".7"/>
+ <path d="M75 116 L256 423 L256 116" fill="none" stroke="url(#edgeL)" stroke-width="5"/>
+ <path d="M437 116 L256 423 L256 116" fill="none" stroke="url(#edgeR)" stroke-width="5"/>
+ <path d="M75 116 L437 116" stroke="#d9ffff" stroke-width="5" opacity=".82"/>
+ <path d="M256 116 L256 423" stroke="#d9d5ff" stroke-width="5" opacity=".72"/>
+ <path d="M75 116 L256 423 L437 116" fill="none" stroke="#fff" stroke-width="2" opacity=".32"/>
+</g>
+<path d="M75 116 L437 116 L256 423 Z" fill="none" stroke="#b8faff" stroke-width="3" opacity=".82"/>
 </svg>
