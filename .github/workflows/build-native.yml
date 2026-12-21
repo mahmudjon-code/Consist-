@@ -724,7 +724,7 @@ jobs:
           aliases = application.findall("activity-alias")
 
           expected = [
-              "Default", "Aura", "Cube", "Lunar", "Nova", "Eclipse", "Flow", "Prism", "Halo", "Vertex", "Orbit"
+              "Default", "Aura", "Cube", "Lunar", "Crystal", "Nova", "Eclipse", "Flow"
           ]
           selectable = expected
 
@@ -754,11 +754,11 @@ jobs:
 
           if len(set(icon_refs)) != len(selectable):
               raise SystemExit(
-                  "Expected eleven distinct icon resources, found: "
+                  "Expected eight distinct icon resources, found: "
                   + ", ".join(sorted(set(icon_refs)))
               )
 
-          print("Verified eleven launcher icon choices and image resources.")
+          print("Verified eight launcher icon choices and image resources.")
           PY
 
 
@@ -804,8 +804,8 @@ jobs:
           print(f"PASS: all {len(sound_names)} notification sounds are packaged.")
 
           icon_names = [
-              "Default", "Aura", "Cube", "Lunar", "Nova",
-              "Eclipse", "Flow", "Prism", "Halo", "Vertex", "Orbit",
+              "Default", "Aura", "Cube", "Lunar", "Crystal",
+              "Nova", "Eclipse", "Flow",
           ]
           expected = {
               "com.mahmudjon.consist.MainActivity" + name
@@ -867,12 +867,12 @@ jobs:
           icon_ids = [aliases[name] for name in sorted(expected)]
           if None in icon_ids or len(set(icon_ids)) != len(icon_names):
               raise SystemExit(
-                  "Launcher aliases do not map to eleven distinct icon resources: "
+                  "Launcher aliases do not map to eight distinct icon resources: "
                   + repr(aliases)
               )
 
           print(f"PASS: all {len(icon_names)} launcher aliases and distinct icon resources are packaged.")
-          print("PASS: removed Helix alias is absent.")
+          print("PASS: obsolete Orbit, Prism, Halo, and Vertex aliases are absent.")
           PY
 
       - name: Upload APK
