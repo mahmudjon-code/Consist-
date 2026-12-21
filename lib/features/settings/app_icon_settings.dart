@@ -22,7 +22,6 @@ class _AppIconSettingsState extends State<AppIconSettings> {
     {'id': 'lunar', 'name': 'Lunar', 'icon': Icons.dark_mode_outlined},
     {'id': 'nova', 'name': 'Nova', 'icon': Icons.brightness_7_outlined},
     {'id': 'eclipse', 'name': 'Eclipse', 'icon': Icons.brightness_2_outlined},
-    {'id': 'flow', 'name': 'Flow', 'icon': Icons.waves},
     {'id': 'crystal', 'name': 'Crystal', 'icon': Icons.diamond_outlined},
   ];
 

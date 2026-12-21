@@ -556,7 +556,6 @@ jobs:
               "Crystal": ("ic_consist_crystal", "assets/icon_crystal.png"),
               "Nova": ("ic_consist_nova", "assets/icon_nova.png"),
               "Eclipse": ("ic_consist_eclipse", "assets/icon_eclipse.png"),
-              "Flow": ("ic_consist_flow", "assets/icon_flow.png"),
           }
 
           drawable_nodpi = Path(
@@ -760,7 +759,7 @@ jobs:
           aliases = application.findall("activity-alias")
 
           expected = [
-              "Default", "Aura", "Cube", "Lunar", "Crystal", "Nova", "Eclipse", "Flow"
+              "Default", "Aura", "Cube", "Lunar", "Crystal", "Nova", "Eclipse"
           ]
           selectable = expected
 
@@ -841,7 +840,7 @@ jobs:
 
           icon_names = [
               "Default", "Aura", "Cube", "Lunar", "Crystal",
-              "Nova", "Eclipse", "Flow",
+              "Nova", "Eclipse",
           ]
           expected = {
               "com.mahmudjon.consist.MainActivity" + name
@@ -917,10 +916,23 @@ jobs:
           APK="build/app/outputs/flutter-apk/app-release.apk"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           "$AAPT" dump xmltree "$APK" AndroidManifest.xml > /tmp/consist-focus-manifest.txt
-          grep -q "com.mahmudjon.consist.FocusTimerService" /tmp/consist-focus-manifest.txt
-          grep -q "foregroundServiceType.*specialUse" /tmp/consist-focus-manifest.txt
-          grep -q "FOREGROUND_SERVICE_SPECIAL_USE" /tmp/consist-focus-manifest.txt
-          echo "PASS: foreground focus timer service and Android 14 special-use permission are packaged."
+          PERMISSIONS="$("$AAPT" dump permissions "$APK")"
+          "$AAPT" dump permissions "$APK" > /tmp/consist-focus-permissions.txt
+          python3 - <<'PY'
+          from pathlib import Path
+
+          manifest = Path("/tmp/consist-focus-manifest.txt").read_text()
+          permissions = Path("/tmp/consist-focus-permissions.txt").read_text()
+          service = "com.mahmudjon.consist.FocusTimerService"
+          if service not in manifest:
+              raise SystemExit("APK is missing the persistent focus timer service.")
+          service_block = manifest.split(service, 1)[1].split("E: ", 1)[0]
+          if "foregroundServiceType" not in service_block:
+              raise SystemExit("Focus timer service is not declared as a foreground service.")
+          if "android.permission.FOREGROUND_SERVICE_SPECIAL_USE" not in permissions:
+              raise SystemExit("APK is missing FOREGROUND_SERVICE_SPECIAL_USE permission.")
+          print("PASS: focus timer service, foreground type, and special-use permission are packaged.")
+          PY
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

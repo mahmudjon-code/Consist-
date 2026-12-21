@@ -12,7 +12,6 @@ class AppIconService {
     'lunar',
     'nova',
     'eclipse',
-    'flow',
     'crystal',
   ];
 

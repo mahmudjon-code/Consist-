@@ -46,8 +46,7 @@ class MainActivity : FlutterActivity() {
         "lunar" to "com.mahmudjon.consist.MainActivityLunar",
         "crystal" to "com.mahmudjon.consist.MainActivityCrystal",
         "nova" to "com.mahmudjon.consist.MainActivityNova",
-        "eclipse" to "com.mahmudjon.consist.MainActivityEclipse",
-        "flow" to "com.mahmudjon.consist.MainActivityFlow"
+        "eclipse" to "com.mahmudjon.consist.MainActivityEclipse"
     )
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

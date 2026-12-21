@@ -25,7 +25,6 @@ class _AppIconSettingsScreenState extends State<AppIconSettingsScreen> {
     {'id': 'crystal', 'name': 'Crystal', 'asset': 'assets/icon_crystal.png'},
     {'id': 'nova', 'name': 'Nova', 'asset': 'assets/icon_nova.png'},
     {'id': 'eclipse', 'name': 'Eclipse', 'asset': 'assets/icon_eclipse.png'},
-    {'id': 'flow', 'name': 'Flow', 'asset': 'assets/icon_flow.png'},
   ];
 
   @override
