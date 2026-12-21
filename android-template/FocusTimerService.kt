@@ -8,10 +8,10 @@ import android.app.Service
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
-import android.os.SystemClock
 import android.util.Log
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.ScheduledFuture
 
 class FocusTimerService : Service() {
     companion object {
@@ -31,6 +31,7 @@ class FocusTimerService : Service() {
 
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
     private var finished = false
+    private var finishTask: ScheduledFuture<*>? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -100,7 +101,7 @@ class FocusTimerService : Service() {
 
     private fun showRunningNotification(endAt: Long, task: String, english: Boolean) {
         val remaining = (endAt - System.currentTimeMillis()).coerceAtLeast(0L)
-        val base = SystemClock.elapsedRealtime() + remaining
+        val base = System.currentTimeMillis() + remaining
         val openApp = PendingIntent.getActivity(
             this, 9403, Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -109,7 +110,6 @@ class FocusTimerService : Service() {
         val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(if (english) "Focus" else "Фокусировка")
-            .setContentText(task.ifBlank { if (english) "Timer running" else "Таймер запущен" })
             .setContentIntent(openApp)
             .setCategory(Notification.CATEGORY_STOPWATCH)
             .setPriority(Notification.PRIORITY_LOW)
@@ -125,11 +125,9 @@ class FocusTimerService : Service() {
     }
 
     private fun scheduleFinish(endAt: Long) {
-        scheduler.shutdownNow()
-        // A fresh executor is used for every start/restart so a reset cannot retain an old task.
-        val executor = Executors.newSingleThreadScheduledExecutor()
+        finishTask?.cancel(false)
         val delay = (endAt - System.currentTimeMillis()).coerceAtLeast(0L)
-        executor.schedule({
+        finishTask = scheduler.schedule({
             if (System.currentTimeMillis() >= endAt && !finished) {
                 finished = true
                 val english = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_ENGLISH, false)
@@ -146,11 +144,12 @@ class FocusTimerService : Service() {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_END_AT).apply()
                 stopSelf()
             }
-            executor.shutdown()
         }, delay, TimeUnit.MILLISECONDS)
     }
 
     private fun stopTimer() {
+        finishTask?.cancel(false)
+        finishTask = null
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_END_AT).apply()
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIFICATION_ID)
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -158,6 +157,7 @@ class FocusTimerService : Service() {
     }
 
     override fun onDestroy() {
+        finishTask?.cancel(false)
         scheduler.shutdownNow()
         super.onDestroy()
     }
