@@ -25,6 +25,11 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
   Map<String, Set<String>> _history = {};
   Set<String> _promotedHabitIds = {};
   Map<String, List<HabitPausePeriod>> _pausePeriods = {};
+  Map<String, double> _todayValues = {};
+  String _newHabitType = 'simple';
+  String _newHabitUnit = 'min';
+  int _newHabitThreshold = 75;
+  final TextEditingController _targetController = TextEditingController(text: '20');
 
   bool _loading = true;
   bool _saving = false;
@@ -45,6 +50,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
   void dispose() {
     appDataRevision.removeListener(_onAppDataChanged);
     _controller.dispose();
+    _targetController.dispose();
     super.dispose();
   }
 
@@ -70,6 +76,10 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       );
 
       final logs = await db.query('habit_log');
+      final valueRows = await db.query('habit_daily_values', where: 'date = ?', whereArgs: [todayKey()]);
+      final todayValues = <String, double>{
+        for (final row in valueRows) row['habit_id'] as String: (row['actual_value'] as num).toDouble(),
+      };
       final pauseRows = await db.query('habit_pause_periods');
       final pausePeriods = <String, List<HabitPausePeriod>>{};
       for (final row in pauseRows) {
@@ -129,6 +139,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         _history = history;
         _promotedHabitIds = promotedIds;
         _pausePeriods = pausePeriods;
+        _todayValues = todayValues;
         _completed = Set<String>.from(
           history[todayKey()] ?? <String>{},
         );
@@ -203,6 +214,80 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     }
   }
 
+  Future<void> _completeQuantitativeHabit(Map<String, dynamic> habit) async {
+    final id = habit['id'] as String;
+    final target = (habit['target_value'] as num? ?? 1).toDouble();
+    final currentValue = _todayValues[id];
+    final controller = TextEditingController(
+      text: currentValue == null ? '' : currentValue.toString(),
+    );
+    final value = await showDialog<double>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr(context, 'Результат за сегодня', 'Today’s result')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: '${tr(context, 'Факт', 'Actual')} · ${habit['unit']}',
+            helperText: '${tr(context, 'Цель', 'Target')}: $target ${habit['unit']}',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(tr(context, 'Отмена', 'Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 0),
+            child: Text(tr(context, 'Очистить', 'Clear')),
+          ),
+          FilledButton(
+            onPressed: () {
+              final parsed = double.tryParse(controller.text.trim().replaceAll(',', '.'));
+              if (parsed != null && parsed >= 0) Navigator.pop(dialogContext, parsed);
+            },
+            child: Text(tr(context, 'Сохранить', 'Save')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null) return;
+
+    try {
+      final db = await AppDatabase.instance.database;
+      final today = todayKey();
+      if (value == 0) {
+        await db.delete('habit_daily_values',
+            where: 'date = ? AND habit_id = ?', whereArgs: [today, id]);
+        await db.delete('habit_log',
+            where: 'date = ? AND habit_id = ?', whereArgs: [today, id]);
+      } else {
+        await db.insert('habit_daily_values', {
+          'date': today,
+          'habit_id': id,
+          'actual_value': value,
+          'updated_at': DateTime.now().toIso8601String(),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+        final threshold = (habit['completion_threshold'] as int? ?? 100).clamp(1, 100);
+        final completed = value >= target * threshold / 100;
+        if (completed) {
+          await db.insert('habit_log', {'date': today, 'habit_id': id},
+              conflictAlgorithm: ConflictAlgorithm.ignore);
+        } else {
+          await db.delete('habit_log',
+              where: 'date = ? AND habit_id = ?', whereArgs: [today, id]);
+        }
+      }
+      notifyAppDataChanged();
+      await _load();
+    } catch (e) {
+      _message(tr(context, 'Не удалось сохранить результат: $e', 'Could not save result: $e'));
+    }
+  }
+
   Future<void> _addHabit() async {
     if (_saving) return;
 
@@ -230,9 +315,16 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         'name': name,
         'created_at': DateTime.now().toIso8601String(),
         'position': position,
+        'habit_type': _newHabitType,
+        'target_value': _newHabitType == 'quantitative' ? (double.tryParse(_targetController.text.trim().replaceAll(',', '.')) ?? 1) : 1,
+        'unit': _newHabitType == 'quantitative' ? _newHabitUnit : 'times',
+        'completion_threshold': _newHabitType == 'quantitative' ? _newHabitThreshold : 100,
+        'schedule_days': '1,2,3,4,5,6,7',
       });
 
       _controller.clear();
+      _newHabitType = 'simple';
+      _targetController.text = '20';
       notifyAppDataChanged();
       await _load();
     } catch (e) {
@@ -902,7 +994,11 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                         Checkbox(
                           value: done,
                           activeColor: accent,
-                          onChanged: (habit['is_paused'] as int? ?? 0) == 1 ? null : (_) => _toggle(id),
+                          onChanged: (habit['is_paused'] as int? ?? 0) == 1
+                              ? null
+                              : (_) => (habit['habit_type'] as String? ?? 'simple') == 'quantitative'
+                                  ? _completeQuantitativeHabit(habit)
+                                  : _toggle(id),
                         ),
                         const SizedBox(width: 4),
                         Expanded(
@@ -965,6 +1061,14 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                               ? tr(context, 'Привычка приостановлена', 'Habit is paused')
                               : tr(context, 'Пауза до ', 'Paused until ') + (habit['pause_until'] as String),
                           style: theme.textTheme.bodySmall?.copyWith(color: scheme.primary, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    if ((habit['habit_type'] as String? ?? 'simple') == 'quantitative')
+                      Padding(
+                        padding: const EdgeInsets.only(left: 12, bottom: 8),
+                        child: Text(
+                          '${_todayValues[id] ?? 0} / ${habit['target_value']} ${habit['unit']} · ${habit['completion_threshold']}%',
+                          style: theme.textTheme.bodySmall?.copyWith(color: scheme.primary),
                         ),
                       ),
                     _buildHistory(id, context),
@@ -1056,6 +1160,52 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 8),
+                SegmentedButton<String>(
+                  segments: [
+                    ButtonSegment(value: 'simple', label: Text(tr(context, 'Простая', 'Simple'))),
+                    ButtonSegment(value: 'quantitative', label: Text(tr(context, 'Количественная', 'Quantitative'))),
+                  ],
+                  selected: {_newHabitType},
+                  onSelectionChanged: (values) => setState(() => _newHabitType = values.first),
+                ),
+                if (_newHabitType == 'quantitative') ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _targetController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText: tr(context, 'Дневная цель', 'Daily target'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    value: _newHabitUnit,
+                    decoration: InputDecoration(
+                      labelText: tr(context, 'Единица измерения', 'Unit'),
+                      border: const OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'min', child: Text('Minutes')),
+                      DropdownMenuItem(value: 'hours', child: Text('Hours')),
+                      DropdownMenuItem(value: 'pages', child: Text('Pages')),
+                      DropdownMenuItem(value: 'tasks', child: Text('Tasks')),
+                      DropdownMenuItem(value: 'reps', child: Text('Repetitions')),
+                    ],
+                    onChanged: (value) => setState(() => _newHabitUnit = value ?? 'min'),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('${tr(context, 'Порог выполнения', 'Completion threshold')}: $_newHabitThreshold%'),
+                  Slider(
+                    value: _newHabitThreshold.toDouble(),
+                    min: 1,
+                    max: 100,
+                    divisions: 99,
+                    label: '$_newHabitThreshold%',
+                    onChanged: (value) => setState(() => _newHabitThreshold = value.round()),
+                  ),
+                ],
                 const SizedBox(height: 4),
                 SizedBox(
                   width: double.infinity,
