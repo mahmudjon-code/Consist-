@@ -980,7 +980,6 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     final thirtySeconds = data.bestTimedRecord(exercise.id, 30);
     final oneMinute = data.bestTimedRecord(exercise.id, 60);
     final twoMinutes = data.bestTimedRecord(exercise.id, 120);
-    final threeMinutes = data.bestTimedRecord(exercise.id, 180);
 
     Widget record(String label, int? value) => Expanded(
       child: Container(
@@ -1032,17 +1031,11 @@ class _SportScreenState extends ConsumerState<SportScreen> {
           ),
           Row(
             children: [
-              record(_tr('30 секунд', '30 seconds'), thirtySeconds),
-              const SizedBox(width: 8),
-              record(_tr('1 минута', '1 minute'), oneMinute),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              record(_tr('2 минуты', '2 minutes'), twoMinutes),
-              const SizedBox(width: 8),
-              record(_tr('3 минуты', '3 minutes'), threeMinutes),
+              record(_tr('30 сек', '30 sec'), thirtySeconds),
+              const SizedBox(width: 6),
+              record(_tr('1 мин', '1 min'), oneMinute),
+              const SizedBox(width: 6),
+              record(_tr('2 мин', '2 min'), twoMinutes),
             ],
           ),
         ],
@@ -1408,7 +1401,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                             : _formattedDate(date);
                         final durationLabel = entry.durationSeconds == null
                             ? ''
-                            : ' · ${entry.durationSeconds == 60 ? _tr('тест 1 мин', '1-min test') : _tr('тест 3 мин', '3-min test')}';
+                            : ' · ${switch (entry.durationSeconds) { 30 => _tr('тест 30 сек', '30-sec test'), 60 => _tr('тест 1 мин', '1-min test'), 120 => _tr('тест 2 мин', '2-min test'), _ => _tr('тест по времени', 'timed test') }}';
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: CircleAvatar(
@@ -1526,7 +1519,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
             }
             final durationLabel = entry.durationSeconds == null
                 ? ''
-                : ' · ${entry.durationSeconds == 60 ? _tr('1 мин', '1 min') : _tr('3 мин', '3 min')}';
+                : ' · ${switch (entry.durationSeconds) { 30 => _tr('30 сек', '30 sec'), 60 => _tr('1 мин', '1 min'), 120 => _tr('2 мин', '2 min'), _ => _tr('по времени', 'timed') }}';
 
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 7),
@@ -2050,7 +2043,6 @@ class _TimedRepTestDialogState extends State<_TimedRepTestDialog> {
                   ButtonSegment(value: 30, label: Text(_tr('30 сек', '30 sec'))),
                   ButtonSegment(value: 60, label: Text(_tr('1 мин', '1 min'))),
                   ButtonSegment(value: 120, label: Text(_tr('2 мин', '2 min'))),
-                  ButtonSegment(value: 180, label: Text(_tr('3 мин', '3 min'))),
                 ],
                 selected: {_durationSeconds},
                 onSelectionChanged: (value) {
