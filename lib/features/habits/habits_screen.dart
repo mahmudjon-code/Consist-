@@ -1203,7 +1203,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                       labelText: tr(context, 'Единица измерения', 'Unit'),
                       border: const OutlineInputBorder(),
                     ),
-                    items: const [
+                    items: [
                       DropdownMenuItem(value: 'min', child: Text(tr(context, 'Минуты', 'Minutes'))),
                       DropdownMenuItem(value: 'hours', child: Text(tr(context, 'Часы', 'Hours'))),
                       DropdownMenuItem(value: 'pages', child: Text(tr(context, 'Страницы', 'Pages'))),
