@@ -396,6 +396,9 @@ class AppDatabase {
       CREATE INDEX IF NOT EXISTS idx_weekly_goals_dates
       ON weekly_goals(start_date, end_date)
     ''');
+    // Fresh installs must receive the same v6 schema as upgraded installs.
+    await _upgradeToVersion6(db);
+
   }
 
   Future<void> _createSportTimedRecordsTable(Database db) async {
