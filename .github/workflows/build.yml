@@ -3,7 +3,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, flutter-native-rewrite]
   workflow_dispatch:
 
 concurrency:
