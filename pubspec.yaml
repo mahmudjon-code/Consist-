@@ -43,4 +43,4 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: false
-  image_path: "assets/icon.jpg"
+  image_path: "assets/icon_crystal.png"
