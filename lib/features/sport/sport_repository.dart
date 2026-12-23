@@ -50,7 +50,7 @@ class SportEntry {
   final double amount;
   final String createdAt;
 
-  /// Non-null only for a saved 1-minute or 3-minute repetition test.
+  /// Non-null only for a saved 30-second, 1-minute, or 2-minute repetition test.
   final int? durationSeconds;
 
   factory SportEntry.fromMap(Map<String, Object?> row) {
@@ -295,7 +295,7 @@ class SportRepository {
     required int durationSeconds,
     required int repetitions,
   }) async {
-    if (![30, 60, 120, 180].contains(durationSeconds)) {
+    if (![30, 60, 120].contains(durationSeconds)) {
       throw ArgumentError.value(durationSeconds, 'durationSeconds');
     }
     if (repetitions <= 0) {
