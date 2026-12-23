@@ -671,6 +671,52 @@ jobs:
           print("Eight launcher icon choices configured.")
           PY
 
+      - name: Create large focus timer notification layout
+        run: |
+          set -euo pipefail
+          mkdir -p android/app/src/main/res/layout
+          cat > android/app/src/main/res/layout/notification_focus_timer.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:minHeight="76dp"
+              android:orientation="vertical"
+              android:gravity="center_vertical"
+              android:paddingStart="18dp"
+              android:paddingEnd="18dp"
+              android:paddingTop="8dp"
+              android:paddingBottom="8dp">
+              <TextView
+                  android:id="@+id/focus_notification_brand"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="Consist"
+                  android:textColor="#FFFFFFFF"
+                  android:textSize="12sp"
+                  android:textStyle="bold" />
+              <Chronometer
+                  android:id="@+id/focus_notification_clock"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:format="%s"
+                  android:textColor="#FFFFFFFF"
+                  android:textSize="34sp"
+                  android:textStyle="bold" />
+          </LinearLayout>
+          XML
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          path = Path("android/app/src/main/res/layout/notification_focus_timer.xml")
+          root = ET.parse(path).getroot()
+          ids = {node.attrib.get("{http://schemas.android.com/apk/res/android}id", "") for node in root.iter()}
+          expected = {"@+id/focus_notification_brand", "@+id/focus_notification_clock"}
+          if not expected.issubset(ids):
+              raise SystemExit("Focus notification layout is missing required views.")
+          print("PASS: large Consist timer notification layout created.")
+          PY
+
       - name: Configure persistent focus timer service
         run: |
           set -euo pipefail
