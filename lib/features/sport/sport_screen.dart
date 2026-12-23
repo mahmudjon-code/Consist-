@@ -127,6 +127,8 @@ class _SportScreenState extends ConsumerState<SportScreen> {
           _todaySummary(data),
           const SizedBox(height: 20),
           _weeklyStatistics(stats),
+          const SizedBox(height: 20),
+          _achievementsPanel(data),
           const SizedBox(height: 26),
           _sectionTitle(tr(context, 'Сегодня', 'Today'), tr(context, 'Твои упражнения', 'Your exercises')),
           const SizedBox(height: 12),
@@ -149,6 +151,135 @@ class _SportScreenState extends ConsumerState<SportScreen> {
           _history(data),
         ],
       ),
+    );
+  }
+
+  Widget _achievementsPanel(SportData data) {
+    final exerciseMap = {
+      for (final exercise in data.exercises) exercise.id: exercise,
+    };
+    final totalRepetitions = data.allEntries.fold<double>(0, (sum, entry) {
+      final exercise = exerciseMap[entry.exerciseId];
+      return sum + (exercise?.usesReps == true ? entry.amount : 0);
+    });
+    final activeDays = data.allEntries.map((entry) => entry.date).toSet().length;
+    final hasTraining = data.allEntries.isNotEmpty;
+    final hasTimedTest = data.timedRecords.isNotEmpty;
+
+    Widget achievement({
+      required IconData icon,
+      required String title,
+      required String description,
+      required bool unlocked,
+    }) {
+      return Expanded(
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 94),
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            color: unlocked ? _accent.withOpacity(0.10) : _card,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(
+              color: unlocked ? _accent.withOpacity(0.28) : _border,
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                unlocked ? icon : Icons.lock_outline_rounded,
+                color: unlocked ? _accent : _muted,
+                size: 21,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: _text,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      description,
+                      style: TextStyle(color: _muted, fontSize: 10),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle(
+          _tr('Достижения', 'Achievements'),
+          _tr('Твои спортивные этапы', 'Your fitness milestones'),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            achievement(
+              icon: Icons.flag_rounded,
+              title: _tr('Первый шаг', 'First step'),
+              description: _tr('Первая запись о тренировке', 'First workout entry'),
+              unlocked: hasTraining,
+            ),
+            const SizedBox(width: 9),
+            achievement(
+              icon: Icons.calendar_month_rounded,
+              title: _tr('Ритм', 'Consistency'),
+              description: _tr('Тренировки в 3 разных дня', 'Train on 3 different days'),
+              unlocked: activeDays >= 3,
+            ),
+          ],
+        ),
+        const SizedBox(height: 9),
+        Row(
+          children: [
+            achievement(
+              icon: Icons.repeat_rounded,
+              title: _tr('100 повторений', '100 repetitions'),
+              description: _tr('Всего 100 повторений', '100 total repetitions'),
+              unlocked: totalRepetitions >= 100,
+            ),
+            const SizedBox(width: 9),
+            achievement(
+              icon: Icons.workspace_premium_rounded,
+              title: _tr('500 повторений', '500 repetitions'),
+              description: _tr('Всего 500 повторений', '500 total repetitions'),
+              unlocked: totalRepetitions >= 500,
+            ),
+          ],
+        ),
+        const SizedBox(height: 9),
+        Row(
+          children: [
+            achievement(
+              icon: Icons.timer_rounded,
+              title: _tr('Первый тест', 'First timed test'),
+              description: _tr('Сохрани результат на время', 'Save your first timed result'),
+              unlocked: hasTimedTest,
+            ),
+            const SizedBox(width: 9),
+            achievement(
+              icon: Icons.local_fire_department_rounded,
+              title: _tr('10 активных дней', '10 active days'),
+              description: _tr('Тренировки в 10 разных дней', 'Train on 10 different days'),
+              unlocked: activeDays >= 10,
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -846,7 +977,9 @@ class _SportScreenState extends ConsumerState<SportScreen> {
   }
 
   Widget _timedRecordPanel(SportExercise exercise, SportData data) {
+    final thirtySeconds = data.bestTimedRecord(exercise.id, 30);
     final oneMinute = data.bestTimedRecord(exercise.id, 60);
+    final twoMinutes = data.bestTimedRecord(exercise.id, 120);
     final threeMinutes = data.bestTimedRecord(exercise.id, 180);
 
     Widget record(String label, int? value) => Expanded(
@@ -899,7 +1032,15 @@ class _SportScreenState extends ConsumerState<SportScreen> {
           ),
           Row(
             children: [
+              record(_tr('30 секунд', '30 seconds'), thirtySeconds),
+              const SizedBox(width: 8),
               record(_tr('1 минута', '1 minute'), oneMinute),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              record(_tr('2 минуты', '2 minutes'), twoMinutes),
               const SizedBox(width: 8),
               record(_tr('3 минуты', '3 minutes'), threeMinutes),
             ],
@@ -1906,7 +2047,9 @@ class _TimedRepTestDialogState extends State<_TimedRepTestDialog> {
               const SizedBox(height: 9),
               SegmentedButton<int>(
                 segments: [
+                  ButtonSegment(value: 30, label: Text(_tr('30 сек', '30 sec'))),
                   ButtonSegment(value: 60, label: Text(_tr('1 мин', '1 min'))),
+                  ButtonSegment(value: 120, label: Text(_tr('2 мин', '2 min'))),
                   ButtonSegment(value: 180, label: Text(_tr('3 мин', '3 min'))),
                 ],
                 selected: {_durationSeconds},

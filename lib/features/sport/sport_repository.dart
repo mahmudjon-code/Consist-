@@ -295,7 +295,7 @@ class SportRepository {
     required int durationSeconds,
     required int repetitions,
   }) async {
-    if (durationSeconds != 60 && durationSeconds != 180) {
+    if (![30, 60, 120, 180].contains(durationSeconds)) {
       throw ArgumentError.value(durationSeconds, 'durationSeconds');
     }
     if (repetitions <= 0) {

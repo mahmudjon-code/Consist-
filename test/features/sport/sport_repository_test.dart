@@ -27,8 +27,26 @@ void main() {
     createdAt: '2026-12-23T11:00:00.000',
   );
 
-  const threeMinuteRecord = SportTimedRecord(
+  const thirtySecondRecord = SportTimedRecord(
     id: 2,
+    exerciseId: 'pushups',
+    date: '2026-12-23',
+    durationSeconds: 30,
+    repetitions: 10,
+    createdAt: '2026-12-23T11:30:00.000',
+  );
+
+  const twoMinuteRecord = SportTimedRecord(
+    id: 3,
+    exerciseId: 'pushups',
+    date: '2026-12-23',
+    durationSeconds: 120,
+    repetitions: 90,
+    createdAt: '2026-12-23T11:45:00.000',
+  );
+
+  const threeMinuteRecord = SportTimedRecord(
+    id: 4,
     exerciseId: 'pushups',
     date: '2026-12-23',
     durationSeconds: 180,
@@ -39,17 +57,22 @@ void main() {
   SportData sampleData() => const SportData(
         exercises: [exercise],
         entries: [manualEntry],
-        timedRecords: [oneMinuteRecord, threeMinuteRecord],
+        timedRecords: [
+          thirtySecondRecord,
+          oneMinuteRecord,
+          twoMinuteRecord,
+          threeMinuteRecord,
+        ],
         today: '2026-12-23',
       );
 
   test('timed test results are included in daily and weekly totals', () {
     final data = sampleData();
 
-    expect(data.totalForExerciseToday('pushups'), 185);
-    expect(data.totalForExerciseLastDays('pushups'), 185);
-    expect(data.totalForExercise('pushups'), 185);
-    expect(data.todayEntries, hasLength(3));
+    expect(data.totalForExerciseToday('pushups'), 285);
+    expect(data.totalForExerciseLastDays('pushups'), 285);
+    expect(data.totalForExercise('pushups'), 285);
+    expect(data.todayEntries, hasLength(5));
   });
 
   test('timed test results are represented once in unified history', () {
@@ -58,11 +81,12 @@ void main() {
         .where((entry) => entry.durationSeconds != null)
         .toList();
 
-    expect(data.allEntries, hasLength(3));
-    expect(timedEntries, hasLength(2));
+    expect(data.allEntries, hasLength(5));
+    expect(timedEntries, hasLength(4));
     expect(timedEntries.map((entry) => entry.durationSeconds).toSet(),
-        {60, 180});
-    expect(timedEntries.map((entry) => entry.amount).toSet(), {55.0, 110.0});
+        {30, 60, 120, 180});
+    expect(timedEntries.map((entry) => entry.amount).toSet(),
+        {10.0, 55.0, 90.0, 110.0});
   });
 
   test('timed test results contribute to active training days', () {

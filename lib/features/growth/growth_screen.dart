@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
 import 'growth_extra_sections.dart';
 import '../analytics/smart_analytics_screen.dart';
-import '../calendar/activity_calendar_screen.dart';
 import '../achievements/achievement_system_screen.dart';
 
 class GrowthScreen extends ConsumerStatefulWidget {
@@ -1775,7 +1774,6 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
   Widget _featureLaunchers(BuildContext context) {
     final items = [
       (Icons.insights_rounded, _t('Умная аналитика', 'Smart Analytics'), const SmartAnalyticsScreen()),
-      (Icons.calendar_month_rounded, _t('Календарь активности', 'Activity Calendar'), const ActivityCalendarScreen()),
       (Icons.workspace_premium_rounded, _t('Система достижений', 'Achievement System'), const AchievementSystemScreen()),
     ];
     return Column(children: items.map((item) => Padding(
