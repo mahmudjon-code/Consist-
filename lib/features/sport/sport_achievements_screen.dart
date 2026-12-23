@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import 'sport_repository.dart';
 
 class SportAchievementsScreen extends StatelessWidget {
-  const SportAchievementsScreen({super.key, required this.data});
+  const SportAchievementsScreen({super.key, required this.data, required this.isRussian});
 
   final SportData data;
+  final bool isRussian;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +42,7 @@ class SportAchievementsScreen extends StatelessWidget {
     ];
 
     final unlocked = achievements.where((item) => item.progress >= item.target).length;
-    final isRu = Localizations.localeOf(context).languageCode == 'ru';
+    final isRu = isRussian;
 
     return Scaffold(
       appBar: AppBar(title: Text(isRu ? 'Достижения' : 'Achievements')),
@@ -112,7 +113,7 @@ class _AchievementTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final unlocked = item.progress >= item.target;
-    final progress = (item.progress / item.target).clamp(0.0, 1.0);
+    final progress = (item.progress / item.target).clamp(0.0, 1.0).toDouble();
     final current = item.progress >= item.target
         ? item.target.toInt().toString()
         : item.progress.toInt().toString();
