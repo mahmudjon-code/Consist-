@@ -10,7 +10,7 @@ class AppDatabase {
 
   static final AppDatabase instance = AppDatabase._();
 
-  static const int schemaVersion = 5;
+  static const int schemaVersion = 6;
 
   Database? _db;
 
@@ -59,9 +59,107 @@ class AppDatabase {
       await _createSportTimedRecordsTable(db);
       await _insertAdditionalSportExercises(db);
     }
+    if (oldVersion < 6) {
+      await _upgradeToVersion6(db);
+    }
   }
 
   /// Creates missing tables. Existing tables and rows are not replaced.
+  /// Additive migration for the Consist 1.6 habits and skills system.
+  /// Existing rows are preserved; no old table is dropped or rewritten.
+  Future<void> _upgradeToVersion6(Database db) async {
+    await _ensureColumn(db, 'habits', 'habit_type', "TEXT NOT NULL DEFAULT 'simple'");
+    await _ensureColumn(db, 'habits', 'target_value', 'REAL NOT NULL DEFAULT 1');
+    await _ensureColumn(db, 'habits', 'unit', "TEXT NOT NULL DEFAULT 'times'");
+    await _ensureColumn(db, 'habits', 'completion_threshold', 'INTEGER NOT NULL DEFAULT 100');
+    await _ensureColumn(db, 'habits', 'schedule_days', "TEXT NOT NULL DEFAULT '1,2,3,4,5,6,7'");
+    await _ensureColumn(db, 'habits', 'is_paused', 'INTEGER NOT NULL DEFAULT 0');
+    await _ensureColumn(db, 'habits', 'pause_until', 'TEXT');
+    await _ensureColumn(db, 'habits', 'pause_started_at', 'TEXT');
+    await _ensureColumn(db, 'habit_log', 'actual_value', 'REAL');
+    await _ensureColumn(db, 'habit_log', 'note', "TEXT NOT NULL DEFAULT ''");
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS habit_skill_links (
+        habit_id TEXT NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+        skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (habit_id, skill_id)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS skill_sessions (
+        id TEXT PRIMARY KEY,
+        skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+        date TEXT NOT NULL,
+        duration_seconds INTEGER NOT NULL DEFAULT 0 CHECK (duration_seconds >= 0),
+        started_at TEXT,
+        ended_at TEXT,
+        note TEXT NOT NULL DEFAULT '',
+        source TEXT NOT NULL DEFAULT 'manual',
+        source_habit_id TEXT
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_skill_sessions_skill_date ON skill_sessions(skill_id, date)');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS skill_goals (
+        id TEXT PRIMARY KEY,
+        skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        goal_type TEXT NOT NULL DEFAULT 'measurable',
+        target_value REAL,
+        current_value REAL NOT NULL DEFAULT 0,
+        unit TEXT NOT NULL DEFAULT '',
+        due_date TEXT,
+        status TEXT NOT NULL DEFAULT 'active',
+        created_at TEXT NOT NULL,
+        completed_at TEXT
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_skill_goals_skill_status ON skill_goals(skill_id, status)');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS skill_criteria (
+        id TEXT PRIMARY KEY,
+        skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        criterion_type TEXT NOT NULL DEFAULT 'result',
+        weight INTEGER NOT NULL DEFAULT 0,
+        required INTEGER NOT NULL DEFAULT 0,
+        position INTEGER NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 1
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS skill_results (
+        id TEXT PRIMARY KEY,
+        skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+        criterion_id TEXT REFERENCES skill_criteria(id) ON DELETE SET NULL,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        evidence_url TEXT,
+        achieved_at TEXT NOT NULL,
+        confirmed INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_skill_results_skill_date ON skill_results(skill_id, achieved_at)');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS skill_level_history (
+        id TEXT PRIMARY KEY,
+        skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+        level INTEGER NOT NULL,
+        started_at TEXT NOT NULL,
+        completed_at TEXT,
+        progress_snapshot REAL NOT NULL DEFAULT 0
+      )
+    ''');
+  }
+
   Future<void> _createTables(Database db) async {
     // App settings.
     await db.execute('''
