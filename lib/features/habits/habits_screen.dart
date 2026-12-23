@@ -56,6 +56,14 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     try {
       final db = await AppDatabase.instance.database;
 
+      final now = DateTime.now();
+      final today = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      await db.update(
+        'habits',
+        {'is_paused': 0, 'pause_until': null, 'pause_started_at': null},
+        where: 'is_paused = 1 AND pause_until IS NOT NULL AND pause_until < ?',
+        whereArgs: [today],
+      );
       final habits = await db.query(
         'habits',
         orderBy: 'position ASC, created_at ASC',
