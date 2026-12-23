@@ -549,7 +549,7 @@ jobs:
                   main_activity.remove(intent_filter)
 
           png_icons = {
-              "Default": ("ic_consist_default", "assets/icon.jpg"),
+              "Default": ("ic_consist_default", "assets/icon_crystal.png"),
               "Aura": ("ic_consist_aura", "assets/icon_aura.png"),
               "Cube": ("ic_consist_cube", "assets/icon_cube.png"),
               "Lunar": ("ic_consist_lunar", "assets/icon_lunar.png"),
