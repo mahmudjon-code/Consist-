@@ -23,6 +23,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
   String _t(String ru, String en) => _english ? en : ru;
   final Map<String, _GrowthDay> _days = {};
   final List<_CategoryDay> _categoryRows = [];
+  final Map<String, List<_SportCalendarEntry>> _sportEntriesByDate = {};
 
   bool _loading = true;
   String _metric = 'tasks';
@@ -30,6 +31,8 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
 
   late DateTime _selectedDate;
   late DateTime _visibleMonth;
+  late DateTime _selectedSportDate;
+  late DateTime _sportVisibleMonth;
 
   static const int _categoryCount = 6;
 
@@ -55,6 +58,8 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
     final now = DateTime.now();
     _selectedDate = DateTime(now.year, now.month, now.day);
     _visibleMonth = DateTime(now.year, now.month);
+    _selectedSportDate = DateTime(now.year, now.month, now.day);
+    _sportVisibleMonth = DateTime(now.year, now.month);
 
     _load();
   }
@@ -231,6 +236,46 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
         day.sportMinutes = _decimal(row['minutes']);
       }
 
+      // Detailed sport history for the dedicated sport calendar.
+      final sportDetailRows = await db.rawQuery('''
+        SELECT
+          e.date AS date,
+          x.name AS exercise_name,
+          x.unit AS unit,
+          e.amount AS amount,
+          NULL AS duration_seconds,
+          0 AS timed_test,
+          e.created_at AS created_at
+        FROM sport_entries e
+        INNER JOIN sport_exercises x ON x.id = e.exercise_id
+        UNION ALL
+        SELECT
+          t.date AS date,
+          x.name AS exercise_name,
+          'reps' AS unit,
+          t.repetitions AS amount,
+          t.duration_seconds AS duration_seconds,
+          1 AS timed_test,
+          t.created_at AS created_at
+        FROM sport_timed_records t
+        INNER JOIN sport_exercises x ON x.id = t.exercise_id
+        ORDER BY date DESC, created_at DESC
+      ''');
+
+      final nextSportEntries = <String, List<_SportCalendarEntry>>{};
+      for (final row in sportDetailRows) {
+        final key = row['date'] as String;
+        nextSportEntries.putIfAbsent(key, () => []).add(
+          _SportCalendarEntry(
+            exerciseName: row['exercise_name']?.toString() ?? '',
+            unit: row['unit']?.toString() ?? 'reps',
+            amount: _decimal(row['amount']),
+            durationSeconds: (row['duration_seconds'] as num?)?.toInt(),
+            isTimedTest: _number(row['timed_test']) == 1,
+          ),
+        );
+      }
+
       // ---------------------------------------------------------
       // SLEEP DATA
       // ---------------------------------------------------------
@@ -281,6 +326,10 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
         _categoryRows
           ..clear()
           ..addAll(nextCategories);
+
+        _sportEntriesByDate
+          ..clear()
+          ..addAll(nextSportEntries);
 
         _loading = false;
       });
@@ -1662,6 +1711,310 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
   }
 
   // =============================================================
+  // SPORT ACTIVITY CALENDAR
+  // =============================================================
+
+  Widget _sportCalendar() {
+    final firstDay = DateTime(
+      _sportVisibleMonth.year,
+      _sportVisibleMonth.month,
+      1,
+    );
+    final daysInMonth = DateTime(
+      _sportVisibleMonth.year,
+      _sportVisibleMonth.month + 1,
+      0,
+    ).day;
+    final leading = firstDay.weekday - 1;
+    final totalCells = ((leading + daysInMonth + 6) ~/ 7) * 7;
+    final today = _today();
+    final currentMonth = DateTime(today.year, today.month);
+    final canGoForward = _sportVisibleMonth.isBefore(currentMonth);
+
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              IconButton(
+                onPressed: () => setState(() {
+                  _sportVisibleMonth = DateTime(
+                    _sportVisibleMonth.year,
+                    _sportVisibleMonth.month - 1,
+                  );
+                }),
+                icon: const Icon(Icons.chevron_left_rounded),
+                color: _text,
+              ),
+              Expanded(
+                child: Text(
+                  '${_monthName(_sportVisibleMonth.month)} ${_sportVisibleMonth.year}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: _text,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: canGoForward
+                    ? () => setState(() {
+                          _sportVisibleMonth = DateTime(
+                            _sportVisibleMonth.year,
+                            _sportVisibleMonth.month + 1,
+                          );
+                        })
+                    : null,
+                icon: const Icon(Icons.chevron_right_rounded),
+                color: _text,
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Row(
+            children: [
+              _t('Пн', 'Mon'), _t('Вт', 'Tue'), _t('Ср', 'Wed'),
+              _t('Чт', 'Thu'), _t('Пт', 'Fri'), _t('Сб', 'Sat'), _t('Вс', 'Sun'),
+            ].map((name) => Expanded(
+              child: Center(
+                child: Text(
+                  name,
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            )).toList(),
+          ),
+          const SizedBox(height: 9),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: totalCells,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 7,
+              mainAxisSpacing: 7,
+              crossAxisSpacing: 5,
+              childAspectRatio: 0.9,
+            ),
+            itemBuilder: (context, index) {
+              final dayNumber = index - leading + 1;
+              if (dayNumber < 1 || dayNumber > daysInMonth) {
+                return const SizedBox.shrink();
+              }
+              final date = DateTime(
+                _sportVisibleMonth.year,
+                _sportVisibleMonth.month,
+                dayNumber,
+              );
+              final key = _dateKey(date);
+              final entries = _sportEntriesByDate[key] ?? const [];
+              final hasSport = entries.isNotEmpty;
+              final selected = _dateKey(_selectedSportDate) == key;
+              final isToday = _dateKey(today) == key;
+
+              return InkWell(
+                borderRadius: BorderRadius.circular(11),
+                onTap: () => setState(() => _selectedSportDate = date),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? _accent.withOpacity(0.24)
+                        : _accent.withOpacity(hasSport ? 0.28 : 0.045),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: selected || isToday
+                          ? _accent
+                          : Colors.transparent,
+                      width: selected ? 1.6 : 1,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '$dayNumber',
+                        style: TextStyle(
+                          color: selected ? _accent : _text,
+                          fontSize: 12,
+                          fontWeight: selected || isToday || hasSport
+                              ? FontWeight.w800
+                              : FontWeight.w500,
+                        ),
+                      ),
+                      if (hasSport) ...[
+                        const SizedBox(height: 3),
+                        Container(
+                          width: 5,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: _accent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: _accent,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Text(
+                _t('День с тренировкой', 'Workout day'),
+                style: TextStyle(color: _muted, fontSize: 10),
+              ),
+              const SizedBox(width: 16),
+              Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  border: Border.all(color: _accent),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                _t('Сегодня', 'Today'),
+                style: TextStyle(color: _muted, fontSize: 10),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _selectedSportDay() {
+    final key = _dateKey(_selectedSportDate);
+    final entries = _sportEntriesByDate[key] ?? const <_SportCalendarEntry>[];
+    final totalReps = entries
+        .where((entry) => entry.unit == 'reps')
+        .fold<double>(0, (sum, entry) => sum + entry.amount);
+    final totalMinutes = entries
+        .where((entry) => entry.unit == 'min')
+        .fold<double>(0, (sum, entry) => sum + entry.amount);
+
+    String amountLabel(_SportCalendarEntry entry) {
+      final amount = entry.amount == entry.amount.roundToDouble()
+          ? entry.amount.toInt().toString()
+          : entry.amount.toStringAsFixed(1);
+      if (entry.isTimedTest && entry.durationSeconds != null) {
+        final seconds = entry.durationSeconds!;
+        final duration = seconds < 60
+            ? '${seconds} ${_t('сек', 'sec')}'
+            : '${seconds ~/ 60} ${_t('мин', 'min')}';
+        return '$duration · $amount ${_t('повт.', 'reps')}';
+      }
+      return entry.unit == 'min'
+          ? '$amount ${_t('мин', 'min')}'
+          : '$amount ${_t('повторений', 'reps')}';
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _dateLabelForSport(_selectedSportDate),
+            style: TextStyle(
+              color: _text,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _t(
+              '${entries.length} записей · ${totalReps.toStringAsFixed(0)} повторений · ${totalMinutes.toStringAsFixed(0)} мин',
+              '${entries.length} records · ${totalReps.toStringAsFixed(0)} reps · ${totalMinutes.toStringAsFixed(0)} min',
+            ),
+            style: TextStyle(color: _muted, fontSize: 11),
+          ),
+          const SizedBox(height: 12),
+          if (entries.isEmpty)
+            Text(
+              _t('В этот день спортивных записей нет.', 'No workout records on this day.'),
+              style: TextStyle(color: _muted, fontSize: 12),
+            )
+          else
+            for (final entry in entries)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: _accent.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        entry.unit == 'min'
+                            ? Icons.timer_outlined
+                            : Icons.fitness_center_rounded,
+                        color: _accent,
+                        size: 17,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        entry.exerciseName,
+                        style: TextStyle(
+                          color: _text,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      amountLabel(entry),
+                      style: TextStyle(
+                        color: _accent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  String _dateLabelForSport(DateTime date) => _fullDate(date);
+
+  // =============================================================
   // SELECTED DAY
   // =============================================================
 
@@ -1849,6 +2202,20 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
           const SizedBox(height: 14),
 
           _selectedDay(),
+          const SizedBox(height: 24),
+
+          Text(
+            _t('Календарь спортивной активности', 'Sport activity calendar'),
+            style: TextStyle(
+              color: _text,
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _sportCalendar(),
+          const SizedBox(height: 14),
+          _selectedSportDay(),
         ],
       ),
     );
@@ -2026,6 +2393,22 @@ class _Activity3DChartPainter extends CustomPainter {
 // ===============================================================
 // DATA MODELS
 // ===============================================================
+
+class _SportCalendarEntry {
+  const _SportCalendarEntry({
+    required this.exerciseName,
+    required this.unit,
+    required this.amount,
+    required this.durationSeconds,
+    required this.isTimedTest,
+  });
+
+  final String exerciseName;
+  final String unit;
+  final double amount;
+  final int? durationSeconds;
+  final bool isTimedTest;
+}
 
 class _GrowthDay {
   int tasksTotal = 0;
