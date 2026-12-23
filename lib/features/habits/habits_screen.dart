@@ -182,10 +182,6 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         if (streak > 0 || (habitId == id && !wasCompleted)) {
           activeHabitNames.add(name);
           if (!done) pendingHabitNames.add(name);
-          final daysSince = _daysSinceLastCompletion(habitId, _history);
-          if (daysSince >= 2 && daysSince <= 3) {
-            protectionEndingNames.add(name);
-          }
         }
       }
       unawaited(
@@ -1208,11 +1204,11 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                       border: const OutlineInputBorder(),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'min', child: Text('Minutes')),
-                      DropdownMenuItem(value: 'hours', child: Text('Hours')),
-                      DropdownMenuItem(value: 'pages', child: Text('Pages')),
-                      DropdownMenuItem(value: 'tasks', child: Text('Tasks')),
-                      DropdownMenuItem(value: 'reps', child: Text('Repetitions')),
+                      DropdownMenuItem(value: 'min', child: Text(tr(context, 'Минуты', 'Minutes'))),
+                      DropdownMenuItem(value: 'hours', child: Text(tr(context, 'Часы', 'Hours'))),
+                      DropdownMenuItem(value: 'pages', child: Text(tr(context, 'Страницы', 'Pages'))),
+                      DropdownMenuItem(value: 'tasks', child: Text(tr(context, 'Задачи', 'Tasks'))),
+                      DropdownMenuItem(value: 'reps', child: Text(tr(context, 'Повторения', 'Repetitions'))),
                     ],
                     onChanged: (value) => setState(() => _newHabitUnit = value ?? 'min'),
                   ),
