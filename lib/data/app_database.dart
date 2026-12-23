@@ -80,6 +80,16 @@ class AppDatabase {
     await _ensureColumn(db, 'habit_log', 'note', "TEXT NOT NULL DEFAULT ''");
 
     await db.execute('''
+      CREATE TABLE IF NOT EXISTS habit_pause_periods (
+        id TEXT PRIMARY KEY,
+        habit_id TEXT NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+        started_on TEXT NOT NULL,
+        ended_on TEXT
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_habit_pause_periods_habit ON habit_pause_periods(habit_id, started_on)');
+
+    await db.execute('''
       CREATE TABLE IF NOT EXISTS habit_skill_links (
         habit_id TEXT NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
         skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
