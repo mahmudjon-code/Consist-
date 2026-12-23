@@ -26,6 +26,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
   Stopwatch? _stopwatch;
   String? _timerExerciseId;
   int _timerSeconds = 0;
+  int _timerTargetSeconds = 0;
 
   Color get _accent => Theme.of(context).colorScheme.primary;
   Color get _surface => Theme.of(context).colorScheme.surface;
@@ -932,44 +933,55 @@ class _SportScreenState extends ConsumerState<SportScreen> {
             )
           else
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 9,
-              ),
+              padding: const EdgeInsets.all(11),
               decoration: BoxDecoration(
                 color: _surface,
                 borderRadius: BorderRadius.circular(13),
                 border: Border.all(color: _border),
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      isRunning
-                          ? '${tr(context, 'Таймер', 'Timer')}: ${_formatStopwatch(_timerSeconds)}'
-                          : tr(context, 'Запиши время упражнения', 'Record exercise time'),
-                      style: TextStyle(
-                        color: isRunning ? _accent : _muted,
-                        fontSize: 12,
-                        fontWeight: isRunning
-                            ? FontWeight.w700
-                            : FontWeight.w400,
-                      ),
+              child: isRunning
+                  ? Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${tr(context, 'Осталось', 'Remaining')}: ${_formatStopwatch((_timerTargetSeconds - _timerSeconds).clamp(0, _timerTargetSeconds))}',
+                            style: TextStyle(
+                              color: _accent,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        FilledButton.icon(
+                          onPressed: _stopTimer,
+                          icon: const Icon(Icons.stop_rounded, size: 18),
+                          label: Text(tr(context, 'Стоп', 'Stop')),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          _tr('Выбери длительность подхода', 'Choose set duration'),
+                          style: TextStyle(color: _muted, fontSize: 12),
+                        ),
+                        const SizedBox(height: 9),
+                        Row(
+                          children: [
+                            for (final seconds in [60, 120, 300]) ...[
+                              if (seconds != 60) const SizedBox(width: 7),
+                              Expanded(
+                                child: FilledButton.tonal(
+                                  onPressed: () => _startTimer(exercise, seconds),
+                                  child: Text(_formatStopwatch(seconds)),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
                     ),
-                  ),
-                  FilledButton.icon(
-                    onPressed: () =>
-                        isRunning ? _stopTimer() : _startTimer(exercise),
-                    icon: Icon(
-                      isRunning
-                          ? Icons.stop_rounded
-                          : Icons.play_arrow_rounded,
-                      size: 18,
-                    ),
-                    label: Text(isRunning ? tr(context, 'Стоп', 'Stop') : tr(context, 'Таймер', 'Timer')),
-                  ),
-                ],
-              ),
             ),
         ],
       ),
@@ -1715,13 +1727,14 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     );
   }
 
-  void _startTimer(SportExercise exercise) {
+  void _startTimer(SportExercise exercise, int targetSeconds) {
     _timer?.cancel();
     _stopwatch?.stop();
 
     setState(() {
       _timerExerciseId = exercise.id;
       _timerSeconds = 0;
+      _timerTargetSeconds = targetSeconds;
       _stopwatch = Stopwatch()..start();
     });
 
@@ -1729,62 +1742,64 @@ class _SportScreenState extends ConsumerState<SportScreen> {
       const Duration(milliseconds: 250),
       (_) {
         if (!mounted || _stopwatch == null) return;
-
-        setState(() {
-          _timerSeconds = _stopwatch!.elapsed.inSeconds;
-        });
+        final elapsed = _stopwatch!.elapsed.inSeconds;
+        if (elapsed >= _timerTargetSeconds) {
+          unawaited(_stopTimer(completed: true));
+          return;
+        }
+        setState(() => _timerSeconds = elapsed);
       },
     );
   }
 
-  Future<void> _stopTimer() async {
+  Future<void> _stopTimer({bool completed = false}) async {
     _timer?.cancel();
     _stopwatch?.stop();
 
     final exerciseId = _timerExerciseId;
-    final seconds = _stopwatch?.elapsed.inSeconds ?? 0;
+    final targetSeconds = _timerTargetSeconds;
+    final elapsedSeconds = _stopwatch?.elapsed.inSeconds ?? 0;
+    final seconds = completed ? targetSeconds : elapsedSeconds;
 
-    setState(() {
-      _timerExerciseId = null;
-      _timerSeconds = 0;
-      _stopwatch = null;
-    });
-
-    if (exerciseId == null) return;
-
-    if (seconds < 1) {
-      _message(tr(context, 'Слишком короткая запись.', 'The recorded time is too short.'));
-      return;
+    if (mounted) {
+      setState(() {
+        _timerExerciseId = null;
+        _timerSeconds = 0;
+        _timerTargetSeconds = 0;
+        _stopwatch = null;
+      });
     }
 
-    final minutes = seconds / 60.0;
+    if (exerciseId == null) return;
+    if (seconds < 1) return;
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(tr(context, 'Сохранить время?', 'Save time?')),
-        content: Text(
-          '${_tr('Продолжительность', 'Duration')}: ${_formatStopwatch(seconds)}',
+    if (!completed) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(tr(context, 'Сохранить время?', 'Save time?')),
+          content: Text(
+            '${_tr('Продолжительность', 'Duration')}: ${_formatStopwatch(seconds)}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(tr(context, 'Отмена', 'Cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(tr(context, 'Сохранить', 'Save')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(tr(context, 'Отмена', 'Cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(tr(context, 'Сохранить', 'Save')),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true) return;
+      );
+      if (confirmed != true) return;
+    }
 
     await _perform(
       () => ref.read(sportProvider.notifier).addEntry(
             exerciseId: exerciseId,
-            amount: minutes,
+            amount: seconds / 60.0,
           ),
     );
   }
