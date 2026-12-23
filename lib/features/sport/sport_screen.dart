@@ -944,7 +944,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            '${tr(context, 'Осталось', 'Remaining')}: ${_formatStopwatch((_timerTargetSeconds - _timerSeconds).clamp(0, _timerTargetSeconds))}',
+                            '${tr(context, 'Осталось', 'Remaining')}: ${_formatStopwatch((_timerTargetSeconds - _timerSeconds).clamp(0, _timerTargetSeconds).toInt())}',
                             style: TextStyle(
                               color: _accent,
                               fontSize: 15,
