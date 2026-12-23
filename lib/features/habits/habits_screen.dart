@@ -242,6 +242,62 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     }
   }
 
+  Future<void> _editSchedule(Map<String, dynamic> habit) async {
+    final selected = _scheduledWeekdays(habit);
+    final result = await showDialog<Set<int>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(tr(context, 'Дни привычки', 'Habit schedule')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(7, (index) {
+              final day = index + 1;
+              return CheckboxListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                value: selected.contains(day),
+                title: Text(localizedWeekday(context, day)),
+                onChanged: (value) => setDialogState(() {
+                  if (value == true) {
+                    selected.add(day);
+                  } else if (selected.length > 1) {
+                    selected.remove(day);
+                  }
+                }),
+              );
+            }),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(tr(context, 'Отмена', 'Cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, selected),
+              child: Text(tr(context, 'Сохранить', 'Save')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == null || result.isEmpty) return;
+    try {
+      final db = await AppDatabase.instance.database;
+      final days = result.toList()..sort();
+      await db.update(
+        'habits',
+        {'schedule_days': days.join(',')},
+        where: 'id = ?',
+        whereArgs: [habit['id']],
+      );
+      notifyAppDataChanged();
+      await _load();
+    } catch (e) {
+      _message(tr(context, 'Не удалось изменить расписание: $e', 'Could not update schedule: $e'));
+    }
+  }
+
   Future<void> _togglePause(Map<String, dynamic> habit) async {
     final db = await AppDatabase.instance.database;
     final id = habit['id'] as String;
@@ -862,6 +918,12 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                   : scheme.onSurface,
                             ),
                           ),
+                        ),
+                        IconButton(
+                          tooltip: tr(context, 'Расписание', 'Schedule'),
+                          onPressed: () => _editSchedule(habit),
+                          icon: Icon(Icons.calendar_month_outlined,
+                              color: scheme.onSurface.withOpacity(0.55)),
                         ),
                         IconButton(
                           tooltip: (habit['is_paused'] as int? ?? 0) == 1
