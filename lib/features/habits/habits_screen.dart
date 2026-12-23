@@ -9,6 +9,7 @@ import '../../core/data_refresh.dart';
 import '../../core/strings.dart';
 import '../../data/app_database.dart';
 import 'skills_section.dart';
+import 'habit_streaks.dart';
 import '../settings/notification_service.dart';
 
 class HabitsScreen extends ConsumerStatefulWidget {
@@ -23,6 +24,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
   Set<String> _completed = {};
   Map<String, Set<String>> _history = {};
   Set<String> _promotedHabitIds = {};
+  Map<String, List<HabitPausePeriod>> _pausePeriods = {};
 
   bool _loading = true;
   bool _saving = false;
@@ -60,6 +62,16 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       );
 
       final logs = await db.query('habit_log');
+      final pauseRows = await db.query('habit_pause_periods');
+      final pausePeriods = <String, List<HabitPausePeriod>>{};
+      for (final row in pauseRows) {
+        final start = DateTime.tryParse(row['started_on'] as String? ?? '');
+        final endValue = row['ended_on'] as String?;
+        final end = endValue == null ? null : DateTime.tryParse(endValue);
+        if (start == null) continue;
+        pausePeriods.putIfAbsent(row['habit_id'] as String, () => <HabitPausePeriod>[])
+            .add(HabitPausePeriod(startedOn: start, endedOn: end));
+      }
       final personalAchievements = await db.query(
         'personal_achievements', columns: ['source_habit_id'],
         where: "category = 'habit'",
@@ -84,7 +96,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       for (final habit in habits) {
         final id = habit['id'] as String;
         final name = habit['name'] as String? ?? '';
-        if (_streakFromHistory(id, history) > 0) {
+        if (_streakFromHistory(id, history, habit: habit, pauses: pausePeriods[id] ?? const []) > 0) {
           activeHabitNames.add(name);
           if (!(history[todayKey()]?.contains(id) ?? false)) {
             pendingHabitNames.add(name);
@@ -108,6 +120,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         _habits = habits;
         _history = history;
         _promotedHabitIds = promotedIds;
+        _pausePeriods = pausePeriods;
         _completed = Set<String>.from(
           history[todayKey()] ?? <String>{},
         );
@@ -218,6 +231,80 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       _message(tr(context, 'Не удалось добавить привычку: $e', 'Could not add habit: $e'));
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _togglePause(Map<String, dynamic> habit) async {
+    final db = await AppDatabase.instance.database;
+    final id = habit['id'] as String;
+    final paused = (habit['is_paused'] as int? ?? 0) == 1;
+    String key(DateTime value) =>
+        '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
+
+    try {
+      if (paused) {
+        final yesterday = DateTime.now().subtract(const Duration(days: 1));
+        await db.update(
+          'habit_pause_periods',
+          {'ended_on': key(yesterday)},
+          where: 'habit_id = ? AND ended_on IS NULL',
+          whereArgs: [id],
+        );
+        await db.update('habits', {
+          'is_paused': 0,
+          'pause_until': null,
+          'pause_started_at': null,
+        }, where: 'id = ?', whereArgs: [id]);
+      } else {
+        final mode = await showDialog<int>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(tr(context, 'Приостановить привычку', 'Pause habit')),
+            content: Text(tr(
+              context,
+              'Серия не будет прерываться во время паузы.',
+              'Your streak will be preserved during the pause.',
+            )),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, 0),
+                child: Text(tr(context, 'Без срока', 'Indefinitely')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, 1),
+                child: Text(tr(context, 'До даты…', 'Until a date…')),
+              ),
+            ],
+          ),
+        );
+        if (mode == null) return;
+        DateTime? until;
+        if (mode == 1) {
+          until = await showDatePicker(
+            context: context,
+            initialDate: DateTime.now().add(const Duration(days: 7)),
+            firstDate: DateTime.now(),
+            lastDate: DateTime.now().add(const Duration(days: 365)),
+          );
+          if (until == null) return;
+        }
+        final today = DateTime.now();
+        await db.insert('habit_pause_periods', {
+          'id': DateTime.now().microsecondsSinceEpoch.toString(),
+          'habit_id': id,
+          'started_on': key(today),
+          'ended_on': until == null ? null : key(until),
+        });
+        await db.update('habits', {
+          'is_paused': 1,
+          'pause_until': until == null ? null : key(until),
+          'pause_started_at': key(today),
+        }, where: 'id = ?', whereArgs: [id]);
+      }
+      notifyAppDataChanged();
+      await _load();
+    } catch (e) {
+      _message(tr(context, 'Не удалось изменить паузу: $e', 'Could not update pause: $e'));
     }
   }
 
@@ -353,55 +440,32 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     return dates;
   }
 
-  int _streakFromHistory(String id, Map<String, Set<String>> history) {
-    final dates = _completedDates(id, history);
-    if (dates.isEmpty) return 0;
+  Set<int> _scheduledWeekdays(Map<String, dynamic> habit) {
+    final raw = habit['schedule_days'] as String? ?? '1,2,3,4,5,6,7';
+    return raw.split(',').map(int.tryParse).whereType<int>()
+        .where((day) => day >= 1 && day <= 7).toSet();
+  }
 
-    final today = DateTime.now();
-    final todayDate = DateTime(today.year, today.month, today.day);
-    final last = dates.last;
-    final daysSinceLast = todayDate.difference(last).inDays;
-    // Two consecutive missed days are protected. On the third missed day,
-    // the current streak ends unless the habit has been completed again.
-    if (daysSinceLast > 3) return 0;
-
-    var streak = 1;
-    DateTime previous = dates.first;
-    DateTime? lastFreezeUsed;
-
-    for (var i = 1; i < dates.length; i++) {
-      final current = dates[i];
-      final gap = current.difference(previous).inDays;
-      if (gap == 1) {
-        streak++;
-      } else if (gap >= 2 &&
-          gap <= 3 &&
-          (lastFreezeUsed == null ||
-              current.difference(lastFreezeUsed).inDays >= 14)) {
-        // The gap represents one or two protected days. A protection period
-        // can be used only once in any 14-day interval.
-        streak += gap;
-        lastFreezeUsed = previous.add(const Duration(days: 1));
-      } else {
-        streak = 1;
-        if (lastFreezeUsed != null &&
-            current.difference(lastFreezeUsed).inDays >= 14) {
-          lastFreezeUsed = null;
-        }
-      }
-      previous = current;
-    }
-
-    final currentGap = todayDate.difference(previous).inDays;
-    if (currentGap >= 2 && currentGap <= 3) {
-      if (lastFreezeUsed == null ||
-          todayDate.difference(lastFreezeUsed).inDays >= 14) {
-        streak += currentGap - 1;
-      } else {
-        return 0;
-      }
-    }
-    return streak;
+  int _streakFromHistory(
+    String id,
+    Map<String, Set<String>> history, {
+    Map<String, dynamic>? habit,
+    List<HabitPausePeriod>? pauses,
+  }) {
+    final selected = habit ?? _habits.firstWhere(
+      (item) => item['id'] == id,
+      orElse: () => <String, dynamic>{'schedule_days': '1,2,3,4,5,6,7'},
+    );
+    final completed = history.entries
+        .where((entry) => entry.value.contains(id))
+        .map((entry) => entry.key)
+        .toSet();
+    return HabitStreaks.current(
+      completedDates: completed,
+      scheduledWeekdays: _scheduledWeekdays(selected),
+      today: DateTime.now(),
+      pauses: pauses ?? _pausePeriods[id] ?? const [],
+    );
   }
 
   int _daysSinceLastCompletion(
@@ -418,56 +482,19 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
   int _currentStreak(String id) => _streakFromHistory(id, _history);
 
   int _bestStreak(String id) {
-    final dates = <DateTime>[];
-
-    for (final entry in _history.entries) {
-      if (entry.value.contains(id)) {
-        final parts = entry.key.split('-');
-
-        if (parts.length == 3) {
-          dates.add(DateTime(
-            int.parse(parts[0]),
-            int.parse(parts[1]),
-            int.parse(parts[2]),
-          ));
-        }
-      }
-    }
-
-    dates.sort();
-
-    var best = 0;
-    var current = 0;
-    DateTime? previous;
-    DateTime? lastFreezeUsed;
-
-    for (final day in dates) {
-      if (previous == null) {
-        current = 1;
-      } else {
-        final gap = day.difference(previous).inDays;
-        if (gap == 1) {
-          current++;
-        } else if (gap >= 2 &&
-            gap <= 3 &&
-            (lastFreezeUsed == null ||
-                day.difference(lastFreezeUsed).inDays >= 14)) {
-          current += gap;
-          lastFreezeUsed = previous.add(const Duration(days: 1));
-        } else {
-          current = 1;
-          if (lastFreezeUsed != null &&
-              day.difference(lastFreezeUsed).inDays >= 14) {
-            lastFreezeUsed = null;
-          }
-        }
-      }
-
-      if (current > best) best = current;
-      previous = day;
-    }
-
-    return best;
+    final habit = _habits.firstWhere(
+      (item) => item['id'] == id,
+      orElse: () => <String, dynamic>{'schedule_days': '1,2,3,4,5,6,7'},
+    );
+    final completed = _history.entries
+        .where((entry) => entry.value.contains(id))
+        .map((entry) => entry.key)
+        .toSet();
+    return HabitStreaks.best(
+      completedDates: completed,
+      scheduledWeekdays: _scheduledWeekdays(habit),
+      pauses: _pausePeriods[id] ?? const [],
+    );
   }
 
   Future<void> _promoteHabit(String id, String name, int best) async {
@@ -811,7 +838,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                         Checkbox(
                           value: done,
                           activeColor: accent,
-                          onChanged: (_) => _toggle(id),
+                          onChanged: (habit['is_paused'] as int? ?? 0) == 1 ? null : (_) => _toggle(id),
                         ),
                         const SizedBox(width: 4),
                         Expanded(
@@ -826,6 +853,18 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                   ? scheme.onSurface.withOpacity(0.5)
                                   : scheme.onSurface,
                             ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: (habit['is_paused'] as int? ?? 0) == 1
+                              ? tr(context, 'Возобновить', 'Resume')
+                              : tr(context, 'Пауза', 'Pause'),
+                          onPressed: () => _togglePause(habit),
+                          icon: Icon(
+                            (habit['is_paused'] as int? ?? 0) == 1
+                                ? Icons.play_circle_outline_rounded
+                                : Icons.pause_circle_outline_rounded,
+                            color: scheme.onSurface.withOpacity(0.55),
                           ),
                         ),
                         IconButton(
@@ -848,6 +887,16 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                     ),
                     const SizedBox(height: 12),
 
+                    if ((habit['is_paused'] as int? ?? 0) == 1)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          (habit['pause_until'] as String?) == null
+                              ? tr(context, 'Привычка приостановлена', 'Habit is paused')
+                              : tr(context, 'Пауза до ', 'Paused until ') + (habit['pause_until'] as String),
+                          style: theme.textTheme.bodySmall?.copyWith(color: scheme.primary, fontWeight: FontWeight.w600),
+                        ),
+                      ),
                     _buildHistory(id, context),
 
                     const SizedBox(height: 12),
