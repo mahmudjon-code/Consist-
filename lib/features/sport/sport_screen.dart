@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/strings.dart';
 import 'sport_provider.dart';
 import 'sport_repository.dart';
+import 'sport_achievements_screen.dart';
 
 class SportScreen extends ConsumerStatefulWidget {
   const SportScreen({super.key});
@@ -27,6 +28,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
   String? _timerExerciseId;
   int _timerSeconds = 0;
   int _timerTargetSeconds = 0;
+  bool _isStopwatchMode = false;
 
   Color get _accent => Theme.of(context).colorScheme.primary;
   Color get _surface => Theme.of(context).colorScheme.surface;
@@ -156,131 +158,58 @@ class _SportScreenState extends ConsumerState<SportScreen> {
   }
 
   Widget _achievementsPanel(SportData data) {
-    final exerciseMap = {
-      for (final exercise in data.exercises) exercise.id: exercise,
-    };
-    final totalRepetitions = data.allEntries.fold<double>(0, (sum, entry) {
-      final exercise = exerciseMap[entry.exerciseId];
-      return sum + (exercise?.usesReps == true ? entry.amount : 0);
-    });
-    final activeDays = data.allEntries.map((entry) => entry.date).toSet().length;
-    final hasTraining = data.allEntries.isNotEmpty;
-    final hasTimedTest = data.timedRecords.isNotEmpty;
-
-    Widget achievement({
-      required IconData icon,
-      required String title,
-      required String description,
-      required bool unlocked,
-    }) {
-      return Expanded(
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 94),
-          padding: const EdgeInsets.all(11),
-          decoration: BoxDecoration(
-            color: unlocked ? _accent.withOpacity(0.10) : _card,
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(
-              color: unlocked ? _accent.withOpacity(0.28) : _border,
-            ),
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => SportAchievementsScreen(data: data),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                unlocked ? icon : Icons.lock_outline_rounded,
-                color: unlocked ? _accent : _muted,
-                size: 21,
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: _card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: _accent.withOpacity(0.20)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: _accent.withOpacity(0.13),
+                borderRadius: BorderRadius.circular(14),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: _text,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                      ),
+              child: Icon(Icons.emoji_events_rounded, color: _accent),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _tr('Достижения', 'Achievements'),
+                    style: TextStyle(
+                      color: _text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      description,
-                      style: TextStyle(color: _muted, fontSize: 10),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _tr('Просмотреть спортивные цели и рекорды', 'View fitness milestones and records'),
+                    style: TextStyle(color: _muted, fontSize: 12),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _sectionTitle(
-          _tr('Достижения', 'Achievements'),
-          _tr('Твои спортивные этапы', 'Your fitness milestones'),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            achievement(
-              icon: Icons.flag_rounded,
-              title: _tr('Первый шаг', 'First step'),
-              description: _tr('Первая запись о тренировке', 'First workout entry'),
-              unlocked: hasTraining,
             ),
-            const SizedBox(width: 9),
-            achievement(
-              icon: Icons.calendar_month_rounded,
-              title: _tr('Ритм', 'Consistency'),
-              description: _tr('Тренировки в 3 разных дня', 'Train on 3 different days'),
-              unlocked: activeDays >= 3,
-            ),
+            Icon(Icons.chevron_right_rounded, color: _muted),
           ],
         ),
-        const SizedBox(height: 9),
-        Row(
-          children: [
-            achievement(
-              icon: Icons.repeat_rounded,
-              title: _tr('100 повторений', '100 repetitions'),
-              description: _tr('Всего 100 повторений', '100 total repetitions'),
-              unlocked: totalRepetitions >= 100,
-            ),
-            const SizedBox(width: 9),
-            achievement(
-              icon: Icons.workspace_premium_rounded,
-              title: _tr('500 повторений', '500 repetitions'),
-              description: _tr('Всего 500 повторений', '500 total repetitions'),
-              unlocked: totalRepetitions >= 500,
-            ),
-          ],
-        ),
-        const SizedBox(height: 9),
-        Row(
-          children: [
-            achievement(
-              icon: Icons.timer_rounded,
-              title: _tr('Первый тест', 'First timed test'),
-              description: _tr('Сохрани результат на время', 'Save your first timed result'),
-              unlocked: hasTimedTest,
-            ),
-            const SizedBox(width: 9),
-            achievement(
-              icon: Icons.local_fire_department_rounded,
-              title: _tr('10 активных дней', '10 active days'),
-              description: _tr('Тренировки в 10 разных дней', 'Train on 10 different days'),
-              unlocked: activeDays >= 10,
-            ),
-          ],
-        ),
-      ],
+      ),
     );
   }
 
@@ -944,7 +873,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            '${tr(context, 'Осталось', 'Remaining')}: ${_formatStopwatch((_timerTargetSeconds - _timerSeconds).clamp(0, _timerTargetSeconds).toInt())}',
+                            '${_isStopwatchMode ? _tr('Прошло', 'Elapsed') : _tr('Осталось', 'Remaining')}: ${_formatStopwatch(_isStopwatchMode ? _timerSeconds : (_timerTargetSeconds - _timerSeconds).clamp(0, _timerTargetSeconds).toInt())}',
                             style: TextStyle(
                               color: _accent,
                               fontSize: 15,
@@ -963,21 +892,24 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          _tr('Выбери длительность подхода', 'Choose set duration'),
+                          _tr('Секундомер и интервалы', 'Stopwatch and intervals'),
                           style: TextStyle(color: _muted, fontSize: 12),
                         ),
                         const SizedBox(height: 9),
-                        Row(
+                        Wrap(
+                          spacing: 7,
+                          runSpacing: 7,
                           children: [
-                            for (final seconds in [60, 120, 300]) ...[
-                              if (seconds != 60) const SizedBox(width: 7),
-                              Expanded(
-                                child: FilledButton.tonal(
-                                  onPressed: () => _startTimer(exercise, seconds),
-                                  child: Text(_formatStopwatch(seconds)),
-                                ),
+                            OutlinedButton.icon(
+                              onPressed: () => _startTimer(exercise, 0, countUp: true),
+                              icon: const Icon(Icons.timer_outlined, size: 17),
+                              label: Text(_tr('Секундомер', 'Stopwatch')),
+                            ),
+                            for (final seconds in [30, 60, 120])
+                              FilledButton.tonal(
+                                onPressed: () => _startTimer(exercise, seconds),
+                                child: Text(_formatStopwatch(seconds)),
                               ),
-                            ],
                           ],
                         ),
                       ],
@@ -1727,7 +1659,11 @@ class _SportScreenState extends ConsumerState<SportScreen> {
     );
   }
 
-  void _startTimer(SportExercise exercise, int targetSeconds) {
+  void _startTimer(
+    SportExercise exercise,
+    int targetSeconds, {
+    bool countUp = false,
+  }) {
     _timer?.cancel();
     _stopwatch?.stop();
 
@@ -1735,6 +1671,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
       _timerExerciseId = exercise.id;
       _timerSeconds = 0;
       _timerTargetSeconds = targetSeconds;
+      _isStopwatchMode = countUp;
       _stopwatch = Stopwatch()..start();
     });
 
@@ -1743,7 +1680,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
       (_) {
         if (!mounted || _stopwatch == null) return;
         final elapsed = _stopwatch!.elapsed.inSeconds;
-        if (elapsed >= _timerTargetSeconds) {
+        if (!_isStopwatchMode && elapsed >= _timerTargetSeconds) {
           unawaited(_stopTimer(completed: true));
           return;
         }
@@ -1766,6 +1703,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
         _timerExerciseId = null;
         _timerSeconds = 0;
         _timerTargetSeconds = 0;
+        _isStopwatchMode = false;
         _stopwatch = null;
       });
     }
