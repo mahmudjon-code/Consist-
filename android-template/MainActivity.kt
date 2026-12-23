@@ -1,10 +1,8 @@
 package com.mahmudjon.consist
 
-import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Intent
 import android.app.Notification
-import android.appwidget.AppWidgetManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -88,40 +86,6 @@ class MainActivity : FlutterActivity() {
                         } catch (error: Exception) {
                             result.error("JSON_EXTENSION_FAILED", error.message ?: "Could not append .json.", null)
                         }
-                    }
-                }
-                else -> result.notImplemented()
-            }
-        }
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            "com.mahmudjon.consist/widget"
-        ).setMethodCallHandler { call, result ->
-            when (call.method) {
-                "updateWidgetData" -> {
-                    val values = call.arguments as? Map<*, *>
-                    if (values == null) {
-                        result.error("INVALID_WIDGET_DATA", "Widget data is missing.", null)
-                    } else {
-                        val prefs = getSharedPreferences("consist_widget", MODE_PRIVATE)
-                        prefs.edit()
-                            .putString("todayLabel", values["todayLabel"]?.toString() ?: "TODAY")
-                            .putString("progressLabel", values["progressLabel"]?.toString() ?: "Tasks completed")
-                            .putString("taskLabel", values["taskLabel"]?.toString() ?: "NEXT TASK")
-                            .putString("task", values["task"]?.toString() ?: "")
-                            .putString("progress", values["progress"]?.toString() ?: "0/0")
-                            .putInt("percent", (values["percent"] as? Int ?: 0).coerceIn(0, 100))
-                            .apply()
-                        val widgetIntent = Intent(this, ConsistWidgetProvider::class.java).apply {
-                            action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-                            putExtra(
-                                AppWidgetManager.EXTRA_APPWIDGET_IDS,
-                                AppWidgetManager.getInstance(this@MainActivity)
-                                    .getAppWidgetIds(ComponentName(this@MainActivity, ConsistWidgetProvider::class.java))
-                            )
-                        }
-                        sendBroadcast(widgetIntent)
-                        result.success(true)
                     }
                 }
                 else -> result.notImplemented()

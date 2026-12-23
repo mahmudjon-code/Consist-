@@ -343,14 +343,14 @@ class _SportScreenState extends ConsumerState<SportScreen> {
       for (final exercise in data.exercises) exercise.id: exercise,
     };
 
-    final currentEntries = data.entries.where((entry) {
+    final currentEntries = data.allEntries.where((entry) {
       final date = DateTime.tryParse(entry.date);
       return date != null &&
           !date.isBefore(currentStart) &&
           date.isBefore(nextStart);
     }).toList();
 
-    final previousEntries = data.entries.where((entry) {
+    final previousEntries = data.allEntries.where((entry) {
       final date = DateTime.tryParse(entry.date);
       return date != null &&
           !date.isBefore(previousStart) &&
@@ -1026,7 +1026,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
 
     final start = _periodStart(_historyPeriod);
 
-    final entries = data.entries.where((entry) {
+    final entries = data.allEntries.where((entry) {
       return entry.date.compareTo(start) >= 0 &&
           entry.date.compareTo(data.today) <= 0;
     }).toList();
@@ -1120,7 +1120,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                                       ),
                                       const SizedBox(height: 3),
                                       Text(
-                                        '${_tr('за', 'over')} $trainingDays ${_tr('тренировочных дней', 'training days')} · ${exerciseEntries.length} ${_tr('подходов', 'sets')}',
+                                        '${_tr('за', 'over')} $trainingDays ${_tr('тренировочных дней', 'training days')} · ${exerciseEntries.length} ${_tr('записей', 'records')}',
                                         style: TextStyle(
                                           color: _muted,
                                           fontSize: 11,
@@ -1226,7 +1226,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                     const SizedBox(width: 8),
                     Expanded(child: _historyMetric(
                       _formatAmount(exercise, maxSet),
-                      _tr('Максимум за подход', 'Best set'),
+                      _tr('Лучший результат', 'Best result'),
                     )),
                   ],
                 ),
@@ -1234,7 +1234,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                 Row(
                   children: [
                     Text(
-                      _tr('Подходы', 'Sets'),
+                      _tr('Записи', 'Records'),
                       style: TextStyle(
                         color: _text,
                         fontSize: 16,
@@ -1265,6 +1265,9 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                         final dateLabel = date == null
                             ? entry.date
                             : _formattedDate(date);
+                        final durationLabel = entry.durationSeconds == null
+                            ? ''
+                            : ' · ${entry.durationSeconds == 60 ? _tr('тест 1 мин', '1-min test') : _tr('тест 3 мин', '3-min test')}';
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: CircleAvatar(
@@ -1287,7 +1290,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                             ),
                           ),
                           subtitle: Text(
-                            '$dateLabel · ${entry.createdAt.length >= 16 ? entry.createdAt.substring(11, 16) : ''}',
+                            '$dateLabel · ${entry.createdAt.length >= 16 ? entry.createdAt.substring(11, 16) : ''}$durationLabel',
                             style: TextStyle(color: _muted, fontSize: 11),
                           ),
                           trailing: index == 0
@@ -1380,6 +1383,9 @@ class _SportScreenState extends ConsumerState<SportScreen> {
             if (exercise == null) {
               return const SizedBox.shrink();
             }
+            final durationLabel = entry.durationSeconds == null
+                ? ''
+                : ' · ${entry.durationSeconds == 60 ? _tr('1 мин', '1 min') : _tr('3 мин', '3 min')}';
 
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 7),
@@ -1398,7 +1404,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '${entry.date} · ${_timeOnly(entry.createdAt)}',
+                          '${entry.date} · ${_timeOnly(entry.createdAt)}$durationLabel',
                           style: TextStyle(
                             color: _muted,
                             fontSize: 11,

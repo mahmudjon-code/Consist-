@@ -41,6 +41,7 @@ class SportEntry {
     required this.date,
     required this.amount,
     required this.createdAt,
+    this.durationSeconds,
   });
 
   final int id;
@@ -49,6 +50,9 @@ class SportEntry {
   final double amount;
   final String createdAt;
 
+  /// Non-null only for a saved 1-minute or 3-minute repetition test.
+  final int? durationSeconds;
+
   factory SportEntry.fromMap(Map<String, Object?> row) {
     return SportEntry(
       id: row['id'] as int,
@@ -56,6 +60,19 @@ class SportEntry {
       date: row['date'] as String,
       amount: (row['amount'] as num).toDouble(),
       createdAt: row['created_at'] as String,
+    );
+  }
+
+  /// Converts a timed benchmark into the common history/statistics model.
+  /// Negative IDs keep timed-record IDs separate from sport_entries IDs.
+  factory SportEntry.fromTimedRecord(SportTimedRecord record) {
+    return SportEntry(
+      id: -record.id,
+      exerciseId: record.exerciseId,
+      date: record.date,
+      amount: record.repetitions.toDouble(),
+      createdAt: record.createdAt,
+      durationSeconds: record.durationSeconds,
     );
   }
 }
@@ -100,6 +117,14 @@ class SportData {
   final List<SportTimedRecord> timedRecords;
   final String today;
 
+  /// A unified view of manual entries and timed repetition-test results.
+  /// Timed records remain stored in their own table; this getter only merges
+  /// them for totals, weekly statistics, and history without duplicating rows.
+  List<SportEntry> get allEntries => [
+        ...entries,
+        ...timedRecords.map(SportEntry.fromTimedRecord),
+      ];
+
   int? bestTimedRecord(String exerciseId, int durationSeconds) {
     final matching = timedRecords.where(
       (record) => record.exerciseId == exerciseId &&
@@ -112,7 +137,7 @@ class SportData {
   }
 
   List<SportEntry> get todayEntries {
-    return entries.where((entry) => entry.date == today).toList();
+    return allEntries.where((entry) => entry.date == today).toList();
   }
 
   double totalForExerciseToday(String exerciseId) {
@@ -122,7 +147,7 @@ class SportData {
   }
 
   List<SportEntry> entriesForExercise(String exerciseId) {
-    return entries
+    return allEntries
         .where((entry) => entry.exerciseId == exerciseId)
         .toList();
   }
@@ -137,7 +162,7 @@ class SportData {
     final todayDate = DateTime.tryParse(today);
     if (todayDate == null) return 0;
     final start = todayDate.subtract(Duration(days: days - 1));
-    return entries.where((entry) {
+    return allEntries.where((entry) {
       if (entry.exerciseId != exerciseId) return false;
       final date = DateTime.tryParse(entry.date);
       return date != null &&
@@ -151,7 +176,7 @@ class SportData {
     final todayDate = DateTime.tryParse(today);
     if (todayDate == null) return 0;
     final start = todayDate.subtract(Duration(days: days - 1));
-    return entries
+    return allEntries
         .where((entry) {
           if (entry.exerciseId != exerciseId) return false;
           final date = DateTime.tryParse(entry.date);
@@ -165,13 +190,13 @@ class SportData {
   }
 
   double totalForDate(String date) {
-    return entries
+    return allEntries
         .where((entry) => entry.date == date)
         .fold<double>(0, (sum, entry) => sum + entry.amount);
   }
 
   List<SportEntry> get recentEntries {
-    final result = [...entries];
+    final result = [...allEntries];
 
     result.sort((a, b) {
       final dateComparison = b.date.compareTo(a.date);
@@ -381,22 +406,52 @@ class SportRepository {
   /// Other exercises and previous days are not affected.
   Future<void> undoLastEntry(String exerciseId) async {
     final db = await AppDatabase.instance.database;
+    final today = todayKey();
 
-    final rows = await db.query(
-      'sport_entries',
-      where: 'exercise_id = ? AND date = ?',
-      whereArgs: [exerciseId, todayKey()],
-      orderBy: 'id DESC',
-      limit: 1,
-    );
+    // Undo whichever kind of record was saved most recently today.
+    await db.transaction((txn) async {
+      final regularRows = await txn.query(
+        'sport_entries',
+        columns: ['id', 'created_at'],
+        where: 'exercise_id = ? AND date = ?',
+        whereArgs: [exerciseId, today],
+        orderBy: 'created_at DESC, id DESC',
+        limit: 1,
+      );
+      final timedRows = await txn.query(
+        'sport_timed_records',
+        columns: ['id', 'created_at'],
+        where: 'exercise_id = ? AND date = ?',
+        whereArgs: [exerciseId, today],
+        orderBy: 'created_at DESC, id DESC',
+        limit: 1,
+      );
 
-    if (rows.isEmpty) return;
+      if (regularRows.isEmpty && timedRows.isEmpty) return;
 
-    await db.delete(
-      'sport_entries',
-      where: 'id = ?',
-      whereArgs: [rows.first['id']],
-    );
+      final regularTime = regularRows.isEmpty
+          ? ''
+          : regularRows.first['created_at'].toString();
+      final timedTime = timedRows.isEmpty
+          ? ''
+          : timedRows.first['created_at'].toString();
+      final undoTimed = regularRows.isEmpty ||
+          (timedRows.isNotEmpty && timedTime.compareTo(regularTime) > 0);
+
+      if (undoTimed) {
+        await txn.delete(
+          'sport_timed_records',
+          where: 'id = ? AND date = ?',
+          whereArgs: [timedRows.first['id'], today],
+        );
+      } else {
+        await txn.delete(
+          'sport_entries',
+          where: 'id = ? AND date = ?',
+          whereArgs: [regularRows.first['id'], today],
+        );
+      }
+    });
   }
 
   /// A workout entry can only be deleted on the calendar day it was created.
@@ -407,6 +462,30 @@ class SportRepository {
     final today = todayKey();
 
     await db.transaction((txn) async {
+      // Timed records use negative IDs in the unified history model.
+      if (entryId < 0) {
+        final timedId = -entryId;
+        final rows = await txn.query(
+          'sport_timed_records',
+          columns: ['date'],
+          where: 'id = ?',
+          whereArgs: [timedId],
+          limit: 1,
+        );
+
+        if (rows.isEmpty) return;
+        if (rows.first['date'] != today) {
+          throw StateError('sport_entry_not_today');
+        }
+
+        await txn.delete(
+          'sport_timed_records',
+          where: 'id = ? AND date = ?',
+          whereArgs: [timedId, today],
+        );
+        return;
+      }
+
       final rows = await txn.query(
         'sport_entries',
         columns: ['date'],
