@@ -230,8 +230,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
-            labelText: '${tr(context, 'Факт', 'Actual')} · ${habit['unit']}',
-            helperText: '${tr(context, 'Цель', 'Target')}: $target ${habit['unit']}',
+          labelText: "${tr(context, 'Факт', 'Actual')} · ${habit['unit']}",
+            helperText: "${tr(context, 'Цель', 'Target')}: $target ${habit['unit']}",
           ),
         ),
         actions: [
@@ -296,6 +296,13 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     if (name.isEmpty) {
       _message(tr(context, 'Введи название привычки.', 'Enter a habit name.'));
       return;
+    }
+    if (_newHabitType == 'quantitative') {
+      final target = double.tryParse(_targetController.text.trim().replaceAll(',', '.'));
+      if (target == null || target <= 0) {
+        _message(tr(context, 'Укажи цель больше нуля.', 'Enter a target greater than zero.'));
+        return;
+      }
     }
 
     setState(() => _saving = true);
@@ -1067,7 +1074,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                       Padding(
                         padding: const EdgeInsets.only(left: 12, bottom: 8),
                         child: Text(
-                          '${_todayValues[id] ?? 0} / ${habit['target_value']} ${habit['unit']} · ${habit['completion_threshold']}%',
+                          "${_todayValues[id] ?? 0} / ${habit['target_value']} ${habit['unit']} · ${habit['completion_threshold']}%",
                           style: theme.textTheme.bodySmall?.copyWith(color: scheme.primary),
                         ),
                       ),
