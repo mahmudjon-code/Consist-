@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.widget.RemoteViews
 import android.app.Service
 import android.content.Intent
 import android.os.Build
@@ -129,42 +130,58 @@ class FocusTimerService : Service() {
         }
     }
 
+    private fun focusTimerRemoteViews(base: Long, countdown: Boolean): RemoteViews {
+        val views = RemoteViews(packageName, R.layout.notification_focus_timer)
+        views.setTextViewText(R.id.focus_notification_brand, "Consist")
+        views.setChronometer(R.id.focus_notification_clock, base, null, true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            views.setChronometerCountDown(R.id.focus_notification_clock, countdown)
+        }
+        return views
+    }
+
+    private fun focusOpenIntent(): PendingIntent = PendingIntent.getActivity(
+        this, 9403, Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            action = "com.mahmudjon.consist.OPEN_FOCUS_TIMER"
+        }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
     private fun showRunningNotification(endAt: Long, task: String, english: Boolean) {
         val remaining = (endAt - System.currentTimeMillis()).coerceAtLeast(0L)
         val base = System.currentTimeMillis() + remaining
-        val openApp = PendingIntent.getActivity(
-            this, 9403, Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val builder = Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle(if (english) "Focus" else "Фокусировка")
-            .setContentIntent(openApp)
+        val views = focusTimerRemoteViews(base, countdown = true)
+        val notification = Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Consist")
+            .setContentText(if (english) "Focus timer" else "Таймер фокусировки")
+            .setContentIntent(focusOpenIntent())
+            .setCustomContentView(views)
+            .setCustomBigContentView(views)
             .setCategory(Notification.CATEGORY_STOPWATCH)
             .setPriority(Notification.PRIORITY_LOW)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setWhen(base)
             .setUsesChronometer(true)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            builder.setChronometerCountDown(true)
-        }
-        startForeground(NOTIFICATION_ID, builder.build())
+            .apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    setChronometerCountDown(true)
+                }
+            }
+            .build()
+        startForeground(NOTIFICATION_ID, notification)
     }
 
     private fun showStopwatchNotification(startedAt: Long, task: String, english: Boolean) {
-        val openApp = PendingIntent.getActivity(
-            this, 9403, Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                action = "com.mahmudjon.consist.OPEN_FOCUS_TIMER"
-            }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val views = focusTimerRemoteViews(startedAt, countdown = false)
         val notification = Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle(if (english) "Stopwatch" else "Секундомер")
-            .setContentIntent(openApp)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Consist")
+            .setContentText(if (english) "Focus stopwatch" else "Секундомер фокусировки")
+            .setContentIntent(focusOpenIntent())
+            .setCustomContentView(views)
+            .setCustomBigContentView(views)
             .setCategory(Notification.CATEGORY_STOPWATCH)
             .setPriority(Notification.PRIORITY_LOW)
             .setOngoing(true)
