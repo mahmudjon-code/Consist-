@@ -581,22 +581,6 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     }
   }
 
-  List<DateTime> _completedDates(String id, Map<String, Set<String>> history) {
-    final dates = <DateTime>[];
-    for (final entry in history.entries) {
-      if (!entry.value.contains(id)) continue;
-      final parts = entry.key.split('-');
-      if (parts.length != 3) continue;
-      dates.add(DateTime(
-        int.parse(parts[0]),
-        int.parse(parts[1]),
-        int.parse(parts[2]),
-      ));
-    }
-    dates.sort();
-    return dates;
-  }
-
   Set<int> _scheduledWeekdays(Map<String, dynamic> habit) {
     final raw = habit['schedule_days'] as String? ?? '1,2,3,4,5,6,7';
     return raw.split(',').map(int.tryParse).whereType<int>()
@@ -623,17 +607,6 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       today: DateTime.now(),
       pauses: pauses ?? _pausePeriods[id] ?? const [],
     );
-  }
-
-  int _daysSinceLastCompletion(
-    String id,
-    Map<String, Set<String>> history,
-  ) {
-    final dates = _completedDates(id, history);
-    if (dates.isEmpty) return 999999;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    return today.difference(dates.last).inDays;
   }
 
   int _currentStreak(String id) => _streakFromHistory(id, _history);
