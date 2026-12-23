@@ -114,6 +114,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       for (final habit in habits) {
         final id = habit['id'] as String;
         final name = habit['name'] as String? ?? '';
+        if ((habit['is_paused'] as int? ?? 0) == 1) continue;
         if (_streakFromHistory(id, history, habit: habit, pauses: pausePeriods[id] ?? const []) > 0) {
           activeHabitNames.add(name);
           final scheduledToday = _scheduledWeekdays(habit).contains(DateTime.now().weekday);
@@ -407,8 +408,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         await db.update(
           'habit_pause_periods',
           {'ended_on': key(yesterday)},
-          where: 'habit_id = ? AND ended_on IS NULL',
-          whereArgs: [id],
+          where: 'habit_id = ? AND started_on <= ? AND (ended_on IS NULL OR ended_on >= ?)',
+          whereArgs: [id, key(DateTime.now()), key(DateTime.now())],
         );
         await db.update('habits', {
           'is_paused': 0,
