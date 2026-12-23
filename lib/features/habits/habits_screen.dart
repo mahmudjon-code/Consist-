@@ -116,12 +116,9 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         final name = habit['name'] as String? ?? '';
         if (_streakFromHistory(id, history, habit: habit, pauses: pausePeriods[id] ?? const []) > 0) {
           activeHabitNames.add(name);
-          if (!(history[todayKey()]?.contains(id) ?? false)) {
+          final scheduledToday = _scheduledWeekdays(habit).contains(DateTime.now().weekday);
+          if (scheduledToday && !(history[todayKey()]?.contains(id) ?? false)) {
             pendingHabitNames.add(name);
-          }
-          final daysSince = _daysSinceLastCompletion(id, history);
-          if (daysSince == 3) {
-            protectionEndingNames.add(name);
           }
         }
       }
@@ -900,8 +897,12 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       );
     }
 
-    final completedCount = _completed.length;
-    final totalCount = _habits.length;
+    final scheduledTodayHabits = _habits.where((habit) =>
+        (habit['is_paused'] as int? ?? 0) == 0 &&
+        _scheduledWeekdays(habit).contains(DateTime.now().weekday)).toList();
+    final scheduledTodayIds = scheduledTodayHabits.map((habit) => habit['id'] as String).toSet();
+    final completedCount = _completed.intersection(scheduledTodayIds).length;
+    final totalCount = scheduledTodayHabits.length;
 
     return RefreshIndicator(
       color: accent,
@@ -1078,6 +1079,18 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                           style: theme.textTheme.bodySmall?.copyWith(color: scheme.primary),
                         ),
                       ),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12, bottom: 8),
+                      child: Text(
+                        '${tr(context, 'Дни', 'Days')}: ' +
+                            ((_scheduledWeekdays(habit).toList()..sort())
+                                .map((day) => localizedWeekday(context, day, short: true))
+                                .join(' · ')),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurface.withOpacity(0.6),
+                        ),
+                      ),
+                    ),
                     _buildHistory(id, context),
 
                     const SizedBox(height: 12),
