@@ -163,7 +163,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
       onTap: () {
         Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => SportAchievementsScreen(data: data),
+            builder: (_) => SportAchievementsScreen(data: data, isRussian: _ru),
           ),
         );
       },
