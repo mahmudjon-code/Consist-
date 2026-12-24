@@ -10,7 +10,7 @@ class AppDatabase {
 
   static final AppDatabase instance = AppDatabase._();
 
-  static const int schemaVersion = 6;
+  static const int schemaVersion = 7;
 
   Database? _db;
 
@@ -61,6 +61,9 @@ class AppDatabase {
     }
     if (oldVersion < 6) {
       await _upgradeToVersion6(db);
+    }
+    if (oldVersion < 7) {
+      await _upgradeSportTimedRecordsDurationConstraint(db);
     }
   }
 
@@ -429,11 +432,40 @@ class AppDatabase {
         date TEXT NOT NULL,
         exercise_id TEXT NOT NULL
           REFERENCES sport_exercises(id) ON DELETE CASCADE,
-        duration_seconds INTEGER NOT NULL CHECK (duration_seconds IN (60, 180)),
+        duration_seconds INTEGER NOT NULL CHECK (duration_seconds IN (30, 60, 120)),
         repetitions INTEGER NOT NULL CHECK (repetitions > 0),
         created_at TEXT NOT NULL
       )
     ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_sport_timed_records_exercise_duration
+      ON sport_timed_records(exercise_id, duration_seconds, repetitions DESC)
+    ''');
+  }
+
+  /// Version 7: timed repetition tests support 30, 60 and 120 seconds.
+  /// Rebuild the table because SQLite cannot alter an existing CHECK constraint.
+  /// Existing records are copied before the old table is replaced.
+  Future<void> _upgradeSportTimedRecordsDurationConstraint(Database db) async {
+    await db.execute('''
+      CREATE TABLE sport_timed_records_v7 (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date TEXT NOT NULL,
+        exercise_id TEXT NOT NULL
+          REFERENCES sport_exercises(id) ON DELETE CASCADE,
+        duration_seconds INTEGER NOT NULL CHECK (duration_seconds IN (30, 60, 120)),
+        repetitions INTEGER NOT NULL CHECK (repetitions > 0),
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      INSERT INTO sport_timed_records_v7
+        (id, date, exercise_id, duration_seconds, repetitions, created_at)
+      SELECT id, date, exercise_id, duration_seconds, repetitions, created_at
+      FROM sport_timed_records
+    ''');
+    await db.execute('DROP TABLE sport_timed_records');
+    await db.execute('ALTER TABLE sport_timed_records_v7 RENAME TO sport_timed_records');
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_sport_timed_records_exercise_duration
       ON sport_timed_records(exercise_id, duration_seconds, repetitions DESC)
