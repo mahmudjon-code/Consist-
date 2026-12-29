@@ -34,7 +34,14 @@ class WeeklyWorkoutRepository {
     return rows.map(WeeklyWorkoutItem.fromMap).toList();
   }
 
-  Future<Map<String, bool>> loadDayStatus(int weekday) async {\n    final db = await AppDatabase.instance.database;\n    final rows = await db.query('sport_weekly_plan_days', where: 'weekday = ?', whereArgs: [weekday], limit: 1);\n    if (rows.isEmpty) return {'configured': false, 'isRest': false};\n    return {'configured': (rows.first['configured'] as int) == 1, 'isRest': (rows.first['is_rest'] as int) == 1};\n  }\n\n  Future<Map<String, bool>> loadChecks(String date) async {
+  Future<Map<String, bool>> loadDayStatus(int weekday) async {
+    final db = await AppDatabase.instance.database;
+    final rows = await db.query('sport_weekly_plan_days', where: 'weekday = ?', whereArgs: [weekday], limit: 1);
+    if (rows.isEmpty) return {'configured': false, 'isRest': false};
+    return {'configured': (rows.first['configured'] as int) == 1, 'isRest': (rows.first['is_rest'] as int) == 1};
+  }
+
+  Future<Map<String, bool>> loadChecks(String date) async {
     final db = await AppDatabase.instance.database;
     final rows = await db.query('sport_weekly_plan_checks', where: 'date = ?', whereArgs: [date]);
     return {for (final row in rows) '${row['item_id']}:${row['set_number']}': (row['completed'] as int) == 1};
@@ -83,7 +90,9 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
   late DateTime _today;
   late Future<List<WeeklyWorkoutItem>> _itemsFuture;
   Map<String, bool> _checks = {};
-  bool _loadingChecks = true;\n  bool _dayConfigured = false;\n  bool _isRestDay = false;
+  bool _loadingChecks = true;
+  bool _dayConfigured = false;
+  bool _isRestDay = false;
 
   String get _dateKey => '${_today.year.toString().padLeft(4, '0')}-${_today.month.toString().padLeft(2, '0')}-${_today.day.toString().padLeft(2, '0')}';
   String _dayName(int day) => (widget.isRussian ? _weekdaysRu : _weekdaysEn)[day - 1];
@@ -212,11 +221,17 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
             const SizedBox(height: 10),
             if (snapshot.connectionState == ConnectionState.waiting || _loadingChecks)
               const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
-            else if (items.isEmpty)
+            else if (items.isEmpty && _dayConfigured && _isRestDay)
               Row(children: [
                 Icon(Icons.self_improvement_rounded, color: accent),
                 const SizedBox(width: 9),
-                Expanded(child: Text(_tr('Сегодня день восстановления. Отдыхай и дай организму восстановиться.', 'Today is a recovery day. Rest and allow your body to recover.'))),
+                Expanded(child: Text(_tr('Сегодня запланирован день восстановления. Отдыхай и дай организму восстановиться.', 'Today is a scheduled recovery day. Rest and allow your body to recover.'))),
+              ])
+            else if (items.isEmpty)
+              Row(children: [
+                Icon(Icons.edit_calendar_rounded, color: accent),
+                const SizedBox(width: 9),
+                Expanded(child: Text(_tr('План на сегодня ещё не настроен. Выбери упражнения или отметь день как восстановительный.', 'Today has not been configured yet. Add exercises or set it as a recovery day.'))),
               ])
             else ...[
               Row(children: [
