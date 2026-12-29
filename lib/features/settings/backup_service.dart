@@ -236,6 +236,26 @@ class BackupService {
 
     final db = await AppDatabase.instance.database;
 
+    // Version 9 stores timed weekly-plan targets as seconds. Convert older
+    // backups before insertion so existing minute-based plans keep their meaning.
+    if (backupSchema < 9) {
+      final exerciseUnits = <String, String>{
+        for (final row in validatedData['sport_exercises']!)
+          row['id'].toString(): row['unit'].toString(),
+      };
+      for (final row in validatedData['sport_weekly_plan_items']!) {
+        final exerciseId = row['exercise_id']?.toString();
+        if (exerciseUnits[exerciseId] == 'min') {
+          final oldMinutes = row['reps_count'];
+          if (oldMinutes is num) {
+            row['duration_seconds'] = oldMinutes.toInt() * 60;
+          }
+        } else {
+          row['duration_seconds'] = null;
+        }
+      }
+    }
+
     // If any insert fails, SQLite rolls back the entire restore.
     await db.transaction((txn) async {
       for (final table in _deleteOrder) {
