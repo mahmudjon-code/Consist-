@@ -178,6 +178,11 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
     setState(() => _checks[key] = value);
     try {
       await _repository.setCheck(date: _dateKey, itemId: item.id, setNumber: setNumber, completed: value);
+      if (mounted) {
+        setState(() {
+          _weekSummaryFuture = _repository.loadWeekSummary(_today);
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _checks[key] = !value);
     }
