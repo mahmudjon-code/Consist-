@@ -148,16 +148,32 @@ class SettingsNotifier extends AsyncNotifier<SettingsState> {
   }
 
   Future<void> setLang(String value) async {
-    await _save(
-      'lang',
-      value,
-      (s) => s.copyWith(lang: value),
-    );
-    final current = state.valueOrNull;
-    if (current?.notificationsEnabled == true) {
-      await NotificationService.refreshNotificationSounds(
-        english: value == 'en',
-      );
+    if (value != 'ru' && value != 'en') {
+      throw ArgumentError.value(value, 'value', 'Unsupported language.');
+    }
+
+    final previous = state.valueOrNull ?? await future;
+
+    // Update the UI immediately; persist the preference independently from
+    // notification refresh so an audio scheduling issue cannot block locale
+    // changes across the app.
+    state = AsyncData(previous.copyWith(lang: value));
+    try {
+      await _repo.set('lang', value);
+    } catch (_) {
+      state = AsyncData(previous);
+      rethrow;
+    }
+
+    if (previous.notificationsEnabled) {
+      try {
+        await NotificationService.refreshNotificationSounds(
+          english: value == 'en',
+        );
+      } catch (_) {
+        // Language selection must remain successful even if notification
+        // channels cannot be refreshed on this device.
+      }
     }
   }
 
