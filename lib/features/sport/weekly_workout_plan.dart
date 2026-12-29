@@ -166,7 +166,7 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
                 else
                   Flexible(child: ListView.builder(shrinkWrap: true, itemCount: draft.length, itemBuilder: (_, index) {
                     final item = draft[index];
-                    final name = widget.exercises.where((e) => e.id == item.exerciseId).map((e) => e.name).firstOrNull ?? item.exerciseId;
+                    final name = _exerciseName(item.exerciseId);
                     return ListTile(dense: true, title: Text(name), subtitle: Text('${item.sets} × ${item.reps}'), trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setSheetState(() => draft.removeAt(index))));
                   })),
                 const SizedBox(height: 8),
@@ -228,7 +228,7 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
               const SizedBox(height: 8),
               for (final item in items) ...[
                 Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text(
-                  '${widget.exercises.where((e) => e.id == item.exerciseId).map((e) => e.name).firstOrNull ?? item.exerciseId} · ${item.sets} × ${item.reps}',
+                  '${_exerciseName(item.exerciseId)} · ${item.sets} × ${item.reps}',
                   style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
                 )),
                 Wrap(spacing: 6, children: [
