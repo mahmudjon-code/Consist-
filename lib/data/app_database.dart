@@ -433,6 +433,13 @@ class AppDatabase {
 
   Future<void> _createWeeklyWorkoutTables(Database db) async {
     await db.execute('''
+      CREATE TABLE IF NOT EXISTS sport_weekly_plan_days (
+        weekday INTEGER PRIMARY KEY CHECK (weekday BETWEEN 1 AND 7),
+        configured INTEGER NOT NULL DEFAULT 0 CHECK (configured IN (0, 1)),
+        is_rest INTEGER NOT NULL DEFAULT 0 CHECK (is_rest IN (0, 1))
+      )
+    ''');
+    await db.execute('''
       CREATE TABLE IF NOT EXISTS sport_weekly_plan_items (
         id TEXT PRIMARY KEY,
         weekday INTEGER NOT NULL CHECK (weekday BETWEEN 1 AND 7),
