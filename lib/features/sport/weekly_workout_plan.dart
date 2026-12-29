@@ -51,7 +51,7 @@ class WeeklyWorkoutRepository {
         '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
     final result = <String>[];
     for (var weekday = 1; weekday <= 7; weekday++) {
-      final day = days.where((row) => row['weekday'] == weekday).firstOrNull;
+      Map<String, Object?>? day;\n      for (final row in days) {\n        if (row['weekday'] == weekday) { day = row; break; }\n      }
       if (day == null || (day['configured'] as int) != 1) {
         result.add('empty');
         continue;
