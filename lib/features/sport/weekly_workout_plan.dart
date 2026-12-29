@@ -390,6 +390,30 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
                       )));
                     }, icon: const Icon(Icons.add)),
                   ]),
+                  if (selectedExercise?.usesMinutes == true) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _tr('Быстрый выбор длительности', 'Quick duration'),
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [30, 45, 60, 90, 120, 180].map((seconds) {
+                        return ChoiceChip(
+                          label: Text('${seconds} ${_tr('сек', 'sec')}'),
+                          selected: durationController.text == seconds.toString(),
+                          onSelected: (_) => setSheetState(
+                            () => durationController.text = seconds.toString(),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
                 ],
                 const SizedBox(height: 10),
                 if (draft.isEmpty)
