@@ -26,8 +26,6 @@ class WeeklyWorkoutItem {
 }
 
 class WeeklyWorkoutRepository {
-  String _date(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
   Future<List<WeeklyWorkoutItem>> loadDay(int weekday) async {
     final db = await AppDatabase.instance.database;
     final rows = await db.query('sport_weekly_plan_items', where: 'weekday = ?', whereArgs: [weekday], orderBy: 'position ASC');
