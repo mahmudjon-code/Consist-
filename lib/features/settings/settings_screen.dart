@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/branding/const_logo.dart';
+
 import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../data/app_database.dart';
@@ -368,24 +370,31 @@ class SettingsScreen extends ConsumerWidget {
           Center(
             child: Column(
               children: [
+                const ConstLogo(
+                  markSize: 27,
+                  wordmarkSize: 16,
+                  compact: true,
+                  textColor: Color(0xFFB98AFF),
+                ),
+                const SizedBox(height: 7),
                 Text(
-                  'Consist',
+                  'A CONST PRODUCT',
                   style: TextStyle(
-                    color: scheme.onSurface.withOpacity(0.75),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
+                    color: scheme.onSurface.withOpacity(0.42),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 2.0,
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 8),
                 Text(
-                  tr(context, 'Версия 1.5.0', 'Version 1.5.0'),
+                  tr(context, 'Consist · Версия 1.5.0', 'Consist · Version 1.5.0'),
                   style: TextStyle(
                     color: scheme.onSurface.withOpacity(0.48),
                     fontSize: 11,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
                   s.dbReady(AppDatabase.schemaVersion),
                   style: TextStyle(
