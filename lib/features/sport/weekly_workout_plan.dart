@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite/sqflite.dart';
+import '../../core/data_refresh.dart';
 import '../../data/app_database.dart';
 import 'sport_provider.dart';
 import 'sport_repository.dart';
@@ -365,6 +366,7 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
 
   @override
   void dispose() {
+    appDataRevision.removeListener(_onAppDataChanged);
     _planTimer?.cancel();
     super.dispose();
   }
@@ -372,9 +374,21 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
   @override
   void initState() {
     super.initState();
+    appDataRevision.addListener(_onAppDataChanged);
     _availableExercises.addAll(widget.exercises);
     _today = DateTime.now();
     _reload();
+  }
+
+  void _onAppDataChanged() {
+    final date = _dateKey;
+    _repository.loadChecks(date).then((value) {
+      if (!mounted || date != _dateKey) return;
+      setState(() {
+        _checks = value;
+        _weekSummaryFuture = _repository.loadWeekSummary(_today);
+      });
+    });
   }
 
   void _reload() {
