@@ -51,6 +51,7 @@ class WeeklyWorkoutRepository {
     final db = await AppDatabase.instance.database;
     await db.transaction((txn) async {
       await txn.delete('sport_weekly_plan_items', where: 'weekday = ?', whereArgs: [weekday]);
+      await txn.insert('sport_weekly_plan_days', {'weekday': weekday, 'configured': 1, 'is_rest': items.isEmpty ? 1 : 0}, conflictAlgorithm: ConflictAlgorithm.replace);
       for (var i = 0; i < items.length; i++) {
         final item = items[i];
         await txn.insert('sport_weekly_plan_items', {
@@ -108,6 +109,9 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
   void _reload() {
     _itemsFuture = _repository.loadDay(_today.weekday);
     _loadingChecks = true;
+    _repository.loadDayStatus(_today.weekday).then((status) {
+      if (mounted) setState(() { _dayConfigured = status['configured'] ?? false; _isRestDay = status['isRest'] ?? false; });
+    });
     _repository.loadChecks(_dateKey).then((value) {
       if (mounted) setState(() { _checks = value; _loadingChecks = false; });
     });
