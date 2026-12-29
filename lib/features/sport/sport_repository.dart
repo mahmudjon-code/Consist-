@@ -401,6 +401,24 @@ class SportRepository {
     });
   }
 
+  /// Keeps the weekly-plan checkbox in sync when its linked sport record
+  /// is removed from the sport history.
+  Future<void> _clearPlanCheckForEntry(Transaction txn, int entryId) async {
+    final links = await txn.query(
+      'sport_weekly_plan_check_entries',
+      where: 'entry_id = ?',
+      whereArgs: [entryId],
+    );
+    for (final link in links) {
+      await txn.update(
+        'sport_weekly_plan_checks',
+        {'completed': 0},
+        where: 'date = ? AND item_id = ? AND set_number = ?',
+        whereArgs: [link['date'], link['item_id'], link['set_number']],
+      );
+    }
+  }
+
   /// Removes the latest entry for this exercise today only.
   ///
   /// Other exercises and previous days are not affected.
@@ -445,10 +463,12 @@ class SportRepository {
           whereArgs: [timedRows.first['id'], today],
         );
       } else {
+        final entryId = regularRows.first['id'] as int;
+        await _clearPlanCheckForEntry(txn, entryId);
         await txn.delete(
           'sport_entries',
           where: 'id = ? AND date = ?',
-          whereArgs: [regularRows.first['id'], today],
+          whereArgs: [entryId, today],
         );
       }
     });
@@ -499,6 +519,7 @@ class SportRepository {
         throw StateError('sport_entry_not_today');
       }
 
+      await _clearPlanCheckForEntry(txn, entryId);
       await txn.delete(
         'sport_entries',
         where: 'id = ? AND date = ?',
