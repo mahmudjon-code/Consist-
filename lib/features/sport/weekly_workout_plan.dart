@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite/sqflite.dart';
@@ -8,12 +10,13 @@ const _weekdaysRu = ['Понедельник', 'Вторник', 'Среда', '
 const _weekdaysEn = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 class WeeklyWorkoutItem {
-  const WeeklyWorkoutItem({required this.id, required this.weekday, required this.exerciseId, required this.sets, required this.reps, required this.position});
+  const WeeklyWorkoutItem({required this.id, required this.weekday, required this.exerciseId, required this.sets, required this.reps, required this.position, this.durationSeconds});
   final String id;
   final int weekday;
   final String exerciseId;
   final int sets;
   final int reps;
+  final int? durationSeconds;
   final int position;
 
   factory WeeklyWorkoutItem.fromMap(Map<String, Object?> row) => WeeklyWorkoutItem(
@@ -22,6 +25,7 @@ class WeeklyWorkoutItem {
     exerciseId: row['exercise_id'] as String,
     sets: row['sets_count'] as int,
     reps: row['reps_count'] as int,
+    durationSeconds: row['duration_seconds'] as int?,
     position: row['position'] as int,
   );
 }
@@ -95,7 +99,7 @@ class WeeklyWorkoutRepository {
     return {for (final row in rows) '${row['item_id']}:${row['set_number']}': (row['completed'] as int) == 1};
   }
 
-  Future<void> saveDay(int weekday, List<({String exerciseId, int sets, int reps})> items) async {
+  Future<void> saveDay(int weekday, List<({String exerciseId, int sets, int reps, int? durationSeconds})> items) async {
     final db = await AppDatabase.instance.database;
     await db.transaction((txn) async {
       await txn.delete('sport_weekly_plan_items', where: 'weekday = ?', whereArgs: [weekday]);
@@ -108,6 +112,7 @@ class WeeklyWorkoutRepository {
           'exercise_id': item.exerciseId,
           'sets_count': item.sets,
           'reps_count': item.reps,
+          'duration_seconds': item.durationSeconds,
           'position': i,
         });
       }
@@ -143,6 +148,11 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
   bool _loadingChecks = true;
   bool _dayConfigured = false;
   bool _isRestDay = false;
+  Timer? _planTimer;
+  String? _activeTimerItemId;
+  int? _activeTimerSet;
+  int _remainingSeconds = 0;
+  bool _timerRunning = false;
 
   String get _dateKey => '${_today.year.toString().padLeft(4, '0')}-${_today.month.toString().padLeft(2, '0')}-${_today.day.toString().padLeft(2, '0')}';
   String _dayName(int day) => (widget.isRussian ? _weekdaysRu : _weekdaysEn)[day - 1];
@@ -213,6 +223,72 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
   }
   String _tr(String ru, String en) => widget.isRussian ? ru : en;
 
+  bool _isTimedExercise(String exerciseId) {
+    for (final exercise in widget.exercises) {
+      if (exercise.id == exerciseId) return exercise.usesMinutes;
+    }
+    return false;
+  }
+
+  String _formatDuration(int seconds) {
+    final minutes = seconds ~/ 60;
+    final remainder = seconds % 60;
+    if (minutes == 0) return '${seconds} ${_tr('сек', 'sec')}';
+    if (remainder == 0) return '${minutes} ${_tr('мин', 'min')}';
+    return '${minutes} ${_tr('мин', 'min')} ${remainder} ${_tr('сек', 'sec')}';
+  }
+
+  String _formatCountdown(int seconds) {
+    final minutes = seconds ~/ 60;
+    final remainder = seconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${remainder.toString().padLeft(2, '0')}';
+  }
+
+  void _startPlanTimer(WeeklyWorkoutItem item, int setNumber) {
+    if (_activeTimerItemId != item.id || _activeTimerSet != setNumber) {
+      _planTimer?.cancel();
+      _activeTimerItemId = item.id;
+      _activeTimerSet = setNumber;
+      _remainingSeconds = item.durationSeconds ?? (item.reps * 60);
+    }
+    if (_remainingSeconds <= 0) {
+      _remainingSeconds = item.durationSeconds ?? (item.reps * 60);
+    }
+    _planTimer?.cancel();
+    setState(() => _timerRunning = true);
+    _planTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_remainingSeconds <= 1) {
+        timer.cancel();
+        setState(() {
+          _remainingSeconds = 0;
+          _activeTimerItemId = null;
+          _activeTimerSet = null;
+          _timerRunning = false;
+          _planTimer = null;
+        });
+        _toggle(item, setNumber, true);
+      } else {
+        setState(() => _remainingSeconds--);
+      }
+    });
+  }
+
+  void _pausePlanTimer() {
+    _planTimer?.cancel();
+    _planTimer = null;
+    if (mounted) setState(() => _timerRunning = false);
+  }
+
+  @override
+  void dispose() {
+    _planTimer?.cancel();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -250,10 +326,11 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
   Future<void> _editDay(int weekday) async {
     final existing = await _repository.loadDay(weekday);
     if (!mounted) return;
-    final draft = existing.map((e) => (exerciseId: e.exerciseId, sets: e.sets, reps: e.reps)).toList();
+    final draft = existing.map((e) => (exerciseId: e.exerciseId, sets: e.sets, reps: e.reps, durationSeconds: e.durationSeconds)).toList();
     String? selectedId = widget.exercises.isEmpty ? null : widget.exercises.first.id;
     final setsController = TextEditingController(text: '3');
     final repsController = TextEditingController(text: '10');
+    final durationController = TextEditingController(text: '60');
 
     await showModalBottomSheet<void>(
       context: context,
@@ -261,7 +338,8 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
       showDragHandle: true,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
-          final available = widget.exercises.where((e) => e.usesReps).toList();
+          final available = widget.exercises;
+          final selectedExercise = available.where((e) => e.id == selectedId).firstOrNull ?? (available.isEmpty ? null : available.first);
           return Padding(
             padding: EdgeInsets.fromLTRB(18, 8, 18, MediaQuery.of(context).viewInsets.bottom + 24),
             child: Column(
@@ -271,10 +349,10 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
                 Text('${_tr('План на', 'Plan for')} ${_dayName(weekday)}', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 12),
                 if (available.isEmpty)
-                  Text(_tr('Сначала добавь упражнение с повторениями.', 'Add a repetition-based exercise first.'))
+                  Text(_tr('Сначала добавь упражнение в раздел «Спорт».', 'Add an exercise in the Sport section first.'))
                 else ...[
                   DropdownButtonFormField<String>(
-                    value: available.any((e) => e.id == selectedId) ? selectedId : available.first.id,
+                    value: selectedExercise?.id,
                     decoration: InputDecoration(labelText: _tr('Упражнение', 'Exercise')),
                     items: available.map((e) => DropdownMenuItem(value: e.id, child: Text(_localizedExerciseName(e)))).toList(),
                     onChanged: (value) => setSheetState(() => selectedId = value),
@@ -283,13 +361,31 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
                   Row(children: [
                     Expanded(child: TextField(controller: setsController, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _tr('Подходы', 'Sets')))),
                     const SizedBox(width: 10),
-                    Expanded(child: TextField(controller: repsController, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _tr('Повторы', 'Reps')))),
+                    Expanded(
+                      child: TextField(
+                        controller: selectedExercise?.usesMinutes == true ? durationController : repsController,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: selectedExercise?.usesMinutes == true
+                              ? _tr('Длительность (сек)', 'Duration (sec)')
+                              : _tr('Повторы', 'Reps'),
+                        ),
+                      ),
+                    ),
                     const SizedBox(width: 8),
                     IconButton.filled(onPressed: () {
                       final sets = int.tryParse(setsController.text) ?? 0;
+                      final timed = selectedExercise?.usesMinutes == true;
                       final reps = int.tryParse(repsController.text) ?? 0;
-                      if (selectedId == null || sets < 1 || sets > 10 || reps < 1 || reps > 100) return;
-                      setSheetState(() => draft.add((exerciseId: selectedId!, sets: sets, reps: reps)));
+                      final duration = int.tryParse(durationController.text) ?? 0;
+                      if (selectedId == null || sets < 1 || sets > 10) return;
+                      if (timed ? (duration < 5 || duration > 3600) : (reps < 1 || reps > 100)) return;
+                      setSheetState(() => draft.add((
+                        exerciseId: selectedId!,
+                        sets: sets,
+                        reps: timed ? 1 : reps,
+                        durationSeconds: timed ? duration : null,
+                      )));
                     }, icon: const Icon(Icons.add)),
                   ]),
                 ],
@@ -300,7 +396,19 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
                   Flexible(child: ListView.builder(shrinkWrap: true, itemCount: draft.length, itemBuilder: (_, index) {
                     final item = draft[index];
                     final name = _exerciseName(item.exerciseId);
-                    return ListTile(dense: true, title: Text(name), subtitle: Text('${item.sets} × ${item.reps}'), trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setSheetState(() => draft.removeAt(index))));
+                    final timed = _isTimedExercise(item.exerciseId);
+                    final target = timed
+                        ? _formatDuration(item.durationSeconds ?? (item.reps * 60))
+                        : '${item.reps} ${_tr('повт.', 'reps')}';
+                    return ListTile(
+                      dense: true,
+                      title: Text(name),
+                      subtitle: Text('${item.sets} × $target'),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => setSheetState(() => draft.removeAt(index)),
+                      ),
+                    );
                   })),
                 const SizedBox(height: 8),
                 FilledButton(
@@ -319,6 +427,7 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
     );
     setsController.dispose();
     repsController.dispose();
+    durationController.dispose();
   }
 
   @override
@@ -718,7 +827,9 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  '${item.sets} × ${item.reps}',
+                  _isTimedExercise(item.exerciseId)
+                      ? '${item.sets} × ${_formatDuration(item.durationSeconds ?? (item.reps * 60))}'
+                      : '${item.sets} × ${item.reps}',
                   style: theme.textTheme.labelMedium?.copyWith(color: accent, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -748,18 +859,69 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
             runSpacing: 8,
             children: [
               for (var setNumber = 1; setNumber <= item.sets; setNumber++)
-                FilterChip(
-                  label: Text('${_tr('Подход', 'Set')} $setNumber'),
-                  selected: _checks['${item.id}:$setNumber'] == true,
-                  showCheckmark: true,
-                  onSelected: _loadingChecks
-                      ? null
-                      : (value) => _toggle(item, setNumber, value),
-                ),
+                if (_isTimedExercise(item.exerciseId))
+                  _buildTimedSetControl(item, setNumber, accent)
+                else
+                  FilterChip(
+                    label: Text('${_tr('Подход', 'Set')} $setNumber'),
+                    selected: _checks['${item.id}:$setNumber'] == true,
+                    showCheckmark: true,
+                    onSelected: _loadingChecks
+                        ? null
+                        : (value) => _toggle(item, setNumber, value),
+                  ),
             ],
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildTimedSetControl(WeeklyWorkoutItem item, int setNumber, Color accent) {
+    final key = '${item.id}:$setNumber';
+    final done = _checks[key] == true;
+    final active = _activeTimerItemId == item.id && _activeTimerSet == setNumber;
+
+    if (done) {
+      return FilterChip(
+        label: Text('${_tr('Подход', 'Set')} $setNumber · ✓'),
+        selected: true,
+        onSelected: _loadingChecks ? null : (value) => _toggle(item, setNumber, value),
+      );
+    }
+
+    if (active && _timerRunning) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(
+            _formatCountdown(_remainingSeconds),
+            style: TextStyle(color: accent, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(width: 6),
+          IconButton.filledTonal(
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+            tooltip: _tr('Пауза', 'Pause'),
+            onPressed: _pausePlanTimer,
+            icon: const Icon(Icons.pause_rounded, size: 17),
+          ),
+        ]),
+      );
+    }
+
+    final targetSeconds = item.durationSeconds ?? (item.reps * 60);
+    final label = active
+        ? _formatCountdown(_remainingSeconds)
+        : _formatDuration(targetSeconds);
+    return OutlinedButton.icon(
+      onPressed: _loadingChecks ? null : () => _startPlanTimer(item, setNumber),
+      icon: Icon(active ? Icons.play_arrow_rounded : Icons.timer_outlined, size: 17),
+      label: Text('${_tr('Подход', 'Set')} $setNumber · $label'),
     );
   }
 
