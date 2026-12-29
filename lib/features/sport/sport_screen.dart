@@ -130,7 +130,7 @@ class _SportScreenState extends ConsumerState<SportScreen> {
           const SizedBox(height: 20),
           _todaySummary(data),
           const SizedBox(height: 16),
-          WeeklyWorkoutPlanCard(exercises: data.exercises, isRussian: _ru),
+          _weeklyPlanPanel(data),
           const SizedBox(height: 20),
           _weeklyStatistics(stats),
           const SizedBox(height: 20),
@@ -156,6 +156,65 @@ class _SportScreenState extends ConsumerState<SportScreen> {
           const SizedBox(height: 12),
           _history(data),
         ],
+      ),
+    );
+  }
+
+  Widget _weeklyPlanPanel(SportData data) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => WeeklyWorkoutPlanScreen(
+              exercises: data.exercises,
+              isRussian: _ru,
+            ),
+          ),
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: _card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: _accent.withOpacity(0.20)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: _accent.withOpacity(0.13),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(Icons.calendar_view_week_rounded, color: _accent),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _tr('План тренировок', 'Workout plan'),
+                    style: TextStyle(
+                      color: _text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _tr('Открыть расписание на неделю', 'Open your weekly schedule'),
+                    style: TextStyle(color: _muted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: _muted),
+          ],
+        ),
       ),
     );
   }
