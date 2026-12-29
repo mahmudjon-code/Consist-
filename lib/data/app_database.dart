@@ -36,6 +36,7 @@ class AppDatabase {
 
   Future<void> _onCreate(Database db, int version) async {
     await _createTables(db);
+    await _createWeeklyWorkoutTables(db);
     await _insertDefaults(db);
   }
 
