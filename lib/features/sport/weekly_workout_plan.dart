@@ -96,6 +96,12 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
 
   String get _dateKey => '${_today.year.toString().padLeft(4, '0')}-${_today.month.toString().padLeft(2, '0')}-${_today.day.toString().padLeft(2, '0')}';
   String _dayName(int day) => (widget.isRussian ? _weekdaysRu : _weekdaysEn)[day - 1];
+  String _exerciseName(String id) {
+    for (final exercise in widget.exercises) {
+      if (exercise.id == id) return exercise.name;
+    }
+    return id;
+  }
   String _tr(String ru, String en) => widget.isRussian ? ru : en;
 
   @override
