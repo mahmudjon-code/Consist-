@@ -1,7 +1,22 @@
-import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'dart:typed_data';
 
-/// Displays the single master CONST artwork from assets/logo.png.
-/// No vector redraws or separately typeset wordmarks are used.
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+/// Loads the one approved CONST artwork. Every placement uses these same bytes.
+class ConstBrandAsset {
+  ConstBrandAsset._();
+
+  static Future<Uint8List>? _cached;
+
+  static Future<Uint8List> load() {
+    return _cached ??= rootBundle
+        .loadString('assets/const_logo.webp.b64')
+        .then((encoded) => base64Decode(encoded.trim()));
+  }
+}
+
 class ConstLogo extends StatelessWidget {
   const ConstLogo({
     super.key,
@@ -18,13 +33,22 @@ class ConstLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = markSize * 3.75;
-    return Image.asset(
-      'assets/logo.png',
-      width: width,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.high,
-      semanticLabel: 'CONST',
+    final width = markSize * 3.31;
+    return FutureBuilder<Uint8List>(
+      future: ConstBrandAsset.load(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return SizedBox(width: width, height: width / 3.31);
+        }
+        return Image.memory(
+          snapshot.data!,
+          width: width,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+          gaplessPlayback: true,
+          semanticLabel: 'CONST',
+        );
+      },
     );
   }
 }
