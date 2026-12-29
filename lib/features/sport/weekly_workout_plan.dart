@@ -265,121 +265,441 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accent = theme.colorScheme.primary;
+    final colors = theme.colorScheme;
+    final accent = colors.primary;
+
     return FutureBuilder<List<WeeklyWorkoutItem>>(
       future: _itemsFuture,
       builder: (context, snapshot) {
         final items = snapshot.data ?? const <WeeklyWorkoutItem>[];
         final totalSets = items.fold<int>(0, (sum, item) => sum + item.sets);
-        final doneSets = items.fold<int>(0, (sum, item) => sum + List.generate(item.sets, (i) => _checks['${item.id}:${i + 1}'] == true ? 1 : 0).fold<int>(0, (a, b) => a + b));
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: theme.colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(18), border: Border.all(color: theme.colorScheme.outlineVariant)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(Icons.calendar_view_week_rounded, color: accent),
-              const SizedBox(width: 8),
-              Expanded(child: Text(_tr('Недельный план', 'Weekly plan'), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-              TextButton(onPressed: () => _showWeekEditor(), child: Text(_tr('Настроить', 'Edit'))),
-            ]),
-            Text('${_dayName(_today.weekday)} · ${_dateKey}', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-            const SizedBox(height: 12),
-            FutureBuilder<List<String>>(
-              future: _weekSummaryFuture,
-              builder: (context, weekSnapshot) {
-                final states = weekSnapshot.data ?? List<String>.filled(7, 'empty');
-                final completedDays = states.where((state) => state == 'done').length;
-                final plannedDays = states.where((state) => state != 'empty' && state != 'rest').length;
-                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Expanded(child: Text(_tr('Эта неделя', 'This week'), style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700))),
-                    Text(_tr('$completedDays из $plannedDays тренировок', '$completedDays of $plannedDays workouts'), style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                  ]),
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    for (var i = 0; i < 7; i++) ...[
-                      Expanded(child: Column(children: [
-                        Container(
-                          width: 30, height: 30,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: switch (states[i]) {
-                              'done' => accent,
-                              'progress' => accent.withValues(alpha: 0.48),
-                              'planned' => theme.colorScheme.surface,
-                              'rest' => theme.colorScheme.surfaceContainerHighest,
-                              _ => theme.colorScheme.surface,
-                            },
-                            border: Border.all(color: states[i] == 'done' ? accent : theme.colorScheme.outlineVariant),
+        final doneSets = items.fold<int>(
+          0,
+          (sum, item) => sum +
+              List.generate(
+                item.sets,
+                (i) => _checks['${item.id}:${i + 1}'] == true ? 1 : 0,
+              ).fold<int>(0, (a, b) => a + b),
+        );
+        final progress = totalSets == 0 ? 0.0 : doneSets / totalSets;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Weekly overview
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.65)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.13),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(Icons.calendar_month_rounded, color: accent),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _tr('План тренировок', 'Workout plan'),
+                              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _tr('Твоя неделя в одном месте', 'Your week at a glance'),
+                              style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: _tr('Настроить неделю', 'Edit week'),
+                        onPressed: _showWeekEditor,
+                        icon: const Icon(Icons.tune_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  FutureBuilder<List<String>>(
+                    future: _weekSummaryFuture,
+                    builder: (context, weekSnapshot) {
+                      final states = weekSnapshot.data ?? List<String>.filled(7, 'empty');
+                      final completedDays = states.where((state) => state == 'done').length;
+                      final plannedDays = states.where((state) => state != 'empty' && state != 'rest').length;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  _tr('НЕДЕЛЯ', 'THIS WEEK'),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.1,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '$completedDays/$plannedDays',
+                                style: theme.textTheme.labelMedium?.copyWith(color: accent, fontWeight: FontWeight.w800),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                _tr('завершено', 'completed'),
+                                style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+                              ),
+                            ],
                           ),
-                          child: Icon(
-                            switch (states[i]) {
-                              'done' => Icons.check_rounded,
-                              'progress' => Icons.more_horiz_rounded,
-                              'rest' => Icons.self_improvement_rounded,
-                              'planned' => Icons.circle_outlined,
-                              _ => Icons.remove_rounded,
-                            },
-                            size: 16,
-                            color: states[i] == 'done' ? theme.colorScheme.onPrimary : theme.colorScheme.onSurfaceVariant,
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              for (var i = 0; i < 7; i++) ...[
+                                Expanded(
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(14),
+                                    onTap: () => _editDay(i + 1),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 4),
+                                      child: Column(
+                                        children: [
+                                          Container(
+                                            width: 34,
+                                            height: 34,
+                                            decoration: BoxDecoration(
+                                              color: i + 1 == _today.weekday
+                                                  ? accent
+                                                  : states[i] == 'done'
+                                                      ? accent.withValues(alpha: 0.18)
+                                                      : colors.surface,
+                                              borderRadius: BorderRadius.circular(12),
+                                              border: Border.all(
+                                                color: i + 1 == _today.weekday ? accent : colors.outlineVariant,
+                                              ),
+                                            ),
+                                            child: Icon(
+                                              states[i] == 'done'
+                                                  ? Icons.check_rounded
+                                                  : states[i] == 'rest'
+                                                      ? Icons.self_improvement_rounded
+                                                      : states[i] == 'progress'
+                                                          ? Icons.more_horiz_rounded
+                                                          : states[i] == 'planned'
+                                                              ? Icons.circle_outlined
+                                                              : Icons.add_rounded,
+                                              size: 17,
+                                              color: i + 1 == _today.weekday
+                                                  ? colors.onPrimary
+                                                  : states[i] == 'done'
+                                                      ? accent
+                                                      : colors.onSurfaceVariant,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            (widget.isRussian ? _weekdaysRu : _weekdaysEn)[i].substring(0, 2),
+                                            style: theme.textTheme.labelSmall?.copyWith(
+                                              color: i + 1 == _today.weekday ? accent : colors.onSurfaceVariant,
+                                              fontWeight: i + 1 == _today.weekday ? FontWeight.w800 : FontWeight.w500,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Today's session
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _tr('СЕГОДНЯ', 'TODAY'),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.1,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        _dayName(_today.weekday),
+                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _editDay(_today.weekday),
+                  icon: const Icon(Icons.edit_outlined, size: 17),
+                  label: Text(_tr('Изменить', 'Edit')),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            if (snapshot.connectionState == ConnectionState.waiting || _loadingChecks)
+              const Center(child: Padding(
+                padding: EdgeInsets.all(28),
+                child: CircularProgressIndicator(),
+              ))
+            else if (items.isEmpty && _dayConfigured && _isRestDay)
+              _buildPlanNotice(
+                context,
+                icon: Icons.self_improvement_rounded,
+                title: _tr('День восстановления', 'Recovery day'),
+                message: _tr(
+                  'Сегодня в расписании отдых. Восстановление — часть тренировочного плана.',
+                  'Rest is scheduled for today. Recovery is part of the training plan.',
+                ),
+              )
+            else if (items.isEmpty)
+              _buildPlanNotice(
+                context,
+                icon: Icons.event_note_rounded,
+                title: _tr('План ещё не настроен', 'No plan yet'),
+                message: _tr(
+                  'Добавь упражнения на сегодня или отметь этот день как день отдыха.',
+                  'Add today’s exercises or mark this as a recovery day.',
+                ),
+              )
+            else ...[
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.75)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _tr('Прогресс тренировки', 'Workout progress'),
+                            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text((widget.isRussian ? _weekdaysRu : _weekdaysEn)[i].substring(0, 2), style: theme.textTheme.labelSmall),
-                      ])),
-                    ],
-                  ]),
-                ]);
-              },
-            ),
-            const SizedBox(height: 10),
-            if (snapshot.connectionState == ConnectionState.waiting || _loadingChecks)
-              const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
-            else if (items.isEmpty && _dayConfigured && _isRestDay)
-              Row(children: [
-                Icon(Icons.self_improvement_rounded, color: accent),
-                const SizedBox(width: 9),
-                Expanded(child: Text(_tr('Сегодня запланирован день восстановления. Отдыхай и дай организму восстановиться.', 'Today is a scheduled recovery day. Rest and allow your body to recover.'))),
-              ])
-            else if (items.isEmpty)
-              Row(children: [
-                Icon(Icons.edit_calendar_rounded, color: accent),
-                const SizedBox(width: 9),
-                Expanded(child: Text(_tr('План на сегодня ещё не настроен. Выбери упражнения или отметь день как восстановительный.', 'Today has not been configured yet. Add exercises or set it as a recovery day.'))),
-              ])
-            else ...[
-              Row(children: [
-                Expanded(child: Text(_tr('Выполнено подходов', 'Sets completed'), style: theme.textTheme.bodySmall)),
-                Text('$doneSets/$totalSets', style: TextStyle(color: accent, fontWeight: FontWeight.w800)),
-              ]),
-              const SizedBox(height: 6),
-              LinearProgressIndicator(value: totalSets == 0 ? 0 : doneSets / totalSets, minHeight: 6),
-              const SizedBox(height: 8),
-              for (final item in items) ...[
-                Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text(
-                  '${_exerciseName(item.exerciseId)} · ${item.sets} × ${item.reps}',
-                  style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
-                )),
-                Wrap(spacing: 6, children: [
-                  for (var i = 1; i <= item.sets; i++)
-                    FilterChip(
-                      label: Text('${_tr('Подход', 'Set')} $i'),
-                      selected: _checks['${item.id}:$i'] == true,
-                      onSelected: _loadingChecks ? null : (value) => _toggle(item, i, value),
+                        Text(
+                          '$doneSets/$totalSets',
+                          style: theme.textTheme.titleSmall?.copyWith(color: accent, fontWeight: FontWeight.w900),
+                        ),
+                      ],
                     ),
-                ]),
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 8,
+                        backgroundColor: colors.surfaceContainerHighest,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _tr('подходов выполнено', 'sets completed'),
+                      style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              for (var index = 0; index < items.length; index++) ...[
+                _buildExerciseTile(context, items[index], index),
+                if (index != items.length - 1) const SizedBox(height: 9),
               ],
               if (doneSets == totalSets)
-                Padding(padding: const EdgeInsets.only(top: 8), child: Text(_tr('Тренировка завершена! Хорошая работа.', 'Workout completed! Well done.'), style: TextStyle(color: accent, fontWeight: FontWeight.w700))),
+                Container(
+                  margin: const EdgeInsets.only(top: 12),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.check_circle_rounded, color: accent),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _tr('Тренировка выполнена. Отличная работа!', 'Workout completed. Well done!'),
+                          style: TextStyle(color: accent, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
-            const Divider(height: 22),
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              for (var day = 1; day <= 7; day++)
-                ActionChip(label: Text((widget.isRussian ? _weekdaysRu : _weekdaysEn)[day - 1].substring(0, 2)), onPressed: () => _editDay(day)),
-            ]),
-          ]),
+          ],
         );
       },
+    );
+  }
+
+  Widget _buildPlanNotice(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String message,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.7)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: colors.primary, size: 25),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 5),
+                Text(message, style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.4)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExerciseTile(BuildContext context, WeeklyWorkoutItem item, int index) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final accent = colors.primary;
+    final completed = List.generate(
+      item.sets,
+      (i) => _checks['${item.id}:${i + 1}'] == true ? 1 : 0,
+    ).fold<int>(0, (a, b) => a + b);
+    final isDone = completed == item.sets;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 13, 12, 13),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDone ? accent.withValues(alpha: 0.45) : colors.outlineVariant.withValues(alpha: 0.7),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isDone ? accent.withValues(alpha: 0.14) : colors.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: isDone
+                    ? Icon(Icons.check_rounded, size: 17, color: accent)
+                    : Text(
+                        '${index + 1}',
+                        style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    _exerciseName(item.exerciseId),
+                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '${item.sets} × ${item.reps}',
+                  style: theme.textTheme.labelMedium?.copyWith(color: accent, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Text(
+                _tr('ПОДХОДЫ', 'SETS'),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '$completed/${item.sets}',
+                style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant, fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var setNumber = 1; setNumber <= item.sets; setNumber++)
+                _WorkoutSetButton(
+                  label: '${_tr('Подход', 'Set')} $setNumber',
+                  selected: _checks['${item.id}:$setNumber'] == true,
+                  onPressed: _loadingChecks
+                      ? null
+                      : (value) => _toggle(item, setNumber, value),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
