@@ -1,10 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'const_logo.dart';
-
-/// Shows the CONST brand animation once each time the app process starts.
+/// Plays the CONST brand reveal once each time the app process starts.
 class ConstSplashGate extends StatefulWidget {
   const ConstSplashGate({super.key, required this.child});
 
@@ -17,9 +16,6 @@ class ConstSplashGate extends StatefulWidget {
 class _ConstSplashGateState extends State<ConstSplashGate>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late final Animation<double> _opacity;
-  late final Animation<double> _scale;
-  late final Animation<double> _glow;
   Timer? _exitTimer;
   bool _showApp = false;
 
@@ -28,22 +24,10 @@ class _ConstSplashGateState extends State<ConstSplashGate>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1350),
-    );
-    final curve = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-    );
-    _opacity = Tween<double>(begin: 0, end: 1).animate(curve);
-    _scale = Tween<double>(begin: .78, end: 1).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
-    );
-    _glow = Tween<double>(begin: .12, end: 1).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
+      duration: const Duration(milliseconds: 1850),
+    )..forward();
 
-    _controller.forward();
-    _exitTimer = Timer(const Duration(milliseconds: 1750), () {
+    _exitTimer = Timer(const Duration(milliseconds: 2250), () {
       if (mounted) setState(() => _showApp = true);
     });
   }
@@ -58,99 +42,101 @@ class _ConstSplashGateState extends State<ConstSplashGate>
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 420),
+      duration: const Duration(milliseconds: 380),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
       child: _showApp
-          ? KeyedSubtree(key: const ValueKey('consist-home'), child: widget.child)
-          : _SplashView(
-              key: const ValueKey('const-splash'),
-              opacity: _opacity,
-              scale: _scale,
-              glow: _glow,
+          ? KeyedSubtree(
+              key: const ValueKey('consist-home'),
+              child: widget.child,
+            )
+          : _ConstBrandReveal(
+              key: const ValueKey('const-brand-reveal'),
+              animation: _controller,
             ),
     );
   }
 }
 
-class _SplashView extends StatelessWidget {
-  const _SplashView({
-    super.key,
-    required this.opacity,
-    required this.scale,
-    required this.glow,
-  });
+class _ConstBrandReveal extends StatelessWidget {
+  const _ConstBrandReveal({super.key, required this.animation});
 
-  final Animation<double> opacity;
-  final Animation<double> scale;
-  final Animation<double> glow;
+  final Animation<double> animation;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF07060B),
-      body: AnimatedBuilder(
-        animation: glow,
-        builder: (context, _) {
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(-.85, -.9),
-                    radius: 1.2,
-                    colors: [
-                      const Color(0xFF5A16D6).withOpacity(.28 * glow.value),
-                      Colors.transparent,
-                    ],
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final logoWidth = math.min(constraints.maxWidth * .88, 620.0);
+          final logoHeight = logoWidth / 3.31;
+          final markWidth = logoWidth * .37;
+
+          return AnimatedBuilder(
+            animation: animation,
+            builder: (context, _) {
+              // Phase 1: the C is presented large and centered.
+              // Phase 2: it glides left while the original wordmark is revealed.
+              final t = Curves.easeInOutCubic.transform(
+                ((animation.value - .27) / .73).clamp(0.0, 1.0),
+              );
+              final offset = markWidth * .84 * (1 - t);
+              final revealWidth = markWidth + offset +
+                  (logoWidth - markWidth) * t;
+              final entrance = Curves.easeOutBack.transform(
+                (animation.value / .30).clamp(0.0, 1.0),
+              );
+
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: const Alignment(-.7, -.55),
+                        radius: 1.15,
+                        colors: [
+                          const Color(0xFF4B12B5)
+                              .withOpacity(.24 * animation.value),
+                          const Color(0xFF07060B),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(.95, .95),
-                    radius: 1.1,
-                    colors: [
-                      const Color(0xFF321078).withOpacity(.24 * glow.value),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-              Center(
-                child: FadeTransition(
-                  opacity: opacity,
-                  child: ScaleTransition(
-                    scale: scale,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ConstLogo(
-                          markSize: 82,
-                          wordmarkSize: 43,
-                          textColor: Colors.white,
-                        ),
-                        const SizedBox(height: 18),
-                        Opacity(
-                          opacity: .48 * glow.value,
-                          child: const Text(
-                            'A CONST PRODUCT',
-                            style: TextStyle(
-                              color: Color(0xFFD9C5FF),
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 3.2,
+                  Center(
+                    child: Opacity(
+                      opacity: animation.value.clamp(0.0, 1.0),
+                      child: Transform.scale(
+                        scale: .78 + .22 * entrance,
+                        child: SizedBox(
+                          width: logoWidth,
+                          height: logoHeight,
+                          child: ClipRect(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              widthFactor:
+                                  (revealWidth / logoWidth).clamp(0.0, 1.0),
+                              child: Transform.translate(
+                                offset: Offset(offset, 0),
+                                child: Image.asset(
+                                  'assets/logo.png',
+                                  width: logoWidth,
+                                  height: logoHeight,
+                                  fit: BoxFit.contain,
+                                  filterQuality: FilterQuality.high,
+                                  semanticLabel: 'CONST',
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ],
+                ],
+              );
+            },
           );
         },
       ),
