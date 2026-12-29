@@ -370,11 +370,9 @@ class SettingsScreen extends ConsumerWidget {
           Center(
             child: Column(
               children: [
-                const ConstLogo(
-                  markSize: 27,
-                  wordmarkSize: 16,
-                  compact: true,
-                  textColor: Color(0xFFB98AFF),
+                const SizedBox(
+                  width: 112,
+                  child: ConstLogo(markSize: 29),
                 ),
                 const SizedBox(height: 7),
                 Text(
