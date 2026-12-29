@@ -40,6 +40,52 @@ class WeeklyWorkoutRepository {
     return {'configured': (rows.first['configured'] as int) == 1, 'isRest': (rows.first['is_rest'] as int) == 1};
   }
 
+  Future<List<String>> loadWeekSummary(DateTime referenceDate) async {
+    final db = await AppDatabase.instance.database;
+    final monday = DateTime(referenceDate.year, referenceDate.month, referenceDate.day)
+        .subtract(Duration(days: referenceDate.weekday - 1));
+    final days = await db.query('sport_weekly_plan_days');
+    final items = await db.query('sport_weekly_plan_items', orderBy: 'position ASC');
+    final checks = await db.query('sport_weekly_plan_checks');
+    String key(DateTime date) =>
+        '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    final result = <String>[];
+    for (var weekday = 1; weekday <= 7; weekday++) {
+      final day = days.where((row) => row['weekday'] == weekday).firstOrNull;
+      if (day == null || (day['configured'] as int) != 1) {
+        result.add('empty');
+        continue;
+      }
+      if ((day['is_rest'] as int) == 1) {
+        result.add('rest');
+        continue;
+      }
+      final dateKey = key(monday.add(Duration(days: weekday - 1)));
+      final dayItems = items.where((row) => row['weekday'] == weekday).toList();
+      if (dayItems.isEmpty) {
+        result.add('rest');
+        continue;
+      }
+      var total = 0;
+      var completed = 0;
+      for (final item in dayItems) {
+        final sets = item['sets_count'] as int;
+        total += sets;
+        for (var setNumber = 1; setNumber <= sets; setNumber++) {
+          if (checks.any((row) =>
+              row['date'] == dateKey &&
+              row['item_id'] == item['id'] &&
+              row['set_number'] == setNumber &&
+              row['completed'] == 1)) {
+            completed++;
+          }
+        }
+      }
+      result.add(completed == 0 ? 'planned' : completed == total ? 'done' : 'progress');
+    }
+    return result;
+  }
+
   Future<Map<String, bool>> loadChecks(String date) async {
     final db = await AppDatabase.instance.database;
     final rows = await db.query('sport_weekly_plan_checks', where: 'date = ?', whereArgs: [date]);
@@ -88,7 +134,7 @@ class WeeklyWorkoutPlanCard extends ConsumerStatefulWidget {
 class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
   final _repository = WeeklyWorkoutRepository();
   late DateTime _today;
-  late Future<List<WeeklyWorkoutItem>> _itemsFuture;
+  late Future<List<WeeklyWorkoutItem>> _itemsFuture;\n  late Future<List<String>> _weekSummaryFuture;
   Map<String, bool> _checks = {};
   bool _loadingChecks = true;
   bool _dayConfigured = false;
@@ -112,7 +158,7 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
   }
 
   void _reload() {
-    _itemsFuture = _repository.loadDay(_today.weekday);
+    _itemsFuture = _repository.loadDay(_today.weekday);\n    _weekSummaryFuture = _repository.loadWeekSummary(_today);
     _loadingChecks = true;
     _repository.loadDayStatus(_today.weekday).then((status) {
       if (mounted) setState(() { _dayConfigured = status['configured'] ?? false; _isRestDay = status['isRest'] ?? false; });
@@ -227,6 +273,55 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
               TextButton(onPressed: () => _showWeekEditor(), child: Text(_tr('Настроить', 'Edit'))),
             ]),
             Text('${_dayName(_today.weekday)} · ${_dateKey}', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            const SizedBox(height: 12),
+            FutureBuilder<List<String>>(
+              future: _weekSummaryFuture,
+              builder: (context, weekSnapshot) {
+                final states = weekSnapshot.data ?? List<String>.filled(7, 'empty');
+                final completedDays = states.where((state) => state == 'done').length;
+                final plannedDays = states.where((state) => state != 'empty' && state != 'rest').length;
+                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(child: Text(_tr('Эта неделя', 'This week'), style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700))),
+                    Text(_tr('$completedDays из $plannedDays тренировок', '$completedDays of $plannedDays workouts'), style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                  ]),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    for (var i = 0; i < 7; i++) ...[
+                      Expanded(child: Column(children: [
+                        Container(
+                          width: 30, height: 30,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: switch (states[i]) {
+                              'done' => accent,
+                              'progress' => accent.withValues(alpha: 0.48),
+                              'planned' => theme.colorScheme.surface,
+                              'rest' => theme.colorScheme.surfaceContainerHighest,
+                              _ => theme.colorScheme.surface,
+                            },
+                            border: Border.all(color: states[i] == 'done' ? accent : theme.colorScheme.outlineVariant),
+                          ),
+                          child: Icon(
+                            switch (states[i]) {
+                              'done' => Icons.check_rounded,
+                              'progress' => Icons.more_horiz_rounded,
+                              'rest' => Icons.self_improvement_rounded,
+                              'planned' => Icons.circle_outlined,
+                              _ => Icons.remove_rounded,
+                            },
+                            size: 16,
+                            color: states[i] == 'done' ? theme.colorScheme.onPrimary : theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text((widget.isRussian ? _weekdaysRu : _weekdaysEn)[i].substring(0, 2), style: theme.textTheme.labelSmall),
+                      ])),
+                    ],
+                  ]),
+                ]);
+              },
+            ),
             const SizedBox(height: 10),
             if (snapshot.connectionState == ConnectionState.waiting || _loadingChecks)
               const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
