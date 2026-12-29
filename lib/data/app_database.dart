@@ -65,6 +65,9 @@ class AppDatabase {
     if (oldVersion < 7) {
       await _upgradeSportTimedRecordsDurationConstraint(db);
     }
+    if (oldVersion < 8) {
+      await _createWeeklyWorkoutTables(db);
+    }
   }
 
   /// Creates missing tables. Existing tables and rows are not replaced.
@@ -332,6 +335,9 @@ class AppDatabase {
 
     // Timed repetition benchmarks, separate from ordinary workout volume.
     await _createSportTimedRecordsTable(db);
+
+    // Weekly workout plan and per-set completion history.
+    await _createWeeklyWorkoutTables(db);
 
     // Focus sessions.
     await db.execute('''
