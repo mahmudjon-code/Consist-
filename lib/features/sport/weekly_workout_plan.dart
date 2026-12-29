@@ -339,7 +339,9 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
           final available = widget.exercises;
-          final selectedExercise = available.where((e) => e.id == selectedId).firstOrNull ?? (available.isEmpty ? null : available.first);
+          final selectedExercise = available.isEmpty
+              ? null
+              : available.firstWhere((e) => e.id == selectedId, orElse: () => available.first);
           return Padding(
             padding: EdgeInsets.fromLTRB(18, 8, 18, MediaQuery.of(context).viewInsets.bottom + 24),
             child: Column(
