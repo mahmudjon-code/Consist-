@@ -202,25 +202,32 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
       // ---------------------------------------------------------
 
       final sportRows = await db.rawQuery('''
+        WITH sport_activity AS (
+          SELECT date, exercise_id, amount
+          FROM sport_entries
+          UNION ALL
+          SELECT date, exercise_id, CAST(repetitions AS REAL) AS amount
+          FROM sport_timed_records
+        )
         SELECT
-          e.date,
+          a.date,
           COUNT(*) AS records,
           SUM(
             CASE
-              WHEN x.unit = 'reps' THEN e.amount
+              WHEN x.unit = 'reps' THEN a.amount
               ELSE 0
             END
           ) AS repetitions,
           SUM(
             CASE
-              WHEN x.unit = 'min' THEN e.amount
+              WHEN x.unit = 'min' THEN a.amount
               ELSE 0
             END
           ) AS minutes
-        FROM sport_entries e
+        FROM sport_activity a
         INNER JOIN sport_exercises x
-          ON x.id = e.exercise_id
-        GROUP BY e.date
+          ON x.id = a.exercise_id
+        GROUP BY a.date
       ''');
 
       for (final row in sportRows) {
