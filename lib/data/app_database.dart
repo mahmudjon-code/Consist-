@@ -10,7 +10,7 @@ class AppDatabase {
 
   static final AppDatabase instance = AppDatabase._();
 
-  static const int schemaVersion = 8;
+  static const int schemaVersion = 9;
 
   Database? _db;
 
@@ -68,6 +68,9 @@ class AppDatabase {
     }
     if (oldVersion < 8) {
       await _createWeeklyWorkoutTables(db);
+    }
+    if (oldVersion < 9) {
+      await _upgradeWeeklyWorkoutDurations(db);
     }
   }
 
@@ -432,6 +435,18 @@ class AppDatabase {
 
   }
 
+  Future<void> _upgradeWeeklyWorkoutDurations(Database db) async {
+    await _ensureColumn(db, 'sport_weekly_plan_items', 'duration_seconds', 'INTEGER');
+    await db.execute('''
+      UPDATE sport_weekly_plan_items
+      SET duration_seconds = reps_count * 60
+      WHERE duration_seconds IS NULL
+        AND exercise_id IN (
+          SELECT id FROM sport_exercises WHERE unit = 'min'
+        )
+    ''');
+  }
+
   Future<void> _createWeeklyWorkoutTables(Database db) async {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS sport_weekly_plan_days (
@@ -447,6 +462,7 @@ class AppDatabase {
         exercise_id TEXT NOT NULL REFERENCES sport_exercises(id) ON DELETE CASCADE,
         sets_count INTEGER NOT NULL CHECK (sets_count BETWEEN 1 AND 10),
         reps_count INTEGER NOT NULL CHECK (reps_count BETWEEN 1 AND 100),
+        duration_seconds INTEGER,
         position INTEGER NOT NULL DEFAULT 0
       )
     ''');
