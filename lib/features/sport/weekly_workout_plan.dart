@@ -225,7 +225,7 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
   String _tr(String ru, String en) => widget.isRussian ? ru : en;
 
   bool _isTimedExercise(String exerciseId) {
-    for (final exercise in widget.exercises) {
+    for (final exercise in _availableExercises) {
       if (exercise.id == exerciseId) return exercise.usesMinutes;
     }
     return false;
