@@ -10,7 +10,7 @@ class AppDatabase {
 
   static final AppDatabase instance = AppDatabase._();
 
-  static const int schemaVersion = 7;
+  static const int schemaVersion = 8;
 
   Database? _db;
 
@@ -423,6 +423,30 @@ class AppDatabase {
     // Fresh installs must receive the same v6 schema as upgraded installs.
     await _upgradeToVersion6(db);
 
+  }
+
+  Future<void> _createWeeklyWorkoutTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sport_weekly_plan_items (
+        id TEXT PRIMARY KEY,
+        weekday INTEGER NOT NULL CHECK (weekday BETWEEN 1 AND 7),
+        exercise_id TEXT NOT NULL REFERENCES sport_exercises(id) ON DELETE CASCADE,
+        sets_count INTEGER NOT NULL CHECK (sets_count BETWEEN 1 AND 10),
+        reps_count INTEGER NOT NULL CHECK (reps_count BETWEEN 1 AND 100),
+        position INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sport_weekly_plan_checks (
+        date TEXT NOT NULL,
+        item_id TEXT NOT NULL REFERENCES sport_weekly_plan_items(id) ON DELETE CASCADE,
+        set_number INTEGER NOT NULL CHECK (set_number BETWEEN 1 AND 10),
+        completed INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1)),
+        PRIMARY KEY (date, item_id, set_number)
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_sport_weekly_plan_weekday ON sport_weekly_plan_items(weekday, position)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_sport_weekly_checks_date ON sport_weekly_plan_checks(date)');
   }
 
   Future<void> _createSportTimedRecordsTable(Database db) async {
