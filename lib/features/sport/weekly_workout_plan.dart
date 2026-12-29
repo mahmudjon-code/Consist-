@@ -51,7 +51,10 @@ class WeeklyWorkoutRepository {
         '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
     final result = <String>[];
     for (var weekday = 1; weekday <= 7; weekday++) {
-      Map<String, Object?>? day;\n      for (final row in days) {\n        if (row['weekday'] == weekday) { day = row; break; }\n      }
+      Map<String, Object?>? day;
+      for (final row in days) {
+        if (row['weekday'] == weekday) { day = row; break; }
+      }
       if (day == null || (day['configured'] as int) != 1) {
         result.add('empty');
         continue;
@@ -134,7 +137,8 @@ class WeeklyWorkoutPlanCard extends ConsumerStatefulWidget {
 class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
   final _repository = WeeklyWorkoutRepository();
   late DateTime _today;
-  late Future<List<WeeklyWorkoutItem>> _itemsFuture;\n  late Future<List<String>> _weekSummaryFuture;
+  late Future<List<WeeklyWorkoutItem>> _itemsFuture;
+  late Future<List<String>> _weekSummaryFuture;
   Map<String, bool> _checks = {};
   bool _loadingChecks = true;
   bool _dayConfigured = false;
@@ -158,7 +162,8 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
   }
 
   void _reload() {
-    _itemsFuture = _repository.loadDay(_today.weekday);\n    _weekSummaryFuture = _repository.loadWeekSummary(_today);
+    _itemsFuture = _repository.loadDay(_today.weekday);
+    _weekSummaryFuture = _repository.loadWeekSummary(_today);
     _loadingChecks = true;
     _repository.loadDayStatus(_today.weekday).then((status) {
       if (mounted) setState(() { _dayConfigured = status['configured'] ?? false; _isRestDay = status['isRest'] ?? false; });
