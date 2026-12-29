@@ -88,13 +88,13 @@ class _ConstBrandReveal extends StatelessWidget {
                   // The original C begins centered, glides left, and reveals
                   // the original wordmark from the same master artwork.
                   final t = Curves.easeInOutCubic.transform(
-                    ((animation.value - .27) / .73).clamp(0.0, 1.0),
+                    ((animation.value - .27) / .73).clamp(0.0, 1.0).toDouble(),
                   );
                   final offset = markWidth * .84 * (1 - t);
                   final revealWidth =
                       markWidth + offset + (logoWidth - markWidth) * t;
                   final entrance = Curves.easeOutBack.transform(
-                    (animation.value / .30).clamp(0.0, 1.0),
+                    (animation.value / .30).clamp(0.0, 1.0).toDouble(),
                   );
 
                   return Stack(
@@ -115,7 +115,7 @@ class _ConstBrandReveal extends StatelessWidget {
                       ),
                       Center(
                         child: Opacity(
-                          opacity: animation.value.clamp(0.0, 1.0),
+                          opacity: animation.value.clamp(0.0, 1.0).toDouble(),
                           child: Transform.scale(
                             scale: .78 + .22 * entrance,
                             child: SizedBox(
@@ -125,7 +125,7 @@ class _ConstBrandReveal extends StatelessWidget {
                                 child: Align(
                                   alignment: Alignment.centerLeft,
                                   widthFactor:
-                                      (revealWidth / logoWidth).clamp(0.0, 1.0),
+                                      (revealWidth / logoWidth).clamp(0.0, 1.0).toDouble(),
                                   child: Transform.translate(
                                     offset: Offset(offset, 0),
                                     child: Image.memory(
