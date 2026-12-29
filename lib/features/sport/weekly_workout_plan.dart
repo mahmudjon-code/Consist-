@@ -689,10 +689,11 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
             runSpacing: 8,
             children: [
               for (var setNumber = 1; setNumber <= item.sets; setNumber++)
-                _WorkoutSetButton(
-                  label: '${_tr('Подход', 'Set')} $setNumber',
+                FilterChip(
+                  label: Text('${_tr('Подход', 'Set')} $setNumber'),
                   selected: _checks['${item.id}:$setNumber'] == true,
-                  onPressed: _loadingChecks
+                  showCheckmark: true,
+                  onSelected: _loadingChecks
                       ? null
                       : (value) => _toggle(item, setNumber, value),
                 ),
