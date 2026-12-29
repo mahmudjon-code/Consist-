@@ -34,7 +34,7 @@ class WeeklyWorkoutRepository {
     return rows.map(WeeklyWorkoutItem.fromMap).toList();
   }
 
-  Future<Map<String, bool>> loadChecks(String date) async {
+  Future<Map<String, bool>> loadDayStatus(int weekday) async {\n    final db = await AppDatabase.instance.database;\n    final rows = await db.query('sport_weekly_plan_days', where: 'weekday = ?', whereArgs: [weekday], limit: 1);\n    if (rows.isEmpty) return {'configured': false, 'isRest': false};\n    return {'configured': (rows.first['configured'] as int) == 1, 'isRest': (rows.first['is_rest'] as int) == 1};\n  }\n\n  Future<Map<String, bool>> loadChecks(String date) async {
     final db = await AppDatabase.instance.database;
     final rows = await db.query('sport_weekly_plan_checks', where: 'date = ?', whereArgs: [date]);
     return {for (final row in rows) '${row['item_id']}:${row['set_number']}': (row['completed'] as int) == 1};
@@ -83,7 +83,7 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
   late DateTime _today;
   late Future<List<WeeklyWorkoutItem>> _itemsFuture;
   Map<String, bool> _checks = {};
-  bool _loadingChecks = true;
+  bool _loadingChecks = true;\n  bool _dayConfigured = false;\n  bool _isRestDay = false;
 
   String get _dateKey => '${_today.year.toString().padLeft(4, '0')}-${_today.month.toString().padLeft(2, '0')}-${_today.day.toString().padLeft(2, '0')}';
   String _dayName(int day) => (widget.isRussian ? _weekdaysRu : _weekdaysEn)[day - 1];
@@ -270,7 +270,7 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
               builder: (context, snapshot) => ListTile(
                 dense: true,
                 title: Text(_dayName(day)),
-                subtitle: Text(snapshot.data?.isNotEmpty == true ? _tr('${snapshot.data!.length} упражнений', '${snapshot.data!.length} exercises') : _tr('День восстановления', 'Recovery day')),
+                subtitle: Text(snapshot.data?.isNotEmpty == true ? _tr('${snapshot.data!.length} упражнений', '${snapshot.data!.length} exercises') : _tr('Открыть настройки дня', 'Configure this day')),
                 trailing: const Icon(Icons.edit_outlined),
                 onTap: () { Navigator.pop(context); _editDay(day); },
               ),
