@@ -129,6 +129,8 @@ class _SportScreenState extends ConsumerState<SportScreen> {
           _header(),
           const SizedBox(height: 20),
           _todaySummary(data),
+          const SizedBox(height: 16),
+          WeeklyWorkoutPlanCard(exercises: data.exercises, isRussian: _ru),
           const SizedBox(height: 20),
           _weeklyStatistics(stats),
           const SizedBox(height: 20),
