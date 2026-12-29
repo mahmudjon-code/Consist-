@@ -409,3 +409,33 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
     );
   }
 }
+
+
+class WeeklyWorkoutPlanScreen extends StatelessWidget {
+  const WeeklyWorkoutPlanScreen({
+    super.key,
+    required this.exercises,
+    required this.isRussian,
+  });
+
+  final List<SportExercise> exercises;
+  final bool isRussian;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(isRussian ? 'План тренировок' : 'Workout plan'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: [
+          WeeklyWorkoutPlanCard(
+            exercises: exercises,
+            isRussian: isRussian,
+          ),
+        ],
+      ),
+    );
+  }
+}
