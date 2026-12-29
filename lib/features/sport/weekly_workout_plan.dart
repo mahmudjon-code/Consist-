@@ -146,9 +146,68 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
 
   String get _dateKey => '${_today.year.toString().padLeft(4, '0')}-${_today.month.toString().padLeft(2, '0')}-${_today.day.toString().padLeft(2, '0')}';
   String _dayName(int day) => (widget.isRussian ? _weekdaysRu : _weekdaysEn)[day - 1];
+  // Stable IDs let built-in and bundled plan exercises follow the app language
+  // without changing the names stored in the user's database or backup.
+  static const Map<String, (String ru, String en)> _exerciseTranslations = {
+    'pushups': ('Отжимания', 'Push-ups'),
+    'squats': ('Приседания', 'Squats'),
+    'halfpush': ('Неполные отжимания', 'Half push-ups'),
+    'dumbbell': ('Подъёмы гантелей', 'Dumbbell lifts'),
+    'handstand': ('Стойка на руках', 'Handstand'),
+    'plank': ('Планка', 'Plank'),
+    'custom_1797165227668425': ('Отжимания с опорой на возвышенность', 'Incline push-ups'),
+    'custom_1797272584632288': ('Подготовка к планшу', 'Planche preparation'),
+    'custom_1797786307180416': ('Скручивания', 'Crunches'),
+    'custom_1797786778999149': ('Удержание положения «лодочка»', 'Superman hold'),
+    'custom_1797787163479683': ('Растяжка задней поверхности ног', 'Hamstring stretch'),
+    'custom_1797787182982147': ('Растяжка рук', 'Arm stretch'),
+    'custom_1797787824945747': ('Отжимания с акцентом на плечи', 'Shoulder-focused push-ups'),
+    'custom_1797855358044634': ('Удержание положения «лягушка»', 'Frog stand'),
+    'custom_1798045714703312': ('Подъём гантели одной рукой', 'Single-arm dumbbell raise'),
+    'custom_1798046326666960': ('V-образные отжимания', 'Pike push-ups'),
+    'custom_1798302989264743': ('Отжимания — уровень 2', 'Push-ups — Level 2'),
+    'custom_1798303584481511': ('Отжимания с разведёнными локтями — уровень 3', 'Wide-elbow push-ups — Level 3'),
+    'custom_1798303740188982': ('Отжимания лучника', 'Archer push-ups'),
+    'custom_1798307651228971': ('Широкие отжимания с опорой на возвышенность', 'Wide-grip incline push-ups'),
+    'plan_band_rows': ('Тяга эспандера к корпусу', 'Resistance-band rows'),
+    'plan_one_arm_raise': ('Подъём гантели одной рукой', 'One-arm dumbbell raise'),
+    'plan_glute_bridge': ('Ягодичный мостик', 'Glute bridge'),
+    'plan_calf_raises': ('Подъёмы на носки', 'Calf raises'),
+    'plan_dumbbell_curls': ('Сгибания рук с гантелями', 'Dumbbell curls'),
+    'plan_dead_bug': ('Упражнение «мёртвый жук» (на каждую сторону)', 'Dead bug (per side)'),
+    'plan_plank_seconds': ('Планка (секунды)', 'Plank hold (seconds)'),
+    'fb_wall_handstand': ('Стойка на руках у стены (секунды)', 'Wall handstand hold (seconds)'),
+    'fb_body_line': ('Удержание прямой линии тела (секунды)', 'Body-line hold (seconds)'),
+    'fb_pike_hold': ('Удержание положения «уголок» (секунды)', 'Pike hold (seconds)'),
+    'fb_pike_pushups': ('Отжимания «уголком»', 'Pike push-ups'),
+    'fb_wrist_warmup': ('Разминка запястий (минуты)', 'Wrist warm-up (minutes)'),
+    'fb_planche_lean': ('Наклон в положении планша (секунды)', 'Planche lean (seconds)'),
+    'fb_straight_arm_support': ('Упор на прямых руках (секунды)', 'Straight-arm support (seconds)'),
+    'fb_backpack_squats': ('Приседания с лёгким рюкзаком', 'Light-backpack squats'),
+    'fb_band_flyes': ('Разведение рук с эспандером', 'Resistance-band flyes'),
+    'fb_bird_dog': ('Упражнение «птица-собака» (на каждую сторону)', 'Bird dog (per side)'),
+    'fb_weight_shift_pushups': ('Перенос веса в упоре с высокой опорой (на каждую сторону)', 'High-support weight-shift push-ups (per side)'),
+    'fb_incline_pushups': ('Отжимания с высокой опорой', 'Incline push-ups'),
+    'fb_high_support_pushups': ('Отжимания от стены или высокой опоры', 'Wall/high-support push-ups'),
+    'fb_plank_seconds': ('Планка (секунды)', 'Plank hold (seconds)'),
+    'plan_reverse_lunges': ('Обратные выпады', 'Reverse lunges'),
+    'fb_low_impact_cardio_min': ('Кардио с низкой ударной нагрузкой (минуты)', 'Low-impact cardio (minutes)'),
+    'fb_full_body_mobility_min': ('Мобильность всего тела и лёгкая растяжка (минуты)', 'Full-body mobility and gentle stretching (minutes)'),
+    'fb_hip_hinge_reps': ('Наклон с лёгким рюкзаком (повторения)', 'Hip hinge with light backpack (reps)'),
+  };
+
+  String _localizedExerciseName(SportExercise exercise) {
+    final translation = _exerciseTranslations[exercise.id];
+    if (translation != null) {
+      return widget.isRussian ? translation.$1 : translation.$2;
+    }
+    // Custom exercises created by the user keep their original name.
+    return exercise.name;
+  }
+
   String _exerciseName(String id) {
     for (final exercise in widget.exercises) {
-      if (exercise.id == id) return exercise.name;
+      if (exercise.id == id) return _localizedExerciseName(exercise);
     }
     return id;
   }
@@ -217,7 +276,7 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
                   DropdownButtonFormField<String>(
                     value: available.any((e) => e.id == selectedId) ? selectedId : available.first.id,
                     decoration: InputDecoration(labelText: _tr('Упражнение', 'Exercise')),
-                    items: available.map((e) => DropdownMenuItem(value: e.id, child: Text(e.name))).toList(),
+                    items: available.map((e) => DropdownMenuItem(value: e.id, child: Text(_localizedExerciseName(e)))).toList(),
                     onChanged: (value) => setSheetState(() => selectedId = value),
                   ),
                   const SizedBox(height: 8),
