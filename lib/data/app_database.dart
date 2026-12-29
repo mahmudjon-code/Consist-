@@ -10,7 +10,7 @@ class AppDatabase {
 
   static final AppDatabase instance = AppDatabase._();
 
-  static const int schemaVersion = 9;
+  static const int schemaVersion = 10;
 
   Database? _db;
 
@@ -71,6 +71,9 @@ class AppDatabase {
     }
     if (oldVersion < 9) {
       await _upgradeWeeklyWorkoutDurations(db);
+    }
+    if (oldVersion < 10) {
+      await _upgradeWeeklyWorkoutCheckEntries(db);
     }
   }
 
@@ -477,6 +480,63 @@ class AppDatabase {
     ''');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_sport_weekly_plan_weekday ON sport_weekly_plan_items(weekday, position)');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_sport_weekly_checks_date ON sport_weekly_plan_checks(date)');
+    await _createWeeklyWorkoutCheckEntriesTable(db);
+  }
+
+  Future<void> _createWeeklyWorkoutCheckEntriesTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sport_weekly_plan_check_entries (
+        date TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        set_number INTEGER NOT NULL,
+        entry_id INTEGER NOT NULL REFERENCES sport_entries(id) ON DELETE CASCADE,
+        PRIMARY KEY (date, item_id, set_number),
+        UNIQUE (entry_id)
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_weekly_check_entries_entry ON sport_weekly_plan_check_entries(entry_id)');
+  }
+
+  /// Backfills already completed plan sets into the canonical sport history.
+  /// Each legacy checked set is imported exactly once and linked for future undo.
+  Future<void> _upgradeWeeklyWorkoutCheckEntries(Database db) async {
+    await _createWeeklyWorkoutCheckEntriesTable(db);
+    final completed = await db.rawQuery('''
+      SELECT
+        c.date, c.item_id, c.set_number,
+        i.exercise_id, i.reps_count, i.duration_seconds,
+        e.unit
+      FROM sport_weekly_plan_checks c
+      INNER JOIN sport_weekly_plan_items i ON i.id = c.item_id
+      INNER JOIN sport_exercises e ON e.id = i.exercise_id
+      LEFT JOIN sport_weekly_plan_check_entries m
+        ON m.date = c.date
+        AND m.item_id = c.item_id
+        AND m.set_number = c.set_number
+      WHERE c.completed = 1 AND m.entry_id IS NULL
+    ''');
+    await db.transaction((txn) async {
+      for (final row in completed) {
+        final unit = row['unit'] as String;
+        final amount = unit == 'min'
+            ? ((row['duration_seconds'] as num?)?.toDouble() ??
+                ((row['reps_count'] as num).toDouble() * 60)) / 60
+            : (row['reps_count'] as num).toDouble();
+        final date = row['date'] as String;
+        final entryId = await txn.insert('sport_entries', {
+          'date': date,
+          'exercise_id': row['exercise_id'],
+          'amount': amount,
+          'created_at': '${date}T12:00:00.000',
+        });
+        await txn.insert('sport_weekly_plan_check_entries', {
+          'date': date,
+          'item_id': row['item_id'],
+          'set_number': row['set_number'],
+          'entry_id': entryId,
+        });
+      }
+    });
   }
 
   Future<void> _createSportTimedRecordsTable(Database db) async {
