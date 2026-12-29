@@ -7,6 +7,7 @@ import '../../core/strings.dart';
 import 'sport_provider.dart';
 import 'sport_repository.dart';
 import 'sport_achievements_screen.dart';
+import 'weekly_workout_plan.dart';
 
 class SportScreen extends ConsumerStatefulWidget {
   const SportScreen({super.key});
