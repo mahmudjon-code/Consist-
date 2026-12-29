@@ -141,6 +141,7 @@ class WeeklyWorkoutPlanCard extends ConsumerStatefulWidget {
 
 class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
   final _repository = WeeklyWorkoutRepository();
+  final List<SportExercise> _availableExercises = [];
   late DateTime _today;
   late Future<List<WeeklyWorkoutItem>> _itemsFuture;
   late Future<List<String>> _weekSummaryFuture;
@@ -216,7 +217,7 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
   }
 
   String _exerciseName(String id) {
-    for (final exercise in widget.exercises) {
+    for (final exercise in _availableExercises) {
       if (exercise.id == id) return _localizedExerciseName(exercise);
     }
     return id;
@@ -292,6 +293,7 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
   @override
   void initState() {
     super.initState();
+    _availableExercises.addAll(widget.exercises);
     _today = DateTime.now();
     _reload();
   }
@@ -323,11 +325,103 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
     }
   }
 
+  Future<SportExercise?> _createExerciseFromPlan() async {
+    final nameController = TextEditingController();
+    var unit = 'reps';
+    var showNameError = false;
+
+    final result = await showDialog<({String name, String unit})>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(_tr('Новое упражнение', 'New exercise')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                autofocus: true,
+                maxLength: 40,
+                decoration: InputDecoration(
+                  labelText: _tr('Название упражнения', 'Exercise name'),
+                  errorText: showNameError
+                      ? _tr('Введи название.', 'Enter a name.')
+                      : null,
+                ),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: unit,
+                decoration: InputDecoration(labelText: _tr('Тип измерения', 'Measurement')),
+                items: [
+                  DropdownMenuItem(value: 'reps', child: Text(_tr('Повторения', 'Repetitions'))),
+                  DropdownMenuItem(value: 'min', child: Text(_tr('Время', 'Time'))),
+                ],
+                onChanged: (value) {
+                  if (value != null) setDialogState(() => unit = value);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(_tr('Отмена', 'Cancel')),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (nameController.text.trim().isEmpty) {
+                  setDialogState(() => showNameError = true);
+                  return;
+                }
+                Navigator.pop(dialogContext, (
+                  name: nameController.text.trim(),
+                  unit: unit,
+                ));
+              },
+              child: Text(_tr('Создать', 'Create')),
+            ),
+          ],
+        ),
+      ),
+    );
+    nameController.dispose();
+    if (result == null) return null;
+
+    try {
+      final sportRepository = SportRepository();
+      await sportRepository.addExercise(name: result.name, unit: result.unit);
+      final refreshed = await sportRepository.loadSport();
+      if (!mounted) return null;
+      setState(() {
+        _availableExercises
+          ..clear()
+          ..addAll(refreshed.exercises);
+      });
+      return refreshed.exercises.firstWhere(
+        (exercise) => exercise.isCustom && exercise.name == result.name,
+      );
+    } catch (error) {
+      if (mounted) {
+        final duplicate = error.toString().contains('sport_exercise_already_exists');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(duplicate
+                ? _tr('Такое упражнение уже существует.', 'This exercise already exists.')
+                : _tr('Не удалось создать упражнение.', 'Could not create the exercise.')),
+          ),
+        );
+      }
+      return null;
+    }
+  }
+
   Future<void> _editDay(int weekday) async {
     final existing = await _repository.loadDay(weekday);
     if (!mounted) return;
     final draft = existing.map((e) => (exerciseId: e.exerciseId, sets: e.sets, reps: e.reps, durationSeconds: e.durationSeconds)).toList();
-    String? selectedId = widget.exercises.isEmpty ? null : widget.exercises.first.id;
+    String? selectedId = _availableExercises.isEmpty ? null : _availableExercises.first.id;
+    String? editorError;
     final setsController = TextEditingController(text: '3');
     final repsController = TextEditingController(text: '10');
     final durationController = TextEditingController(text: '60');
@@ -338,7 +432,7 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
       showDragHandle: true,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
-          final available = widget.exercises;
+          final available = _availableExercises;
           final selectedExercise = available.isEmpty
               ? null
               : available.firstWhere((e) => e.id == selectedId, orElse: () => available.first);
@@ -349,7 +443,23 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text('${_tr('План на', 'Plan for')} ${_dayName(weekday)}', style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () async {
+                      final created = await _createExerciseFromPlan();
+                      if (created != null) {
+                        setSheetState(() {
+                          selectedId = created.id;
+                          editorError = null;
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.add_rounded),
+                    label: Text(_tr('Создать упражнение', 'Create exercise')),
+                  ),
+                ),
                 if (available.isEmpty)
                   Text(_tr('Сначала добавь упражнение в раздел «Спорт».', 'Add an exercise in the Sport section first.'))
                 else ...[
@@ -380,14 +490,25 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
                       final timed = selectedExercise?.usesMinutes == true;
                       final reps = int.tryParse(repsController.text) ?? 0;
                       final duration = int.tryParse(durationController.text) ?? 0;
-                      if (selectedId == null || sets < 1 || sets > 10) return;
-                      if (timed ? (duration < 5 || duration > 3600) : (reps < 1 || reps > 100)) return;
-                      setSheetState(() => draft.add((
+                      if (selectedId == null || sets < 1 || sets > 10) {
+                        setSheetState(() => editorError = _tr('Укажи от 1 до 10 подходов.', 'Enter 1 to 10 sets.'));
+                        return;
+                      }
+                      if (timed ? (duration < 5 || duration > 3600) : (reps < 1 || reps > 100)) {
+                        setSheetState(() => editorError = timed
+                            ? _tr('Длительность должна быть от 5 до 3600 секунд.', 'Duration must be between 5 and 3,600 seconds.')
+                            : _tr('Количество повторений должно быть от 1 до 100.', 'Repetitions must be between 1 and 100.'));
+                        return;
+                      }
+                      setSheetState(() {
+                        editorError = null;
+                        draft.add((
                         exerciseId: selectedId!,
                         sets: sets,
                         reps: timed ? 1 : reps,
                         durationSeconds: timed ? duration : null,
-                      )));
+                      ));
+                      });
                     }, icon: const Icon(Icons.add)),
                   ]),
                   if (selectedExercise?.usesMinutes == true) ...[
@@ -415,6 +536,10 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
                     ),
                   ],
                 ],
+                if (editorError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(editorError!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
+                ],
                 const SizedBox(height: 10),
                 if (draft.isEmpty)
                   Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(_tr('Нет упражнений — это день отдыха.', 'No exercises — this is a rest day.')))
@@ -439,9 +564,13 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
                 const SizedBox(height: 8),
                 FilledButton(
                   onPressed: () async {
-                    await _repository.saveDay(weekday, draft);
-                    if (sheetContext.mounted) Navigator.pop(sheetContext);
-                    if (mounted) setState(_reload);
+                    try {
+                      await _repository.saveDay(weekday, draft);
+                      if (sheetContext.mounted) Navigator.pop(sheetContext);
+                      if (mounted) setState(_reload);
+                    } catch (_) {
+                      setSheetState(() => editorError = _tr('Не удалось сохранить план. Проверь данные и попробуй ещё раз.', 'Could not save the plan. Check the entries and try again.'));
+                    }
                   },
                   child: Text(_tr('Сохранить расписание', 'Save schedule')),
                 ),
