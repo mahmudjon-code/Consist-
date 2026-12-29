@@ -29,6 +29,9 @@ class BackupService {
     'sport_exercises',
     'sport_entries',
     'sport_timed_records',
+    'sport_weekly_plan_days',
+    'sport_weekly_plan_items',
+    'sport_weekly_plan_checks',
     'focus_sessions',
     'runtime_state',
     'weekly_goals',
@@ -42,6 +45,9 @@ class BackupService {
     'day_tasks',
     'habit_log',
     'skill_log',
+    'sport_weekly_plan_checks',
+    'sport_weekly_plan_items',
+    'sport_weekly_plan_days',
     'sport_timed_records',
     'sport_entries',
     'days',
@@ -83,6 +89,9 @@ class BackupService {
     'skill_log',
     'sport_entries',
     'sport_timed_records',
+    'sport_weekly_plan_days',
+    'sport_weekly_plan_items',
+    'sport_weekly_plan_checks',
   ];
 
   /// Creates a JSON backup containing all application tables.
@@ -199,7 +208,10 @@ class BackupService {
       if (rawRows == null && ((backupSchema < 3 &&
           (table == 'skills' || table == 'skill_log')) ||
           (backupSchema < 4 && table == 'personal_achievements') ||
-          (backupSchema < 5 && table == 'sport_timed_records'))) {
+          (backupSchema < 5 && table == 'sport_timed_records') ||
+          (backupSchema < 8 && (table == 'sport_weekly_plan_days' ||
+              table == 'sport_weekly_plan_items' ||
+              table == 'sport_weekly_plan_checks')))) {
         validatedData[table] = <Map<String, dynamic>>[];
         continue;
       }
