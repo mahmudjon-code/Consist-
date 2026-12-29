@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite/sqflite.dart';
 import '../../data/app_database.dart';
+import 'sport_provider.dart';
 import 'sport_repository.dart';
 
 const _weekdaysRu = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
@@ -121,12 +122,90 @@ class WeeklyWorkoutRepository {
 
   Future<void> setCheck({required String date, required String itemId, required int setNumber, required bool completed}) async {
     final db = await AppDatabase.instance.database;
-    await db.insert('sport_weekly_plan_checks', {
-      'date': date,
-      'item_id': itemId,
-      'set_number': setNumber,
-      'completed': completed ? 1 : 0,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.transaction((txn) async {
+      if (completed) {
+        final links = await txn.query(
+          'sport_weekly_plan_check_entries',
+          columns: ['entry_id'],
+          where: 'date = ? AND item_id = ? AND set_number = ?',
+          whereArgs: [date, itemId, setNumber],
+          limit: 1,
+        );
+
+        // Idempotency: a repeated tap or retry must never double-count a set.
+        if (links.isEmpty) {
+          final planRows = await txn.query(
+            'sport_weekly_plan_items',
+            where: 'id = ?',
+            whereArgs: [itemId],
+            limit: 1,
+          );
+          if (planRows.isEmpty) {
+            throw StateError('sport_weekly_plan_item_not_found');
+          }
+
+          final plan = planRows.first;
+          final exerciseRows = await txn.query(
+            'sport_exercises',
+            columns: ['unit'],
+            where: 'id = ?',
+            whereArgs: [plan['exercise_id']],
+            limit: 1,
+          );
+          if (exerciseRows.isEmpty) {
+            throw StateError('sport_exercise_not_found');
+          }
+
+          final unit = exerciseRows.first['unit'] as String;
+          final amount = unit == 'min'
+              ? ((plan['duration_seconds'] as num?)?.toDouble() ??
+                  ((plan['reps_count'] as num).toDouble() * 60)) / 60
+              : (plan['reps_count'] as num).toDouble();
+
+          final entryId = await txn.insert('sport_entries', {
+            'date': date,
+            'exercise_id': plan['exercise_id'],
+            'amount': amount,
+            'created_at': DateTime.now().toIso8601String(),
+          });
+
+          await txn.insert('sport_weekly_plan_check_entries', {
+            'date': date,
+            'item_id': itemId,
+            'set_number': setNumber,
+            'entry_id': entryId,
+          });
+        }
+      } else {
+        final links = await txn.query(
+          'sport_weekly_plan_check_entries',
+          columns: ['entry_id'],
+          where: 'date = ? AND item_id = ? AND set_number = ?',
+          whereArgs: [date, itemId, setNumber],
+          limit: 1,
+        );
+        if (links.isNotEmpty) {
+          final entryId = links.first['entry_id'] as int;
+          await txn.delete(
+            'sport_entries',
+            where: 'id = ?',
+            whereArgs: [entryId],
+          );
+          await txn.delete(
+            'sport_weekly_plan_check_entries',
+            where: 'date = ? AND item_id = ? AND set_number = ?',
+            whereArgs: [date, itemId, setNumber],
+          );
+        }
+      }
+
+      await txn.insert('sport_weekly_plan_checks', {
+        'date': date,
+        'item_id': itemId,
+        'set_number': setNumber,
+        'completed': completed ? 1 : 0,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
   }
 }
 
@@ -315,6 +394,8 @@ class _WeeklyWorkoutPlanCardState extends ConsumerState<WeeklyWorkoutPlanCard> {
     setState(() => _checks[key] = value);
     try {
       await _repository.setCheck(date: _dateKey, itemId: item.id, setNumber: setNumber, completed: value);
+      // Refresh the canonical sport totals and notify Growth/analytics screens.
+      await ref.read(sportProvider.notifier).refresh();
       if (mounted) {
         setState(() {
           _weekSummaryFuture = _repository.loadWeekSummary(_today);
