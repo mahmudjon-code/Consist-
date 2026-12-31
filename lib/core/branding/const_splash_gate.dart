@@ -141,7 +141,7 @@ class _ConstBrandReveal extends StatelessWidget {
                                   'CONST',
                                   style: TextStyle(
                                     color: Colors.white,
-                                    fontSize: (markSize * .49).clamp(38.0, 68.0),
+                                    fontSize: (markSize * .49).clamp(38.0, 68.0).toDouble(),
                                     fontWeight: FontWeight.w500,
                                     letterSpacing: 1.0,
                                     height: 1,
