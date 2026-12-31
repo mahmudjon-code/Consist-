@@ -29,7 +29,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/const_logo.webp.b64
+    - assets/const_logo_user.png
     - assets/logo.png
     - assets/icon.jpg
     - assets/icon_aura.png
