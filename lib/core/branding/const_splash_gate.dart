@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -66,7 +67,7 @@ class _ConstBrandReveal extends StatelessWidget {
   final Animation<double> animation;
 
   // Coordinates are measured against the exact 1102 × 276 crop of the
-  // reference image supplied by the user. Nothing is redrawn or re-typeset.
+  // reference image supplied by the user. No redraw or substitute font.
   static const double _sourceWidth = 1102;
   static const double _sourceHeight = 276;
   static const double _symbolWidth = 338;
@@ -78,126 +79,134 @@ class _ConstBrandReveal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final groupWidth = math.min(constraints.maxWidth * .90, 640.0);
-          final artworkHeight = groupWidth * _sourceHeight / _sourceWidth;
-          final symbolWidth = groupWidth * _symbolWidth / _sourceWidth;
-          final symbolHeight = artworkHeight;
-          final wordmarkWidth = groupWidth * _wordmarkWidth / _sourceWidth;
-          final wordmarkHeight =
-              artworkHeight * _wordmarkHeight / _sourceHeight;
-          final wordmarkOffsetX = groupWidth * _wordmarkLeft / _sourceWidth;
-          final wordmarkOffsetY = artworkHeight * _wordmarkTop / _sourceHeight;
-          final groupLeft = (constraints.maxWidth - groupWidth) / 2;
-          final groupTop = (constraints.maxHeight - artworkHeight) / 2;
+      body: FutureBuilder<Uint8List>(
+        future: ConstBrandAsset.load(),
+        builder: (context, snapshot) {
+          final bytes = snapshot.data;
+          if (bytes == null) {
+            return const _ConstAtmosphere();
+          }
 
-          final scaleAnimation = Tween<double>(begin: 1.68, end: 1.0).animate(
-            CurvedAnimation(
-              parent: animation,
-              curve: const Interval(0.0, 0.58, curve: Curves.easeOutCubic),
-            ),
-          );
-          final moveAnimation = CurvedAnimation(
-            parent: animation,
-            curve: const Interval(0.20, 0.72, curve: Curves.easeInOutCubic),
-          );
-          final wordmarkAnimation = CurvedAnimation(
-            parent: animation,
-            curve: const Interval(0.68, 0.96, curve: Curves.easeOutCubic),
-          );
-          final symbolFade = CurvedAnimation(
-            parent: animation,
-            curve: const Interval(0.0, 0.12, curve: Curves.easeOut),
-          );
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              final groupWidth = math.min(constraints.maxWidth * .90, 640.0);
+              final artworkHeight = groupWidth * _sourceHeight / _sourceWidth;
+              final symbolWidth = groupWidth * _symbolWidth / _sourceWidth;
+              final wordmarkWidth =
+                  groupWidth * _wordmarkWidth / _sourceWidth;
+              final wordmarkHeight =
+                  artworkHeight * _wordmarkHeight / _sourceHeight;
+              final wordmarkOffsetX =
+                  groupWidth * _wordmarkLeft / _sourceWidth;
+              final wordmarkOffsetY =
+                  artworkHeight * _wordmarkTop / _sourceHeight;
+              final groupLeft = (constraints.maxWidth - groupWidth) / 2;
+              final groupTop = (constraints.maxHeight - artworkHeight) / 2;
 
-          return AnimatedBuilder(
-            animation: animation,
-            builder: (context, _) {
-              final scale = scaleAnimation.value;
-              final startLeft =
-                  (constraints.maxWidth - symbolWidth * scale) / 2;
-              final startTop =
-                  (constraints.maxHeight - symbolHeight * scale) / 2;
-              final finalSymbolLeft = groupLeft;
-              final finalSymbolTop = groupTop;
-              final symbolLeft = startLeft +
-                  (finalSymbolLeft - startLeft) * moveAnimation.value;
-              final symbolTop = startTop +
-                  (finalSymbolTop - startTop) * moveAnimation.value;
-              final currentSymbolWidth = symbolWidth * scale;
-              final currentSymbolHeight = symbolHeight * scale;
+              final scaleAnimation =
+                  Tween<double>(begin: 1.68, end: 1.0).animate(
+                CurvedAnimation(
+                  parent: animation,
+                  curve: const Interval(0.0, 0.58, curve: Curves.easeOutCubic),
+                ),
+              );
+              final moveAnimation = CurvedAnimation(
+                parent: animation,
+                curve: const Interval(0.20, 0.72,
+                    curve: Curves.easeInOutCubic),
+              );
+              final wordmarkAnimation = CurvedAnimation(
+                parent: animation,
+                curve: const Interval(0.68, 0.96,
+                    curve: Curves.easeOutCubic),
+              );
+              final symbolFade = CurvedAnimation(
+                parent: animation,
+                curve: const Interval(0.0, 0.12, curve: Curves.easeOut),
+              );
 
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  const _ConstAtmosphere(),
-                  // The C is the exact left-hand pixel region from the
-                  // reference artwork. The clip ends in the natural gap.
-                  Positioned(
-                    left: symbolLeft,
-                    top: symbolTop,
-                    width: currentSymbolWidth,
-                    height: currentSymbolHeight,
-                    child: Opacity(
-                      opacity: symbolFade.value,
-                      child: ClipRect(
-                        child: OverflowBox(
-                          alignment: Alignment.centerLeft,
-                          minWidth: currentSymbolWidth * _sourceWidth /
-                              _symbolWidth,
-                          maxWidth: currentSymbolWidth * _sourceWidth /
-                              _symbolWidth,
-                          minHeight: currentSymbolHeight,
-                          maxHeight: currentSymbolHeight,
-                          child: Image.memory(
-                            _logoBytes(context),
-                            width: currentSymbolWidth * _sourceWidth /
-                                _symbolWidth,
-                            height: currentSymbolHeight,
-                            fit: BoxFit.fill,
-                            filterQuality: FilterQuality.high,
-                            gaplessPlayback: true,
-                            errorBuilder: (_, __, ___) =>
-                                const SizedBox.shrink(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // The original complete wordmark is revealed as one unit.
-                  Positioned(
-                    left: groupLeft + wordmarkOffsetX,
-                    top: groupTop + wordmarkOffsetY,
-                    width: wordmarkWidth,
-                    height: wordmarkHeight,
-                    child: Opacity(
-                      opacity: wordmarkAnimation.value,
-                      child: ClipRect(
-                        child: OverflowBox(
-                          alignment: Alignment.topLeft,
-                          minWidth: groupWidth,
-                          maxWidth: groupWidth,
-                          minHeight: artworkHeight,
-                          maxHeight: artworkHeight,
-                          child: Transform.translate(
-                            offset: Offset(-wordmarkOffsetX, -wordmarkOffsetY),
-                            child: Image.memory(
-                              _logoBytes(context),
-                              width: groupWidth,
-                              height: artworkHeight,
-                              fit: BoxFit.fill,
-                              filterQuality: FilterQuality.high,
-                              gaplessPlayback: true,
-                              errorBuilder: (_, __, ___) =>
-                                  const SizedBox.shrink(),
+              return AnimatedBuilder(
+                animation: animation,
+                builder: (context, _) {
+                  final scale = scaleAnimation.value;
+                  final currentSymbolWidth = symbolWidth * scale;
+                  final currentSymbolHeight = artworkHeight * scale;
+                  final startLeft =
+                      (constraints.maxWidth - currentSymbolWidth) / 2;
+                  final startTop =
+                      (constraints.maxHeight - currentSymbolHeight) / 2;
+                  final symbolLeft = startLeft +
+                      (groupLeft - startLeft) * moveAnimation.value;
+                  final symbolTop = startTop +
+                      (groupTop - startTop) * moveAnimation.value;
+
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      const _ConstAtmosphere(),
+                      // Exact C pixels from the left edge of the source crop.
+                      Positioned(
+                        left: symbolLeft,
+                        top: symbolTop,
+                        width: currentSymbolWidth,
+                        height: currentSymbolHeight,
+                        child: Opacity(
+                          opacity: symbolFade.value,
+                          child: ClipRect(
+                            child: OverflowBox(
+                              alignment: Alignment.centerLeft,
+                              minWidth: groupWidth * scale,
+                              maxWidth: groupWidth * scale,
+                              minHeight: artworkHeight * scale,
+                              maxHeight: artworkHeight * scale,
+                              child: Image.memory(
+                                bytes,
+                                width: groupWidth * scale,
+                                height: artworkHeight * scale,
+                                fit: BoxFit.fill,
+                                filterQuality: FilterQuality.high,
+                                gaplessPlayback: true,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                ],
+                      // The exact original CONST wordmark fades in as a unit.
+                      Positioned(
+                        left: groupLeft + wordmarkOffsetX,
+                        top: groupTop + wordmarkOffsetY,
+                        width: wordmarkWidth,
+                        height: wordmarkHeight,
+                        child: Opacity(
+                          opacity: wordmarkAnimation.value,
+                          child: ClipRect(
+                            child: OverflowBox(
+                              alignment: Alignment.topLeft,
+                              minWidth: groupWidth,
+                              maxWidth: groupWidth,
+                              minHeight: artworkHeight,
+                              maxHeight: artworkHeight,
+                              child: Transform.translate(
+                                offset: Offset(
+                                  -wordmarkOffsetX,
+                                  -wordmarkOffsetY,
+                                ),
+                                child: Image.memory(
+                                  bytes,
+                                  width: groupWidth,
+                                  height: artworkHeight,
+                                  fit: BoxFit.fill,
+                                  filterQuality: FilterQuality.high,
+                                  gaplessPlayback: true,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               );
             },
           );
@@ -205,41 +214,6 @@ class _ConstBrandReveal extends StatelessWidget {
       ),
     );
   }
-
-  Uint8List _logoBytes(BuildContext context) {
-    // The brand asset is cached by ConstBrandAsset and supplied below.
-    return _ConstLogoCache.read(context);
-  }
-}
-
-class _ConstLogoCache {
-  static Uint8List read(BuildContext context) =>
-      (context.findAncestorStateOfType<_ConstLogoAssetState>()?._bytes) ??
-      Uint8List(0);
-}
-
-class _ConstLogoAsset extends StatefulWidget {
-  const _ConstLogoAsset({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_ConstLogoAsset> createState() => _ConstLogoAssetState();
-}
-
-class _ConstLogoAssetState extends State<_ConstLogoAsset> {
-  Uint8List? _bytes;
-
-  @override
-  void initState() {
-    super.initState();
-    ConstBrandAsset.load().then((bytes) {
-      if (mounted) setState(() => _bytes = bytes);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }
 
 class _ConstAtmosphere extends StatelessWidget {
