@@ -745,6 +745,7 @@ class TodayScreen extends ConsumerWidget {
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         return FocusTimerSheet(
+          taskId: task.id,
           taskTitle: task.title,
           initialWorkMinutes: workMinutes,
           initialBreakMinutes: breakMinutes,
