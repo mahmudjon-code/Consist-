@@ -110,11 +110,13 @@ class MainActivity : FlutterActivity() {
 
                 "startFocusCountdown" -> {
                     val seconds = (call.argument<Int>("seconds") ?: 0).coerceAtLeast(0)
+                    val taskId = call.argument<String>("taskId") ?: ""
                     val taskTitle = call.argument<String>("taskTitle") ?: ""
                     val english = call.argument<Boolean>("english") ?: false
                     val serviceIntent = Intent(this, FocusTimerService::class.java).apply {
                         action = FocusTimerService.ACTION_START
                         putExtra(FocusTimerService.EXTRA_SECONDS, seconds)
+                        putExtra(FocusTimerService.EXTRA_TASK_ID, taskId)
                         putExtra(FocusTimerService.EXTRA_TASK_TITLE, taskTitle)
                         putExtra(FocusTimerService.EXTRA_ENGLISH, english)
                     }
@@ -128,11 +130,13 @@ class MainActivity : FlutterActivity() {
 
                 "startFocusStopwatch" -> {
                     val elapsed = (call.argument<Int>("elapsed") ?: 0).coerceAtLeast(0)
+                    val taskId = call.argument<String>("taskId") ?: ""
                     val taskTitle = call.argument<String>("taskTitle") ?: ""
                     val english = call.argument<Boolean>("english") ?: false
                     val serviceIntent = Intent(this, FocusTimerService::class.java).apply {
                         action = FocusTimerService.ACTION_START_STOPWATCH
                         putExtra(FocusTimerService.EXTRA_ELAPSED, elapsed)
+                        putExtra(FocusTimerService.EXTRA_TASK_ID, taskId)
                         putExtra(FocusTimerService.EXTRA_TASK_TITLE, taskTitle)
                         putExtra(FocusTimerService.EXTRA_ENGLISH, english)
                     }
@@ -166,7 +170,8 @@ class MainActivity : FlutterActivity() {
                         "mode" to mode,
                         "remaining" to remaining,
                         "elapsed" to elapsed,
-                        "taskTitle" to prefs.getString("task_title", "") ,
+                        "taskId" to prefs.getString("task_id", ""),
+                        "taskTitle" to prefs.getString("task_title", ""),
                         "english" to prefs.getBoolean("english", false)
                     ))
                 }
