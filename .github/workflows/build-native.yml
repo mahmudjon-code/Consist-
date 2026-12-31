@@ -74,26 +74,23 @@ jobs:
           # Extract its real purple pixels; do not redraw or approximate its contour.
           crop = source.crop((0, 0, 338, 276))
           extracted = []
-          alpha_values = []
           for red, green, blue in crop.getdata():
-              chroma = max(red, blue) - green
-              is_purple = (
-                  blue > red * 0.82
-                  and chroma > 16
-                  and max(red, blue) > 9
-              )
-              alpha = 0
-              if is_purple and max(red, blue) >= 7:
-                  alpha = round(max(0.0, min(1.0, (chroma - 3) / 62)) * 255)
+              # The approved master is a flattened RGB image, not a transparent
+              # PNG. Remove only its near-black background using pixel intensity;
+              # preserve the exact original RGB values and the C's real contour.
+              brightness = max(red, green, blue)
+              alpha = max(0, min(255, round((brightness - 5) * 3.2)))
               extracted.append((red, green, blue, alpha))
-              alpha_values.append(alpha)
 
           mark = Image.new("RGBA", crop.size)
           mark.putdata(extracted)
           alpha = mark.getchannel("A")
-          bounds = alpha.point(lambda value: 255 if value > 5 else 0).getbbox()
+          bounds = alpha.point(lambda value: 255 if value > 12 else 0).getbbox()
           if bounds is None:
-              raise SystemExit("Could not isolate the original purple CONST C mark.")
+              raise SystemExit(
+                  f"Could not isolate C from approved logo; source size={source.size}, "
+                  f"crop extrema={crop.getextrema()}"
+              )
           left, top, right, bottom = bounds
           left, top = max(0, left - 2), max(0, top - 2)
           right, bottom = min(mark.width, right + 2), min(mark.height, bottom + 2)
