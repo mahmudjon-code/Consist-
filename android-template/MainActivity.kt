@@ -177,6 +177,10 @@ class MainActivity : FlutterActivity() {
                 }
 
                 "stopFocusCountdown" -> {
+                    getSharedPreferences("consist_focus_timer", MODE_PRIVATE)
+                        .edit()
+                        .clear()
+                        .apply()
                     stopService(Intent(this, FocusTimerService::class.java))
                     result.success(true)
                 }
