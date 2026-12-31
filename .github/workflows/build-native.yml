@@ -52,6 +52,126 @@ jobs:
           print(f"Rendered {target}")
           PY
 
+      - name: Generate original CONST mark and sonic logo
+        run: |
+          set -euo pipefail
+          mkdir -p assets/sounds
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import math
+          import struct
+          import wave
+
+          source_path = Path("assets/const_logo_user.png")
+          source = Image.open(source_path).convert("RGB")
+          if source.width < 338 or source.height < 276:
+              raise SystemExit(
+                  f"Approved CONST master artwork is unexpectedly small: {source.size}"
+              )
+
+          # The source artwork places the original C in this exact source region.
+          # Extract its real purple pixels; do not redraw or approximate its contour.
+          crop = source.crop((0, 0, 338, 276))
+          extracted = []
+          alpha_values = []
+          for red, green, blue in crop.getdata():
+              chroma = max(red, blue) - green
+              is_purple = (
+                  blue > red * 0.82
+                  and chroma > 16
+                  and max(red, blue) > 9
+              )
+              alpha = 0
+              if is_purple and max(red, blue) >= 7:
+                  alpha = round(max(0.0, min(1.0, (chroma - 3) / 62)) * 255)
+              extracted.append((red, green, blue, alpha))
+              alpha_values.append(alpha)
+
+          mark = Image.new("RGBA", crop.size)
+          mark.putdata(extracted)
+          alpha = mark.getchannel("A")
+          bounds = alpha.point(lambda value: 255 if value > 5 else 0).getbbox()
+          if bounds is None:
+              raise SystemExit("Could not isolate the original purple CONST C mark.")
+          left, top, right, bottom = bounds
+          left, top = max(0, left - 2), max(0, top - 2)
+          right, bottom = min(mark.width, right + 2), min(mark.height, bottom + 2)
+          mark = mark.crop((left, top, right, bottom))
+          mark.save("assets/const_mark_original.png", optimize=True)
+          if mark.getchannel("A").getbbox() is None:
+              raise SystemExit("Extracted CONST C image has an empty alpha channel.")
+          print(f"Extracted original C silhouette: {mark.size}")
+
+          # Original 1.75-second CONST audio logo: soft pulse, rising glass tones,
+          # and a warm resolved chord. Generated from scratch; no sampled brand audio.
+          sample_rate = 44100
+          duration = 1.75
+          frame_count = int(sample_rate * duration)
+          samples = [0.0] * frame_count
+          for index in range(frame_count):
+              time = index / sample_rate
+              attack = min(1.0, time / 0.035)
+              for frequency, amplitude, phase in (
+                  (110.0, 0.055, 0.0),
+                  (220.0, 0.026, 0.2),
+                  (330.0, 0.012, 0.4),
+              ):
+                  samples[index] += (
+                      amplitude * math.sin(2 * math.pi * frequency * time + phase)
+                      * math.exp(-time * 3.0)
+                      * (1 - math.exp(-time * 35.0))
+                  )
+
+              for start, frequency, amplitude in (
+                  (0.22, 392.00, 0.24),
+                  (0.49, 523.25, 0.23),
+                  (0.78, 783.99, 0.30),
+              ):
+                  if time >= start:
+                      elapsed = time - start
+                      envelope = min(1.0, elapsed / 0.018) * math.exp(
+                          -elapsed * (3.5 if frequency < 600 else 4.3)
+                      )
+                      tone = (
+                          math.sin(2 * math.pi * frequency * elapsed)
+                          + 0.22 * math.sin(2 * math.pi * frequency * 2.01 * elapsed + 0.1)
+                          + 0.08 * math.sin(2 * math.pi * frequency * 3.02 * elapsed + 0.3)
+                      )
+                      samples[index] += amplitude * envelope * tone
+
+              if time >= 1.02:
+                  elapsed = time - 1.02
+                  envelope = min(1.0, elapsed / 0.025) * math.exp(-elapsed * 3.6)
+                  chord = (
+                      math.sin(2 * math.pi * 659.25 * elapsed)
+                      + 0.30 * math.sin(2 * math.pi * 987.77 * elapsed + 0.2)
+                      + 0.12 * math.sin(2 * math.pi * 1318.5 * elapsed + 0.4)
+                  )
+                  samples[index] += 0.13 * envelope * chord
+
+              fade_out = min(1.0, max(0.0, (duration - time) / 0.20))
+              samples[index] *= attack * fade_out
+
+          peak = max(abs(value) for value in samples) or 1.0
+          pcm = bytearray()
+          for value in samples:
+              value = max(-1.0, min(1.0, value / peak * 0.42))
+              frame = int(value * 32767)
+              pcm.extend(struct.pack("<hh", frame, frame))
+
+          sound_path = Path("assets/sounds/const_sonic_logo.wav")
+          with wave.open(str(sound_path), "wb") as audio:
+              audio.setnchannels(2)
+              audio.setsampwidth(2)
+              audio.setframerate(sample_rate)
+              audio.writeframes(pcm)
+          with wave.open(str(sound_path), "rb") as audio:
+              if audio.getnframes() != frame_count or audio.getnchannels() != 2:
+                  raise SystemExit("Generated CONST sonic logo failed WAV validation.")
+          print(f"Generated original CONST sonic logo: {duration:.2f}s")
+          PY
+
       - name: Generate Android project
         run: |
           cp -a lib /tmp/consist_lib_backup

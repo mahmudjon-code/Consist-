@@ -7,10 +7,16 @@ class ConstBrandAsset {
   ConstBrandAsset._();
 
   static Future<Uint8List>? _cached;
+  static Future<Uint8List>? _cachedMark;
 
   static Future<Uint8List> load() {
     return _cached ??= rootBundle.load('assets/const_logo_user.png').then((data) =>
-            data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+  }
+
+  static Future<Uint8List> loadMark() {
+    return _cachedMark ??= rootBundle.load('assets/const_mark_original.png').then((data) =>
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
   }
 }
 

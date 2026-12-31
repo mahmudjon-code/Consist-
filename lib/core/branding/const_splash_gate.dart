@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
 import 'const_logo.dart';
@@ -21,10 +22,13 @@ class _ConstSplashGateState extends State<ConstSplashGate>
   late final AnimationController _controller;
   Timer? _exitTimer;
   bool _showApp = false;
+  late final AudioPlayer _brandPlayer;
 
   @override
   void initState() {
     super.initState();
+    _brandPlayer = AudioPlayer();
+    unawaited(_playBrandSound());
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 3200),
@@ -34,10 +38,23 @@ class _ConstSplashGateState extends State<ConstSplashGate>
     });
   }
 
+  Future<void> _playBrandSound() async {
+    try {
+      await _brandPlayer.setReleaseMode(ReleaseMode.stop);
+      await _brandPlayer.play(
+        AssetSource('sounds/const_sonic_logo.wav'),
+        volume: 0.42,
+      );
+    } catch (_) {
+      // Audio must never prevent the app from opening.
+    }
+  }
+
   @override
   void dispose() {
     _exitTimer?.cancel();
     _controller.dispose();
+    unawaited(_brandPlayer.dispose());
     super.dispose();
   }
 
@@ -78,11 +95,16 @@ class _ConstBrandReveal extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF030207),
-      body: FutureBuilder<Uint8List>(
-        future: ConstBrandAsset.load(),
+      body: FutureBuilder<List<Uint8List>>(
+        future: Future.wait([
+          ConstBrandAsset.load(),
+          ConstBrandAsset.loadMark(),
+        ]),
         builder: (context, snapshot) {
-          final bytes = snapshot.data;
-          if (bytes == null) return const _ConstAtmosphere();
+          final assets = snapshot.data;
+          if (assets == null) return const _ConstAtmosphere();
+          final bytes = assets[0];
+          final markBytes = assets[1];
 
           return LayoutBuilder(
             builder: (context, constraints) {
@@ -150,25 +172,14 @@ class _ConstBrandReveal extends StatelessWidget {
                         height: currentSymbolHeight,
                         child: Opacity(
                           opacity: symbolFade.value,
-                          child: ClipPath(
-                            clipper: _ConstMarkSilhouetteClipper(),
-                            child: ClipRect(
-                              child: OverflowBox(
-                                alignment: Alignment.centerLeft,
-                                minWidth: groupWidth * scale,
-                                maxWidth: groupWidth * scale,
-                                minHeight: artworkHeight * scale,
-                                maxHeight: artworkHeight * scale,
-                                child: Image.memory(
-                                  bytes,
-                                  width: groupWidth * scale,
-                                  height: artworkHeight * scale,
-                                  fit: BoxFit.fill,
-                                  filterQuality: FilterQuality.high,
-                                  gaplessPlayback: true,
-                                ),
-                              ),
-                            ),
+                          child: Image.memory(
+                            markBytes,
+                            width: currentSymbolWidth,
+                            height: currentSymbolHeight,
+                            fit: BoxFit.fill,
+                            filterQuality: FilterQuality.high,
+                            gaplessPlayback: true,
+                            semanticLabel: 'CONST symbol',
                           ),
                         ),
                       ),
@@ -215,42 +226,6 @@ class _ConstBrandReveal extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Rounded polygon follows the outer silhouette of the original ribbon C.
-/// The original image pixels remain untouched inside this silhouette.
-class _ConstMarkSilhouetteClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    final w = size.width;
-    final h = size.height;
-    final p = Path()
-      ..moveTo(w * .34, h * .015)
-      ..cubicTo(w * .27, h * .015, w * .22, h * .055, w * .16, h * .14)
-      ..lineTo(w * .045, h * .36)
-      ..cubicTo(-w * .01, h * .45, -w * .01, h * .55, w * .045, h * .64)
-      ..lineTo(w * .17, h * .88)
-      ..cubicTo(w * .22, h * .96, w * .28, h * .99, w * .36, h * .99)
-      ..lineTo(w * .78, h * .99)
-      ..cubicTo(w * .85, h * .99, w * .89, h * .96, w * .93, h * .89)
-      ..lineTo(w * .99, h * .79)
-      ..cubicTo(w * 1.02, h * .74, w * .99, h * .70, w * .94, h * .70)
-      ..lineTo(w * .60, h * .70)
-      ..cubicTo(w * .54, h * .70, w * .49, h * .68, w * .45, h * .63)
-      ..lineTo(w * .39, h * .57)
-      ..cubicTo(w * .35, h * .53, w * .35, h * .47, w * .39, h * .43)
-      ..lineTo(w * .57, h * .28)
-      ..cubicTo(w * .62, h * .24, w * .66, h * .22, w * .71, h * .22)
-      ..lineTo(w * .98, h * .22)
-      ..cubicTo(w * 1.02, h * .22, w * 1.02, h * .17, w * .99, h * .12)
-      ..lineTo(w * .91, h * .04)
-      ..cubicTo(w * .87, h * .01, w * .83, h * .01, w * .78, h * .01)
-      ..close();
-    return p;
-  }
-
-  @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }
 
 /// Variant 3: near-black base with two restrained diagonal violet light accents.
