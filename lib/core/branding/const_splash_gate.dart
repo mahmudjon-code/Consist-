@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-/// Plays the CONST brand reveal once each time the app process starts.
+import 'const_logo.dart';
+
+/// Plays the approved, original CONST artwork as a short brand reveal.
 class ConstSplashGate extends StatefulWidget {
   const ConstSplashGate({super.key, required this.child});
 
@@ -24,10 +27,10 @@ class _ConstSplashGateState extends State<ConstSplashGate>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2450),
+      duration: const Duration(milliseconds: 3000),
     )..forward();
 
-    _exitTimer = Timer(const Duration(milliseconds: 2850), () {
+    _exitTimer = Timer(const Duration(milliseconds: 3400), () {
       if (mounted) setState(() => _showApp = true);
     });
   }
@@ -61,100 +64,161 @@ class _ConstSplashGateState extends State<ConstSplashGate>
 class _ConstBrandReveal extends StatelessWidget {
   const _ConstBrandReveal({super.key, required this.animation});
 
+  // The original complete logo is used as one immutable image. A reveal mask
+  // exposes the C first, then the exact original wordmark; no redrawing,
+  // substitute font, recoloring, or image slicing is involved.
   final Animation<double> animation;
+
+  static const double _artworkAspectRatio = 640 / 180;
+  static const double _symbolCenterX = 0.203;
+  static const double _symbolVisibleWidth = 0.39;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF07060B),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final markSize = math.min(constraints.maxWidth * .34, 142.0);
-          final groupWidth = math.min(constraints.maxWidth * .88, 560.0);
-          final moveLeft = groupWidth * .31;
-          final markScale = Tween<double>(begin: 1.65, end: 1.0).animate(
-            CurvedAnimation(
-              parent: animation,
-              curve: const Interval(0.0, 0.48, curve: Curves.easeOutCubic),
-            ),
-          );
-          final moveProgress = CurvedAnimation(
-            parent: animation,
-            curve: const Interval(0.28, 0.76, curve: Curves.easeInOutCubic),
-          );
-          final wordProgress = CurvedAnimation(
-            parent: animation,
-            curve: const Interval(0.58, 0.92, curve: Curves.easeOutCubic),
-          );
+      backgroundColor: Colors.black,
+      body: FutureBuilder<Uint8List>(
+        future: ConstBrandAsset.load(),
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) {
+            return const SizedBox.expand();
+          }
 
-          return AnimatedBuilder(
-            animation: animation,
-            builder: (context, _) {
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: const Alignment(-.65, -.55),
-                        radius: 1.2,
-                        colors: [
-                          const Color(0xFF4B12B5)
-                              .withOpacity(.27 * animation.value),
-                          const Color(0xFF07060B),
-                        ],
-                      ),
-                    ),
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              final groupWidth = math.min(
+                constraints.maxWidth * .94,
+                640.0,
+              );
+              final markScale = Tween<double>(begin: 1.72, end: 1.0).animate(
+                CurvedAnimation(
+                  parent: animation,
+                  curve: const Interval(
+                    0.0,
+                    0.58,
+                    curve: Curves.easeOutCubic,
                   ),
-                  Center(
-                    child: SizedBox(
-                      width: groupWidth,
-                      height: markSize * 1.35,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        clipBehavior: Clip.none,
-                        children: [
-                          Transform.translate(
-                            offset: Offset(-moveLeft * moveProgress.value, 0),
-                            child: Transform.scale(
-                              scale: markScale.value,
-                              child: Image.asset(
-                                'assets/icon.jpg',
-                                width: markSize,
-                                height: markSize,
-                                fit: BoxFit.contain,
+                ),
+              );
+              final moveProgress = CurvedAnimation(
+                parent: animation,
+                curve: const Interval(
+                  0.20,
+                  0.72,
+                  curve: Curves.easeInOutCubic,
+                ),
+              );
+              final wordmarkProgress = CurvedAnimation(
+                parent: animation,
+                curve: const Interval(
+                  0.66,
+                  0.96,
+                  curve: Curves.easeOutCubic,
+                ),
+              );
+              final artworkFade = CurvedAnimation(
+                parent: animation,
+                curve: const Interval(
+                  0.0,
+                  0.16,
+                  curve: Curves.easeOut,
+                ),
+              );
+
+              return AnimatedBuilder(
+                animation: animation,
+                builder: (context, _) {
+                  final scale = markScale.value;
+                  final artworkWidth = groupWidth * scale;
+                  final artworkHeight = artworkWidth / _artworkAspectRatio;
+                  final clipFraction = _symbolVisibleWidth +
+                      (1 - _symbolVisibleWidth) * wordmarkProgress.value;
+                  final clipWidth = artworkWidth * clipFraction;
+
+                  final centerX = constraints.maxWidth / 2;
+                  final initialLeft = centerX -
+                      (_symbolCenterX * artworkWidth);
+                  final finalLeft = centerX - groupWidth / 2;
+                  final artworkLeft = initialLeft +
+                      (finalLeft - initialLeft) * moveProgress.value;
+                  final top = (constraints.maxHeight - artworkHeight) / 2;
+
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      const ColoredBox(color: Colors.black),
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        right: 0,
+                        height: constraints.maxHeight * .28,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: RadialGradient(
+                                center: const Alignment(-.92, -.92),
+                                radius: 1.15,
+                                colors: [
+                                  const Color(0xFF5210C8)
+                                      .withOpacity(.15),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 0,
+                        bottom: 0,
+                        right: 0,
+                        height: constraints.maxHeight * .28,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: RadialGradient(
+                                center: const Alignment(.95, .95),
+                                radius: 1.15,
+                                colors: [
+                                  const Color(0xFF5210C8)
+                                      .withOpacity(.13),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: artworkLeft,
+                        top: top,
+                        width: clipWidth,
+                        height: artworkHeight,
+                        child: Opacity(
+                          opacity: artworkFade.value,
+                          child: ClipRect(
+                            child: OverflowBox(
+                              alignment: Alignment.centerLeft,
+                              minWidth: artworkWidth,
+                              maxWidth: artworkWidth,
+                              minHeight: artworkHeight,
+                              maxHeight: artworkHeight,
+                              child: Image.memory(
+                                snapshot.data!,
+                                width: artworkWidth,
+                                height: artworkHeight,
+                                fit: BoxFit.fill,
                                 filterQuality: FilterQuality.high,
-                                semanticLabel: 'CONST symbol',
+                                gaplessPlayback: true,
+                                semanticLabel: 'Original CONST logo',
                               ),
                             ),
                           ),
-                          Opacity(
-                            opacity: wordProgress.value,
-                            child: Transform.translate(
-                              offset: Offset(
-                                22 * (1 - wordProgress.value),
-                                0,
-                              ),
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                child: Text(
-                                  'CONST',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: (markSize * .49).clamp(38.0, 68.0).toDouble(),
-                                    fontWeight: FontWeight.w500,
-                                    letterSpacing: 1.0,
-                                    height: 1,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                ],
+                    ],
+                  );
+                },
               );
             },
           );
