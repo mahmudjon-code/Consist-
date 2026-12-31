@@ -9,6 +9,7 @@ import android.app.Service
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Log
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -22,6 +23,7 @@ class FocusTimerService : Service() {
         const val EXTRA_SECONDS = "seconds"
         const val EXTRA_ELAPSED = "elapsed"
         const val EXTRA_TASK_TITLE = "taskTitle"
+        const val EXTRA_TASK_ID = "taskId"
         const val EXTRA_ENGLISH = "english"
 
         private const val CHANNEL_ID = "consist_focus_running_v3"
@@ -32,6 +34,7 @@ class FocusTimerService : Service() {
         private const val KEY_ELAPSED = "elapsed"
         private const val KEY_STARTED_AT = "started_at"
         private const val KEY_TASK = "task_title"
+        private const val KEY_TASK_ID = "task_id"
         private const val KEY_ENGLISH = "english"
     }
 
@@ -54,12 +57,14 @@ class FocusTimerService : Service() {
                 val elapsed = intent.getIntExtra(EXTRA_ELAPSED, 0).coerceAtLeast(0)
                 val startedAt = System.currentTimeMillis() - elapsed * 1000L
                 val task = intent.getStringExtra(EXTRA_TASK_TITLE).orEmpty()
+                val taskId = intent.getStringExtra(EXTRA_TASK_ID).orEmpty()
                 val english = intent.getBooleanExtra(EXTRA_ENGLISH, false)
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putString(KEY_MODE, "stopwatch")
                     .putInt(KEY_ELAPSED, elapsed)
                     .putLong(KEY_STARTED_AT, startedAt)
                     .putString(KEY_TASK, task)
+                    .putString(KEY_TASK_ID, taskId)
                     .putBoolean(KEY_ENGLISH, english)
                     .remove(KEY_END_AT)
                     .apply()
@@ -69,6 +74,7 @@ class FocusTimerService : Service() {
             ACTION_START -> {
                 val seconds = intent.getIntExtra(EXTRA_SECONDS, 0).coerceAtLeast(0)
                 val task = intent.getStringExtra(EXTRA_TASK_TITLE).orEmpty()
+                val taskId = intent.getStringExtra(EXTRA_TASK_ID).orEmpty()
                 val english = intent.getBooleanExtra(EXTRA_ENGLISH, false)
                 if (seconds <= 0) {
                     stopTimer()
@@ -79,6 +85,7 @@ class FocusTimerService : Service() {
                     .putLong(KEY_END_AT, endAt)
                     .putString(KEY_MODE, "countdown")
                     .putString(KEY_TASK, task)
+                    .putString(KEY_TASK_ID, taskId)
                     .putBoolean(KEY_ENGLISH, english)
                     .apply()
                 finished = false
@@ -149,8 +156,8 @@ class FocusTimerService : Service() {
 
     private fun showRunningNotification(endAt: Long, task: String, english: Boolean) {
         val remaining = (endAt - System.currentTimeMillis()).coerceAtLeast(0L)
-        val base = System.currentTimeMillis() + remaining
-        val views = focusTimerRemoteViews(base, countdown = true)
+        val chronometerBase = SystemClock.elapsedRealtime() + remaining
+        val views = focusTimerRemoteViews(chronometerBase, countdown = true)
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("Consist")
@@ -162,7 +169,7 @@ class FocusTimerService : Service() {
             .setPriority(Notification.PRIORITY_LOW)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setWhen(base)
+            .setWhen(endAt)
             .setUsesChronometer(true)
             .apply {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -174,7 +181,9 @@ class FocusTimerService : Service() {
     }
 
     private fun showStopwatchNotification(startedAt: Long, task: String, english: Boolean) {
-        val views = focusTimerRemoteViews(startedAt, countdown = false)
+        val elapsed = (System.currentTimeMillis() - startedAt).coerceAtLeast(0L)
+        val chronometerBase = (SystemClock.elapsedRealtime() - elapsed).coerceAtLeast(0L)
+        val views = focusTimerRemoteViews(chronometerBase, countdown = false)
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("Consist")
@@ -227,7 +236,14 @@ class FocusTimerService : Service() {
     private fun stopTimer() {
         finishTask?.cancel(false)
         finishTask = null
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_END_AT).apply()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .remove(KEY_END_AT)
+            .remove(KEY_MODE)
+            .remove(KEY_ELAPSED)
+            .remove(KEY_STARTED_AT)
+            .remove(KEY_TASK)
+            .remove(KEY_TASK_ID)
+            .apply()
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIFICATION_ID)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
