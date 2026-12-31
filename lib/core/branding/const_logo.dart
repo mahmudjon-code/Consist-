@@ -11,9 +11,8 @@ class ConstBrandAsset {
   static Future<Uint8List>? _cached;
 
   static Future<Uint8List> load() {
-    return _cached ??= rootBundle
-        .loadString('assets/const_logo.webp.b64')
-        .then((encoded) => base64Decode(encoded.trim()));
+    return _cached ??= rootBundle.load('assets/const_logo_user.png').then((data) =>
+            data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
   }
 }
 
