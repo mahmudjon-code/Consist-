@@ -65,21 +65,24 @@ jobs:
 
           source_path = Path("assets/const_logo_user.png")
           source = Image.open(source_path).convert("RGB")
-          if source.width < 338 or source.height < 276:
+          # The committed master is 551x138 px (not the 1102x276
+          # coordinate space used by the Flutter layout constants).
+          # The original C occupies the left 170x138 px region; the wordmark
+          # starts at x=190 px. Validate those facts before extracting.
+          if source.width < 551 or source.height < 138:
               raise SystemExit(
-                  f"Approved CONST master artwork is unexpectedly small: {source.size}"
+                  f"Approved CONST master artwork has unexpected dimensions: {source.size}"
               )
+          if source.width < 190:
+              raise SystemExit("Approved CONST master is missing the wordmark region.")
 
-          # The source artwork places the original C in this exact source region.
-          # Extract its real purple pixels; do not redraw or approximate its contour.
-          crop = source.crop((0, 0, 338, 276))
+          crop = source.crop((0, 0, 170, 138))
           extracted = []
           for red, green, blue in crop.getdata():
-              # The approved master is a flattened RGB image, not a transparent
-              # PNG. Remove only its near-black background using pixel intensity;
-              # preserve the exact original RGB values and the C's real contour.
-              brightness = max(red, green, blue)
-              alpha = max(0, min(255, round((brightness - 5) * 3.2)))
+              # Segment the purple mark by chroma, not brightness: the original
+              # mark contains deep violet shadows that must remain visible.
+              chroma = max(red, green, blue) - min(red, green, blue)
+              alpha = max(0, min(255, round((chroma - 5) * 5.0)))
               extracted.append((red, green, blue, alpha))
 
           mark = Image.new("RGBA", crop.size)
@@ -88,17 +91,24 @@ jobs:
           bounds = alpha.point(lambda value: 255 if value > 12 else 0).getbbox()
           if bounds is None:
               raise SystemExit(
-                  f"Could not isolate C from approved logo; source size={source.size}, "
-                  f"crop extrema={crop.getextrema()}"
+                  f"Could not isolate original purple C; source={source.size}, "
+                  f"crop={crop.size}, extrema={crop.getextrema()}"
               )
           left, top, right, bottom = bounds
-          left, top = max(0, left - 2), max(0, top - 2)
-          right, bottom = min(mark.width, right + 2), min(mark.height, bottom + 2)
-          mark = mark.crop((left, top, right, bottom))
+          # Preserve the complete source contour and its original dimensions.
+          mark = mark.crop((max(0, left - 1), max(0, top - 1),
+                            min(crop.width, right + 1), min(crop.height, bottom + 1)))
           mark.save("assets/const_mark_original.png", optimize=True)
+          if mark.width < 150 or mark.height < 120:
+              raise SystemExit(
+                  f"Extracted C bounds look truncated: {mark.size}; expected about 169x138."
+              )
           if mark.getchannel("A").getbbox() is None:
               raise SystemExit("Extracted CONST C image has an empty alpha channel.")
-          print(f"Extracted original C silhouette: {mark.size}")
+          print(
+              f"Extracted original C silhouette: {mark.size}; "
+              f"master={source.size}; crop={crop.size}"
+          )
 
           # Original 1.75-second CONST audio logo: soft pulse, rising glass tones,
           # and a warm resolved chord. Generated from scratch; no sampled brand audio.
