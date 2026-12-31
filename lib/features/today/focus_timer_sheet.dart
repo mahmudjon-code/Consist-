@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 class FocusTimerSheet extends StatefulWidget {
   const FocusTimerSheet({
     super.key,
+    required this.taskId,
     required this.taskTitle,
     required this.initialWorkMinutes,
     required this.initialBreakMinutes,
@@ -17,6 +18,7 @@ class FocusTimerSheet extends StatefulWidget {
     required this.english,
   });
 
+  final String taskId;
   final String taskTitle;
   final int initialWorkMinutes;
   final int initialBreakMinutes;
@@ -72,6 +74,11 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
     try {
       final state = await _alarmChannel.invokeMapMethod<String, dynamic>('getFocusTimerState');
       if (!mounted || state == null || state['active'] != true) return;
+      final activeTaskId = state['taskId'] as String? ?? '';
+      if (activeTaskId != widget.taskId) {
+        await _alarmChannel.invokeMethod<void>('stopFocusCountdown');
+        return;
+      }
       final mode = state['mode'] as String? ?? '';
       final now = DateTime.now();
       setState(() {
@@ -136,11 +143,13 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
       _isStopwatch
           ? {
               'elapsed': _elapsed,
+              'taskId': widget.taskId,
               'taskTitle': widget.taskTitle,
               'english': widget.english,
             }
           : {
               'seconds': _remaining,
+              'taskId': widget.taskId,
               'taskTitle': widget.taskTitle,
               'english': widget.english,
             },
