@@ -55,6 +55,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
   bool _finished = false;
   bool _alarmPlaying = false;
   bool _isStopwatch = false;
+  bool _restoring = true;
 
   @override
   void initState() {
@@ -110,6 +111,10 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
       }
     } on PlatformException {
       // Keep the default idle timer if native state is unavailable.
+    } catch (_) {
+      // A missing or unavailable native bridge must not block the timer UI.
+    } finally {
+      if (mounted) setState(() => _restoring = false);
     }
   }
 
@@ -133,7 +138,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
   }
 
   Future<void> _start() async {
-    if (_running || (!_isStopwatch && _remaining <= 0) || _finished) return;
+    if (_restoring || _running || (!_isStopwatch && _remaining <= 0) || _finished) return;
     // Android 13+ can hide foreground-service notifications from the shade
     // until notification permission is granted. Ask at the moment the user
     // explicitly starts a focus session; never block the timer on denial.
@@ -281,7 +286,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
   }
 
   void _selectMode(bool stopwatch) {
-    if (_running || _elapsed > 0 || _finished) return;
+    if (_restoring || _running || _elapsed > 0 || _finished) return;
     setState(() {
       _isStopwatch = stopwatch;
       _remaining = _duration;
