@@ -186,10 +186,12 @@ class _ConstBrandReveal extends StatelessWidget {
                               ),
                             ),
                             Positioned(
-                              right: currentSymbolWidth * .055,
-                              top: currentSymbolHeight * .035,
-                              width: currentSymbolWidth * .22,
-                              height: currentSymbolHeight * .16,
+                              // Option 3 is a real, readable crown above the
+                              // C — not a tiny sticker placed on its upper tip.
+                              left: currentSymbolWidth * .28,
+                              top: -currentSymbolHeight * .19,
+                              width: currentSymbolWidth * .44,
+                              height: currentSymbolHeight * .32,
                               child: Opacity(
                                 opacity: symbolFade.value,
                                 child: const CustomPaint(
@@ -250,8 +252,8 @@ class _ConstCrownPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Three-point royal crown from approved option 3. Keep it compact and
-    // optically centered above the C ribbon without touching its silhouette.
+    // Approved option 3: a prominent, symmetrical three-point crown with
+    // a taller central peak, centered above the original C ribbon.
     final crown = Path()
       ..moveTo(size.width * .08, size.height * .28)
       ..lineTo(size.width * .29, size.height * .55)
@@ -270,16 +272,16 @@ class _ConstCrownPainter extends CustomPainter {
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          Color(0xFFFFF5FF),
-          Color(0xFFDDBBFF),
-          Color(0xFF9852F4),
-          Color(0xFF5420B7),
+          Color(0xFFEAD9FF),
+          Color(0xFFC99BFF),
+          Color(0xFF8A43E8),
+          Color(0xFF4B168F),
         ],
         stops: [0.0, 0.28, 0.68, 1.0],
       ).createShader(Offset.zero & size)
       ..style = PaintingStyle.fill;
     final outline = Paint()
-      ..color = const Color(0xFFE9D5FF).withOpacity(.96)
+      ..color = const Color(0xFFCFA6FF).withOpacity(.98)
       ..style = PaintingStyle.stroke
       ..strokeWidth = size.width * .022
       ..strokeJoin = StrokeJoin.round;

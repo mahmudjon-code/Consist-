@@ -963,6 +963,7 @@ jobs:
               "countdown duration is persisted for accurate restore": "'duration': _duration" in sheet and "KEY_DURATION" in service,
               "closing sheet does not stop background timer": "Closing the sheet is not the same as ending or pausing" in sheet and "_pause();" not in sheet[sheet.index("Future<void> _close()"):sheet.index("@override", sheet.index("Future<void> _close()"))],
               "original C remains separate from crown": "Image.memory(" in splash and "_ConstCrownPainter" in splash,
+              "approved crown option 3 is prominent and centered above C": "left: currentSymbolWidth * .28" in splash and "width: currentSymbolWidth * .44" in splash and "top: -currentSymbolHeight * .19" in splash,
               "royal sonic logo generator": "D-major resolve" in workflow and "const_sonic_logo.wav" in workflow,
           }
           for label, passed in checks.items():
