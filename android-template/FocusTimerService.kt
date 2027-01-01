@@ -78,6 +78,8 @@ class FocusTimerService : Service() {
                 val english = intent.getBooleanExtra(EXTRA_ENGLISH, false)
                 if (taskId.isBlank()) return START_NOT_STICKY
                 snapshotIfSwitchingTask(taskId)
+                finishTask?.cancel(false)
+                finishTask = null
                 val startedAt = System.currentTimeMillis()
                 val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
                 prefs.edit()
@@ -246,8 +248,7 @@ class FocusTimerService : Service() {
         } else if (mode == "countdown") {
             val endAt = prefs.getLong(KEY_END_AT, 0L)
             if (endAt <= System.currentTimeMillis()) {
-                postCompletedNotification(english)
-                stopActiveService()
+                finishCompletedCountdown(english)
                 return
             }
             showRunningNotification(endAt, task, english)
@@ -346,6 +347,15 @@ class FocusTimerService : Service() {
         startForeground(NOTIFICATION_ID, notification)
     }
 
+    private fun finishCompletedCountdown(english: Boolean) {
+        finishTask?.cancel(false)
+        finishTask = null
+        clearActiveState()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        postCompletedNotification(english)
+        stopSelf()
+    }
+
     private fun postCompletedNotification(english: Boolean) {
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         val completed = Notification.Builder(this, CHANNEL_ID)
@@ -366,9 +376,8 @@ class FocusTimerService : Service() {
             if (System.currentTimeMillis() >= endAt && !finished) {
                 finished = true
                 val english = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_ENGLISH, false)
-                postCompletedNotification(english)
                 clearSavedSession(taskId)
-                stopActiveService()
+                finishCompletedCountdown(english)
             }
         }, delay, TimeUnit.MILLISECONDS)
     }

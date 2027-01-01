@@ -4,6 +4,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../settings/notification_service.dart';
+
 class FocusTimerSheet extends StatefulWidget {
   const FocusTimerSheet({
     super.key,
@@ -130,8 +132,17 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
     return 1 - (_remaining / _duration);
   }
 
-  void _start() {
+  Future<void> _start() async {
     if (_running || (!_isStopwatch && _remaining <= 0) || _finished) return;
+    // Android 13+ can hide foreground-service notifications from the shade
+    // until notification permission is granted. Ask at the moment the user
+    // explicitly starts a focus session; never block the timer on denial.
+    try {
+      await NotificationService.requestPermission();
+    } catch (_) {
+      // The focus clock still works if notification permission is unavailable.
+    }
+    if (!mounted) return;
     final now = DateTime.now();
 
     setState(() {
@@ -154,6 +165,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
             }
           : {
               'seconds': _remaining,
+              'duration': _duration,
               'taskId': widget.taskId,
               'taskTitle': widget.taskTitle,
               'english': widget.english,
@@ -304,7 +316,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
       _finished = false;
     });
 
-    _start();
+    unawaited(_start());
   }
 
   void _returnToWork() {
