@@ -72,35 +72,40 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
 
   Future<void> _restoreNativeTimer() async {
     try {
-      final state = await _alarmChannel.invokeMapMethod<String, dynamic>('getFocusTimerState');
-      if (!mounted || state == null || state['active'] != true) return;
-      final activeTaskId = state['taskId'] as String? ?? '';
-      if (activeTaskId != widget.taskId) {
-        await _alarmChannel.invokeMethod<void>('stopFocusCountdown');
-        return;
-      }
+      final state = await _alarmChannel.invokeMapMethod<String, dynamic>(
+        'getFocusTimerState', {'taskId': widget.taskId},
+      );
+      if (!mounted || state == null || state['exists'] != true) return;
       final mode = state['mode'] as String? ?? '';
+      final running = state['running'] == true;
       final now = DateTime.now();
       setState(() {
         _isStopwatch = mode == 'stopwatch';
         _isBreak = false;
-        _running = true;
+        _running = running;
         _finished = false;
+        _saved = false;
         if (_isStopwatch) {
           _elapsed = (state['elapsed'] as num?)?.toInt() ?? 0;
           _elapsedAtStart = _elapsed;
-          _startedAt = now;
-        } else {
-          _remaining = (state['remaining'] as num?)?.toInt() ?? _duration;
-          _duration = _workDuration;
+          _startedAt = running ? now : null;
+          _deadline = null;
+        } else if (mode == 'countdown') {
+          _duration = ((state['duration'] as num?)?.toInt() ?? _workDuration)
+              .clamp(1, 10800);
+          _workDuration = _duration;
+          _remaining = ((state['remaining'] as num?)?.toInt() ?? _duration)
+              .clamp(0, _duration);
           _elapsed = (_duration - _remaining).clamp(0, _duration);
           _elapsedAtStart = _elapsed;
-          _startedAt = now;
-          _deadline = now.add(Duration(seconds: _remaining));
+          _startedAt = running ? now : null;
+          _deadline = running ? now.add(Duration(seconds: _remaining)) : null;
         }
       });
-      _timer?.cancel();
-      _timer = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
+      if (running) {
+        _timer?.cancel();
+        _timer = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
+      }
     } on PlatformException {
       // Keep the default idle timer if native state is unavailable.
     }
@@ -208,6 +213,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
     if (!_isBreak) {
       await _save();
       await widget.onComplete();
+      await _clearPersistedSession();
     }
     await _startAlarm();
   }
@@ -245,6 +251,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
     setState(() => _finished = true);
     await _save();
     await widget.onComplete();
+    await _clearPersistedSession();
     await _stopAlarm();
   }
 
@@ -258,6 +265,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
     });
     await _save();
     await widget.onComplete();
+    await _clearPersistedSession();
   }
 
   void _selectMode(bool stopwatch) {
@@ -274,7 +282,7 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
     _timer = null;
     _startedAt = null;
     _deadline = null;
-    _alarmChannel.invokeMethod<void>('stopFocusCountdown');
+    unawaited(_alarmChannel.invokeMethod<void>('pauseFocusTimer'));
 
     if (!mounted) return;
 
@@ -320,6 +328,8 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
 
     if (!mounted) return;
 
+    await _clearPersistedSession();
+    if (!mounted) return;
     setState(() {
       _remaining = _duration;
       _elapsed = 0;
@@ -340,6 +350,16 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
     });
   }
 
+  Future<void> _clearPersistedSession() async {
+    try {
+      await _alarmChannel.invokeMethod<void>(
+        'clearFocusTimer', {'taskId': widget.taskId},
+      );
+    } on PlatformException {
+      // Local task progress is still saved if native cleanup is unavailable.
+    }
+  }
+
   Future<void> _save() async {
     if (_isBreak || _saved || _saving || _elapsed <= 0) {
       return;
@@ -356,13 +376,10 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
   }
 
   Future<void> _close() async {
+    // Closing the sheet is not the same as ending or pausing a focus session.
+    // The Android foreground service owns the live clock while the UI is hidden.
     await _stopAlarm();
-    _pause();
-    await _save();
-
-    if (mounted) {
-      Navigator.of(context).pop();
-    }
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override

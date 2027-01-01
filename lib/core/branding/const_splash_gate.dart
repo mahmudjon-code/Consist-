@@ -170,17 +170,34 @@ class _ConstBrandReveal extends StatelessWidget {
                         top: symbolTop,
                         width: currentSymbolWidth,
                         height: currentSymbolHeight,
-                        child: Opacity(
-                          opacity: symbolFade.value,
-                          child: Image.memory(
-                            markBytes,
-                            width: currentSymbolWidth,
-                            height: currentSymbolHeight,
-                            fit: BoxFit.fill,
-                            filterQuality: FilterQuality.high,
-                            gaplessPlayback: true,
-                            semanticLabel: 'CONST symbol',
-                          ),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Opacity(
+                              opacity: symbolFade.value,
+                              child: Image.memory(
+                                markBytes,
+                                width: currentSymbolWidth,
+                                height: currentSymbolHeight,
+                                fit: BoxFit.fill,
+                                filterQuality: FilterQuality.high,
+                                gaplessPlayback: true,
+                                semanticLabel: 'CONST symbol',
+                              ),
+                            ),
+                            Positioned(
+                              right: currentSymbolWidth * .055,
+                              top: currentSymbolHeight * .035,
+                              width: currentSymbolWidth * .22,
+                              height: currentSymbolHeight * .16,
+                              child: Opacity(
+                                opacity: symbolFade.value,
+                                child: const CustomPaint(
+                                  painter: _ConstCrownPainter(),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       // The exact original wordmark fades in as one unit.
@@ -226,6 +243,59 @@ class _ConstBrandReveal extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ConstCrownPainter extends CustomPainter {
+  const _ConstCrownPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(size.width * .08, size.height * .28)
+      ..lineTo(size.width * .28, size.height * .62)
+      ..lineTo(size.width * .48, size.height * .18)
+      ..lineTo(size.width * .68, size.height * .62)
+      ..lineTo(size.width * .92, size.height * .24)
+      ..lineTo(size.width * .82, size.height * .88)
+      ..quadraticBezierTo(size.width * .50, size.height * 1.02,
+          size.width * .18, size.height * .88)
+      ..close();
+
+    final fill = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFFFE7A0), Color(0xFFD6A747), Color(0xFF8B5B18)],
+      ).createShader(Offset.zero & size)
+      ..style = PaintingStyle.fill;
+    final outline = Paint()
+      ..color = const Color(0xFFFFE8B0).withOpacity(.88)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * .025
+      ..strokeJoin = StrokeJoin.round;
+
+    canvas.drawPath(path, fill);
+    canvas.drawPath(path, outline);
+
+    final base = RRect.fromRectAndRadius(
+      Rect.fromLTWH(size.width * .15, size.height * .78,
+          size.width * .70, size.height * .15),
+      Radius.circular(size.height * .05),
+    );
+    canvas.drawRRect(
+      base,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0xFFFFE7A0), Color(0xFFB9822D)],
+        ).createShader(base.outerRect),
+    );
+    final gemPaint = Paint()..color = const Color(0xFF6C2BC7);
+    canvas.drawCircle(Offset(size.width * .50, size.height * .48),
+        size.height * .055, gemPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ConstCrownPainter oldDelegate) => false;
 }
 
 /// Variant 3: near-black base with two restrained diagonal violet light accents.

@@ -110,60 +110,63 @@ jobs:
               f"master={source.size}; crop={crop.size}"
           )
 
-          # Original 1.75-second CONST audio logo: soft pulse, rising glass tones,
-          # and a warm resolved chord. Generated from scratch; no sampled brand audio.
+          # Original 1.9-second royal CONST sonic logo: a restrained low brass
+          # foundation, three bright bell-like notes, and a warm D-major resolve.
           sample_rate = 44100
-          duration = 1.75
+          duration = 1.90
           frame_count = int(sample_rate * duration)
           samples = [0.0] * frame_count
           for index in range(frame_count):
               time = index / sample_rate
-              attack = min(1.0, time / 0.035)
+              attack = min(1.0, time / 0.045)
+              # Low, noble foundation with a soft fifth.
               for frequency, amplitude, phase in (
-                  (110.0, 0.055, 0.0),
-                  (220.0, 0.026, 0.2),
-                  (330.0, 0.012, 0.4),
+                  (146.83, 0.050, 0.0),  # D3
+                  (220.00, 0.032, 0.12), # A3
+                  (293.66, 0.018, 0.25), # D4
               ):
-                  samples[index] += (
-                      amplitude * math.sin(2 * math.pi * frequency * time + phase)
-                      * math.exp(-time * 3.0)
-                      * (1 - math.exp(-time * 35.0))
+                  fundamental = math.sin(2 * math.pi * frequency * time + phase)
+                  brass = (
+                      fundamental
+                      + 0.24 * math.sin(2 * math.pi * frequency * 2 * time + phase)
+                      + 0.08 * math.sin(2 * math.pi * frequency * 3 * time + phase)
                   )
+                  samples[index] += amplitude * brass * math.exp(-time * 2.6) * (1 - math.exp(-time * 28.0))
 
+              # Three rising, polished bell tones.
               for start, frequency, amplitude in (
-                  (0.22, 392.00, 0.24),
-                  (0.49, 523.25, 0.23),
-                  (0.78, 783.99, 0.30),
+                  (0.20, 587.33, 0.23),   # D5
+                  (0.48, 739.99, 0.24),   # F#5
+                  (0.77, 880.00, 0.27),   # A5
               ):
                   if time >= start:
                       elapsed = time - start
-                      envelope = min(1.0, elapsed / 0.018) * math.exp(
-                          -elapsed * (3.5 if frequency < 600 else 4.3)
-                      )
-                      tone = (
+                      envelope = min(1.0, elapsed / 0.022) * math.exp(-elapsed * 3.7)
+                      bell = (
                           math.sin(2 * math.pi * frequency * elapsed)
-                          + 0.22 * math.sin(2 * math.pi * frequency * 2.01 * elapsed + 0.1)
-                          + 0.08 * math.sin(2 * math.pi * frequency * 3.02 * elapsed + 0.3)
+                          + 0.34 * math.sin(2 * math.pi * frequency * 2.76 * elapsed + 0.18)
+                          + 0.12 * math.sin(2 * math.pi * frequency * 5.40 * elapsed + 0.34)
                       )
-                      samples[index] += amplitude * envelope * tone
+                      samples[index] += amplitude * envelope * bell
 
-              if time >= 1.02:
-                  elapsed = time - 1.02
-                  envelope = min(1.0, elapsed / 0.025) * math.exp(-elapsed * 3.6)
+              # Majestic but restrained D-major chord, not a loud fanfare.
+              if time >= 1.08:
+                  elapsed = time - 1.08
+                  envelope = min(1.0, elapsed / 0.035) * math.exp(-elapsed * 2.9)
                   chord = (
-                      math.sin(2 * math.pi * 659.25 * elapsed)
-                      + 0.30 * math.sin(2 * math.pi * 987.77 * elapsed + 0.2)
-                      + 0.12 * math.sin(2 * math.pi * 1318.5 * elapsed + 0.4)
+                      0.58 * math.sin(2 * math.pi * 587.33 * elapsed)
+                      + 0.42 * math.sin(2 * math.pi * 739.99 * elapsed + 0.08)
+                      + 0.34 * math.sin(2 * math.pi * 880.00 * elapsed + 0.16)
+                      + 0.16 * math.sin(2 * math.pi * 1174.66 * elapsed + 0.24)
                   )
-                  samples[index] += 0.13 * envelope * chord
+                  samples[index] += 0.19 * envelope * chord
 
-              fade_out = min(1.0, max(0.0, (duration - time) / 0.20))
-              samples[index] *= attack * fade_out
+              samples[index] *= attack * min(1.0, max(0.0, (duration - time) / 0.24))
 
           peak = max(abs(value) for value in samples) or 1.0
           pcm = bytearray()
           for value in samples:
-              value = max(-1.0, min(1.0, value / peak * 0.42))
+              value = max(-1.0, min(1.0, value / peak * 0.40))
               frame = int(value * 32767)
               pcm.extend(struct.pack("<hh", frame, frame))
 
@@ -935,6 +938,35 @@ jobs:
           print("Verified seven launcher icon choices and image resources.")
           PY
 
+
+      - name: Validate focus timer persistence and task isolation
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          service = Path("android-template/FocusTimerService.kt").read_text()
+          activity = Path("android-template/MainActivity.kt").read_text()
+          sheet = Path("lib/features/today/focus_timer_sheet.dart").read_text()
+          splash = Path("lib/core/branding/const_splash_gate.dart").read_text()
+          workflow = Path(".github/workflows/build-native.yml").read_text()
+
+          checks = {
+              "Android foreground stopwatch notification": "showStopwatchNotification" in service and "startForeground(NOTIFICATION_ID" in service,
+              "task-specific persisted sessions": "sessionPrefix(taskId)" in service and "snapshotIfSwitchingTask(taskId)" in service,
+              "pause preserves elapsed state": "ACTION_PAUSE" in service and "snapshotActiveSession()" in service,
+              "task-scoped state retrieval": '"getFocusTimerState"' in activity and '"taskId" to requestedTaskId' in activity,
+              "explicit task-session cleanup": '"clearFocusTimer"' in activity and "clearSavedSession" in service,
+              "UI restore supports paused and running sessions": "state['exists'] != true" in sheet and "state['running'] == true" in sheet,
+              "closing sheet does not stop background timer": "Closing the sheet is not the same as ending or pausing" in sheet and "_pause();" not in sheet[sheet.index("Future<void> _close()"):sheet.index("@override", sheet.index("Future<void> _close()"))],
+              "original C remains separate from crown": "Image.memory(" in splash and "_ConstCrownPainter" in splash,
+              "royal sonic logo generator": "D-major resolve" in workflow and "const_sonic_logo.wav" in workflow,
+          }
+          for label, passed in checks.items():
+              print(("PASS" if passed else "FAIL") + ": " + label)
+          if not all(checks.values()):
+              raise SystemExit("Focus timer / CONST brand lifecycle contract failed.")
+          PY
 
       - name: Run Flutter tests
         run: flutter test

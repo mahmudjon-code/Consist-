@@ -116,6 +116,7 @@ class MainActivity : FlutterActivity() {
                     val serviceIntent = Intent(this, FocusTimerService::class.java).apply {
                         action = FocusTimerService.ACTION_START
                         putExtra(FocusTimerService.EXTRA_SECONDS, seconds)
+                        putExtra(FocusTimerService.EXTRA_DURATION, call.argument<Int>("duration") ?: seconds)
                         putExtra(FocusTimerService.EXTRA_TASK_ID, taskId)
                         putExtra(FocusTimerService.EXTRA_TASK_TITLE, taskTitle)
                         putExtra(FocusTimerService.EXTRA_ENGLISH, english)
@@ -150,38 +151,89 @@ class MainActivity : FlutterActivity() {
 
                 "getFocusTimerState" -> {
                     val prefs = getSharedPreferences("consist_focus_timer", MODE_PRIVATE)
-                    val mode = prefs.getString("mode", "") ?: ""
-                    val endAt = prefs.getLong("end_at", 0L)
-                    val startedAt = prefs.getLong("started_at", 0L)
-                    val active = when (mode) {
-                        "countdown" -> endAt > System.currentTimeMillis()
-                        "stopwatch" -> startedAt > 0L
-                        else -> false
+                    val requestedTaskId = call.argument<String>("taskId").orEmpty()
+                    val activeTaskId = prefs.getString("task_id", "").orEmpty()
+                    val activeMode = prefs.getString("mode", "").orEmpty()
+                    val now = System.currentTimeMillis()
+
+                    if (requestedTaskId.isNotBlank() && requestedTaskId == activeTaskId && activeMode.isNotBlank()) {
+                        val endAt = prefs.getLong("end_at", 0L)
+                        val startedAt = prefs.getLong("started_at", 0L)
+                        val running = when (activeMode) {
+                            "countdown" -> endAt > now
+                            "stopwatch" -> startedAt > 0L
+                            else -> false
+                        }
+                        val elapsed = if (activeMode == "stopwatch") {
+                            (prefs.getInt("elapsed", 0) +
+                                if (running) ((now - startedAt) / 1000L).toInt() else 0).coerceAtLeast(0)
+                        } else 0
+                        val remaining = if (activeMode == "countdown") {
+                            if (running) ((endAt - now + 999L) / 1000L).toInt().coerceAtLeast(0)
+                            else prefs.getInt("remaining", 0).coerceAtLeast(0)
+                        } else 0
+                        result.success(mapOf(
+                            "exists" to true,
+                            "running" to running,
+                            "mode" to activeMode,
+                            "remaining" to remaining,
+                            "elapsed" to elapsed,
+                            "duration" to prefs.getInt("duration", remaining + elapsed),
+                            "taskId" to activeTaskId
+                        ))
+                    } else if (requestedTaskId.isNotBlank()) {
+                        val encoded = android.util.Base64.encodeToString(
+                            requestedTaskId.toByteArray(Charsets.UTF_8),
+                            android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE
+                        )
+                        val prefix = "session_" + encoded + "_"
+                        val mode = prefs.getString(prefix + "mode", "").orEmpty()
+                        val exists = mode == "stopwatch" || mode == "countdown"
+                        result.success(mapOf(
+                            "exists" to exists,
+                            "running" to false,
+                            "mode" to mode,
+                            "elapsed" to prefs.getInt(prefix + "elapsed", 0),
+                            "remaining" to prefs.getInt(prefix + "remaining", 0),
+                            "duration" to prefs.getInt(prefix + "duration", 0),
+                            "taskId" to requestedTaskId
+                        ))
+                    } else {
+                        result.success(mapOf("exists" to false, "running" to false))
                     }
-                    val elapsed = if (mode == "stopwatch" && active) {
-                        (prefs.getInt("elapsed", 0) +
-                            ((System.currentTimeMillis() - startedAt) / 1000L).toInt()).coerceAtLeast(0)
-                    } else 0
-                    val remaining = if (mode == "countdown" && active) {
-                        ((endAt - System.currentTimeMillis() + 999L) / 1000L).toInt().coerceAtLeast(0)
-                    } else 0
-                    result.success(mapOf(
-                        "active" to active,
-                        "mode" to mode,
-                        "remaining" to remaining,
-                        "elapsed" to elapsed,
-                        "taskId" to prefs.getString("task_id", ""),
-                        "taskTitle" to prefs.getString("task_title", ""),
-                        "english" to prefs.getBoolean("english", false)
-                    ))
                 }
 
-                "stopFocusCountdown" -> {
-                    getSharedPreferences("consist_focus_timer", MODE_PRIVATE)
-                        .edit()
-                        .clear()
+                "pauseFocusTimer" -> {
+                    val serviceIntent = Intent(this, FocusTimerService::class.java).apply {
+                        action = FocusTimerService.ACTION_PAUSE
+                    }
+                    startService(serviceIntent)
+                    result.success(true)
+                }
+
+                "clearFocusTimer" -> {
+                    val taskId = call.argument<String>("taskId").orEmpty()
+                    val prefs = getSharedPreferences("consist_focus_timer", MODE_PRIVATE)
+                    val encoded = android.util.Base64.encodeToString(
+                        taskId.toByteArray(Charsets.UTF_8),
+                        android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE
+                    )
+                    val prefix = "session_" + encoded + "_"
+                    prefs.edit()
+                        .remove(prefix + "mode")
+                        .remove(prefix + "elapsed")
+                        .remove(prefix + "remaining")
+                        .remove(prefix + "duration")
+                        .remove(prefix + "title")
+                        .remove(prefix + "english")
                         .apply()
-                    stopService(Intent(this, FocusTimerService::class.java))
+                    if (prefs.getString("task_id", "").orEmpty() == taskId) {
+                        val serviceIntent = Intent(this, FocusTimerService::class.java).apply {
+                            action = FocusTimerService.ACTION_STOP
+                            putExtra(FocusTimerService.EXTRA_TASK_ID, taskId)
+                        }
+                        startService(serviceIntent)
+                    }
                     result.success(true)
                 }
 
