@@ -250,48 +250,86 @@ class _ConstCrownPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final path = Path()
+    // Three-point royal crown from approved option 3. Keep it compact and
+    // optically centered above the C ribbon without touching its silhouette.
+    final crown = Path()
       ..moveTo(size.width * .08, size.height * .28)
-      ..lineTo(size.width * .28, size.height * .62)
-      ..lineTo(size.width * .48, size.height * .18)
-      ..lineTo(size.width * .68, size.height * .62)
-      ..lineTo(size.width * .92, size.height * .24)
-      ..lineTo(size.width * .82, size.height * .88)
-      ..quadraticBezierTo(size.width * .50, size.height * 1.02,
-          size.width * .18, size.height * .88)
+      ..lineTo(size.width * .29, size.height * .55)
+      ..lineTo(size.width * .43, size.height * .20)
+      ..lineTo(size.width * .50, size.height * .02)
+      ..lineTo(size.width * .59, size.height * .20)
+      ..lineTo(size.width * .72, size.height * .55)
+      ..lineTo(size.width * .92, size.height * .28)
+      ..lineTo(size.width * .82, size.height * .82)
+      ..quadraticBezierTo(size.width * .50, size.height * .98,
+          size.width * .18, size.height * .82)
       ..close();
 
     final fill = Paint()
       ..shader = const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFFFFE7A0), Color(0xFFD6A747), Color(0xFF8B5B18)],
+        colors: [
+          Color(0xFFFFF5FF),
+          Color(0xFFDDBBFF),
+          Color(0xFF9852F4),
+          Color(0xFF5420B7),
+        ],
+        stops: [0.0, 0.28, 0.68, 1.0],
       ).createShader(Offset.zero & size)
       ..style = PaintingStyle.fill;
     final outline = Paint()
-      ..color = const Color(0xFFFFE8B0).withOpacity(.88)
+      ..color = const Color(0xFFE9D5FF).withOpacity(.96)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * .025
+      ..strokeWidth = size.width * .022
       ..strokeJoin = StrokeJoin.round;
 
-    canvas.drawPath(path, fill);
-    canvas.drawPath(path, outline);
+    canvas.drawPath(crown, fill);
+    canvas.drawPath(crown, outline);
+
+    // Fine inner facets give the crown a cut-crystal finish.
+    final facet = Paint()
+      ..color = const Color(0xFFF8EFFF).withOpacity(.78)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * .012
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(size.width * .29, size.height * .55),
+      Offset(size.width * .43, size.height * .20),
+      facet,
+    );
+    canvas.drawLine(
+      Offset(size.width * .50, size.height * .02),
+      Offset(size.width * .50, size.height * .76),
+      facet,
+    );
+    canvas.drawLine(
+      Offset(size.width * .72, size.height * .55),
+      Offset(size.width * .59, size.height * .20),
+      facet,
+    );
 
     final base = RRect.fromRectAndRadius(
-      Rect.fromLTWH(size.width * .15, size.height * .78,
-          size.width * .70, size.height * .15),
-      Radius.circular(size.height * .05),
+      Rect.fromLTWH(size.width * .16, size.height * .78,
+          size.width * .68, size.height * .14),
+      Radius.circular(size.height * .045),
     );
     canvas.drawRRect(
       base,
       Paint()
         ..shader = const LinearGradient(
-          colors: [Color(0xFFFFE7A0), Color(0xFFB9822D)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFEEDCFF), Color(0xFF8E4CE8), Color(0xFF4C1C9D)],
         ).createShader(base.outerRect),
     );
-    final gemPaint = Paint()..color = const Color(0xFF6C2BC7);
-    canvas.drawCircle(Offset(size.width * .50, size.height * .48),
-        size.height * .055, gemPaint);
+    canvas.drawRRect(
+      base,
+      Paint()
+        ..color = const Color(0xFFE9D5FF).withOpacity(.8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = size.width * .012,
+    );
   }
 
   @override
