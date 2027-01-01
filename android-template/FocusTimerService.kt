@@ -67,8 +67,15 @@ class FocusTimerService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_PAUSE -> {
-                snapshotActiveSession()
-                stopActiveService()
+                val requestedTaskId = intent.getStringExtra(EXTRA_TASK_ID).orEmpty()
+                val currentTaskId = getSharedPreferences(PREFS, MODE_PRIVATE)
+                    .getString(KEY_TASK_ID, "").orEmpty()
+                if (requestedTaskId.isEmpty() || requestedTaskId == currentTaskId) {
+                    snapshotActiveSession()
+                    stopActiveService()
+                } else if (currentTaskId.isBlank()) {
+                    stopSelf()
+                }
                 return START_NOT_STICKY
             }
             ACTION_START_STOPWATCH -> {

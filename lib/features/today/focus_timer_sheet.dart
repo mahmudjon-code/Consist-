@@ -294,7 +294,9 @@ class _FocusTimerSheetState extends State<FocusTimerSheet> with WidgetsBindingOb
     _timer = null;
     _startedAt = null;
     _deadline = null;
-    unawaited(_alarmChannel.invokeMethod<void>('pauseFocusTimer'));
+    unawaited(_alarmChannel.invokeMethod<void>(
+      'pauseFocusTimer', {'taskId': widget.taskId},
+    ));
 
     if (!mounted) return;
 

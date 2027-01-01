@@ -204,8 +204,10 @@ class MainActivity : FlutterActivity() {
                 }
 
                 "pauseFocusTimer" -> {
+                    val taskId = call.argument<String>("taskId").orEmpty()
                     val serviceIntent = Intent(this, FocusTimerService::class.java).apply {
                         action = FocusTimerService.ACTION_PAUSE
+                        putExtra(FocusTimerService.EXTRA_TASK_ID, taskId)
                     }
                     startService(serviceIntent)
                     result.success(true)
